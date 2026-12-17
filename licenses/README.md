@@ -25,13 +25,20 @@
 | `models/voices/**` | Piper voices repository: **MIT**; individual voice cards state dataset licenses (including CC0, CC-BY 4.0, or a link to the dataset terms). The model cards are stored here. | `upstream/rhasspy-piper-voices/README.md` and `upstream/rhasspy-piper-voices/de_DE-*-MODEL_CARD` |
 | `models/wav2lip/**` | **Wav2Lip: research, academic and personal non-commercial use only**; the 96-px weights originate from Rudrabha/Wav2Lip. Wav2Lip256/Metahuman-Stream code: **Apache 2.0**; the 256-model mirror is marked as “other”. | `upstream/Rudrabha-Wav2Lip/README.md`, `upstream/lipku-metahuman-stream/LICENSE`, `upstream/vnalex-wav2lip-256-onnx/README.md` |
 
+### Bundled Whisper Server (`server/whisper/`, Git LFS)
+
+| Path | License / status | Stored text |
+|---|---|---|
+| `server/whisper/whisper-server.exe`, `whisper.dll`, `ggml*.dll` | **whisper.cpp / ggml MIT** | `upstream/ggml-org-whisper.cpp/LICENSE` |
+| `server/whisper/cublas64_12.dll`, `cublasLt64_12.dll`, `cudart64_12.dll`, `nvrtc64_120_0.dll`, `nvrtc-builtins64_124.dll` | **NVIDIA CUDA Toolkit 12.4 EULA** (including Attachment A redistributables and Attachment B third-party notices) | `upstream/NVIDIA-CUDA-12.4/EULA.txt`, `upstream/NVIDIA-CUDA-12.4/README.txt` |
+
 ### Not Included in the Repository, Installable for Video and Whisper
 
 | Component | License | Stored text |
 |---|---|---|
 | SadTalker | **Apache 2.0** (Tencent; observe third-party components); HF model card vinthony additionally MIT | `upstream/OpenTalker-SadTalker/LICENSE`, `upstream/vinthony-SadTalker/README.md` |
 | LatentSync 1.5/1.6 | Code **Apache 2.0**; model card **OpenRAIL++** | `upstream/bytedance-LatentSync/LICENSE`, `upstream/ByteDance-LatentSync-1.5/CreativeML-OpenRAIL++-M.txt`, `upstream/ByteDance-LatentSync-1.5/README.md` |
-| Whisper models / whisper.cpp | OpenAI Whisper **MIT**, whisper.cpp **MIT** | `upstream/openai-whisper/LICENSE`, `upstream/ggml-org-whisper.cpp/LICENSE` |
+| Whisper models (installed separately) | OpenAI Whisper **MIT** (ggml conversion; whisper.cpp runtime is in the repository) | `upstream/openai-whisper/LICENSE` |
 | Silero VAD | **MIT** | `upstream/snakers4-silero-vad/LICENSE` |
 | InsightFace / Buffalo-L | Code **MIT**; model weights are limited to non-commercial research unless a commercial license is obtained (see upstream README) | `upstream/deepinsight-insightface/README.md` |
 | sd-vae-ft-mse | **MIT** | `upstream/stabilityai-sd-vae-ft-mse/README.md` |
@@ -40,6 +47,7 @@
 
 - `server/wav2lip_src/**`: Wav2Lip source code (Rudrabha/Wav2Lip, non-commercial terms; see above).
 - `server/wav2lip256.py`: Wav2Lip v2 architecture from `lipku/metahuman-stream` (**Apache 2.0**).
+- `server/whisper/**`: compiled whisper.cpp/ggml binaries (**MIT**) and NVIDIA CUDA 12.4 redistributables (**NVIDIA CUDA Toolkit EULA**, see above).
 - Some ONNX files were obtained through the Hugging Face mirror `hacksider/deep-live-cam`; that repository's license is **AGPL-3.0** (`upstream/hacksider-Deep-Live-Cam/LICENSE`). The original model and weight licenses remain applicable in addition.
 - `server/hdtr_model.py`: HDTR-Net architecture from `yylgoodlucky/HDTR-Net`; **no license found** (same open issue as `models/hdtr/**`).
 - Python package license files are stored under `python/<distribution>/`; each directory also contains `LICENSE-INFO.txt` with version, license metadata and source information. Where a distribution ships no license-like file, the upstream license text is stored under `upstream/`.

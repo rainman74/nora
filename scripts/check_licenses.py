@@ -18,8 +18,12 @@ PROJECT_EXACT = {
     "start_all.cmd.lnk", "stop_all.cmd.lnk",
     "LICENSE", "COMMERCIAL-LICENSE.md",
 }
-PROJECT_PREFIXES = ("assets/", "certs/", "config/", "scripts/", "web/", "server/whisper/")
+PROJECT_PREFIXES = ("assets/", "certs/", "config/", "scripts/", "web/")
 PROJECT_SERVER = {"server/app.py", "server/latentsync_worker.py", "server/sadtalker_worker.py", "server/lipsync_worker.py"}
+WHISPER_CUDA = {
+    "cublas64_12.dll", "cublaslt64_12.dll", "cudart64_12.dll",
+    "nvrtc64_120_0.dll", "nvrtc-builtins64_124.dll",
+}
 
 
 def classify(path: str):
@@ -33,6 +37,13 @@ def classify(path: str):
         return ("metahuman-stream Apache-2.0", L + "upstream/lipku-metahuman-stream/LICENSE", "ok")
     if path == "server/hdtr_model.py":
         return ("HDTR-Net (no license found - All Rights Reserved)", L + "upstream/yylgoodlucky-HDTR-Net/ALL-RIGHTS-RESERVED.md", "review")
+    if path.startswith("server/whisper/"):
+        name = path.rsplit("/", 1)[-1].lower()
+        if name == ".gitignore":
+            return ("Nora project-owned (PolyForm Noncommercial 1.0.0)", "LICENSE", "project")
+        if name in WHISPER_CUDA:
+            return ("NVIDIA CUDA Toolkit 12.4 EULA", L + "upstream/NVIDIA-CUDA-12.4/EULA.txt", "ok")
+        return ("whisper.cpp / ggml MIT", L + "upstream/ggml-org-whisper.cpp/LICENSE", "ok")
     if path.startswith("models/codeformer/"):
         return ("CodeFormer S-Lab License 1.0 (non-commercial)", L + "upstream/sczhou-CodeFormer/LICENSE", "ok")
     if path.startswith("models/gfpgan/weights/"):

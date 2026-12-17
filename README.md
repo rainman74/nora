@@ -564,8 +564,8 @@ torch/face_alignment):
 
 ## Git and builds
 
-- **Build number:** in `server\app.py` (`"build": 259`) and as cache-buster in
-  `web\index.html` (`?v=259`) — change both together, otherwise the browser
+- **Build number:** in `server\app.py` (`"build": 260`) and as cache-buster in
+  `web\index.html` (`?v=260`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -582,4 +582,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 259** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 260** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
