@@ -333,7 +333,7 @@
     }
   },
   "piper": {
-    "profile": "mls-medium",
+    "profile": "kerstin-medium",
     "profiles": {
       "kerstin-medium": {
         "voice": "./models/voices/de_DE-kerstin-medium.onnx",
@@ -350,10 +350,6 @@
       "eva-k": {
         "voice": "./models/voices/de_DE-eva_k-x_low.onnx",
         "speaker": -1
-      },
-      "mls-medium": {
-        "voice": "./models/voices/de_DE-mls-medium.onnx",
-        "speaker": 225
       }
     }
   },

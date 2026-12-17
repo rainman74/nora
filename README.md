@@ -93,7 +93,7 @@ LFS pull:
 `models\restoreformer`, `models\torch`, `models\trt`, `models\voices`,
 `models\wav2lip`
 
-The binaries are stored in Git LFS through `.gitattributes` (about 5.34 GB
+The binaries are stored in Git LFS through `.gitattributes` (about 5.26 GB
 total). After cloning:
 
 ```powershell
@@ -226,7 +226,7 @@ whisper-large-v3-turbo in the cloud; `whisper` = local **`whisper-server.exe`**
 on port 8796 with the model selected in the ini, currently
 `large-v3-turbo-q5_0`; if Groq fails, e.g. with 429, the local Whisper server is
 used automatically) → deepseek-flash (streaming) → Piper TTS (`piper.profile`:
-currently `mls-medium`, other profiles `kerstin-medium`, `kerstin`, `ramona`, `eva-k`) → PCM
+currently `kerstin-medium`, other profiles `kerstin`, `ramona`, `eva-k`) → PCM
 over WebSocket → WebAudio → mouth frames from the worker. A shared HTTP client
 (`http_client()` in `app.py`, keep-alive) is used for Groq, DeepSeek, workers
 and video services.
@@ -236,8 +236,8 @@ and video services.
 hard-wired `venv/Scripts/piper.exe --output-raw -m <voice>`; the native 1.9
 CLI is used directly. Each voice profile contains only
 `"voice": "./models/voices/<name>.onnx"` (relative to the project root) and
-optionally `speaker`. Available profiles: `mls-medium` (active, speaker 225),
-`kerstin-medium`, `eva-k`, `ramona`, `kerstin`. More Piper voices for many languages are available at
+optionally `speaker`. Available profiles: `kerstin-medium` (active), `eva-k`, `ramona`,
+`kerstin`. More Piper voices for many languages are available at
 <https://huggingface.co/rhasspy/piper-voices/tree/main>.
 The server starts Piper with `PYTHONUTF8=1` and
 `PYTHONIOENCODING=utf-8` so that German umlauts and the sharp s are read directly from UTF-8 (the
@@ -472,7 +472,7 @@ for single-user access.
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
 | `stt.vad_silence_ms` | Silence after which the browser sends the recording (500 ms; also in `/api/health`) |
-| `piper.profile` | Voice: `mls-medium` (active, speaker 225), `kerstin-medium`, `eva-k`, `ramona`, `kerstin` (models in `models/voices`) |
+| `piper.profile` | Voice: `kerstin-medium` (active), `eva-k`, `ramona`, `kerstin` (models in `models/voices`) |
 | `tts.speed`, `tts.whole` | Speaking rate; `whole: false` = sentence-by-sentence output (faster first sound) |
 | `tts.group_chars` | Sentence-by-sentence output collects complete sentences up to at least this character count (ini 30; 0 = short comma/word pieces) |
 | `ui.avatar_blur` | Slight blur of **static avatar images** (base, blink, mouth states) at 1024 px; Wav2Lip mouth frames remain unchanged (ini 0.7; 0 = off) |
@@ -563,8 +563,8 @@ torch/face_alignment):
 
 ## Git and builds
 
-- **Build number:** in `server\app.py` (`"build": 257`) and as cache-buster in
-  `web\index.html` (`?v=257`) — change both together, otherwise the browser
+- **Build number:** in `server\app.py` (`"build": 258`) and as cache-buster in
+  `web\index.html` (`?v=258`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -581,4 +581,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 257** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 258** (17.12.2026). Technical status and open topics: `CLAUDE.md`.

@@ -53,7 +53,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   `expression_scale: 1.0`), enhancer `none`.
 - **Video transitions:** `ui.crossfade: true`, `ui.crossfade_duration: 750` ms
   (fade canvas → video at start and video → canvas at end).
-- **Piper:** `mls-medium` (speaker 225; other profiles exist).
+- **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
   the `libx264` fallback works without CUDA).
@@ -95,14 +95,14 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 - **In Git via LFS:** `models\codeformer`, `models\gfpgan`, `models\gpen`,
   `models\hdtr`, `models\restoreformer`, `models\torch`, `models\trt`,
-  `models\voices`, `models\wav2lip` (55 files, about 5.34 GB; `.gitattributes`).
+  `models\voices`, `models\wav2lip` (53 files, about 5.26 GB; `.gitattributes`).
 - **Not in the repository:** `models\latentsync`, `models\sadtalker`,
   `models\whisper`, `server\whisper\`, `venv\`, `python\`, certificates (see
   below), and `logs\`.
 - After cloning run `git lfs install` and `git lfs pull`; without an LFS pull
   the model files are only pointers. Do not use a download ZIP for LFS models.
 - **Model installer:** `scripts\install_models.cmd` / `.ps1` →
-  `install_models.py` + `model_sources.json` (75 file entries, two source
+  `install_models.py` + `model_sources.json` (73 file entries, two source
   archives, HDTR checkpoint via Google Drive). It downloads missing files
   atomically as `.part`, never deletes existing models, and builds missing
   TensorRT engines. Options: `--download-only`, `--trt-only`, `--dry-run`.

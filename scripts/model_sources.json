@@ -153,14 +153,6 @@
       "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json"
     },
     {
-      "path": "voices/de_DE-mls-medium.onnx",
-      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/de_DE-mls-medium.onnx"
-    },
-    {
-      "path": "voices/de_DE-mls-medium.onnx.json",
-      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/de_DE-mls-medium.onnx.json"
-    },
-    {
       "path": "voices/de_DE-ramona-low.onnx",
       "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/de_DE-ramona-low.onnx"
     },
