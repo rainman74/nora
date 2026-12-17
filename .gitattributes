@@ -7,3 +7,5 @@ models/torch/** filter=lfs diff=lfs merge=lfs -text
 models/trt/** filter=lfs diff=lfs merge=lfs -text
 models/voices/** filter=lfs diff=lfs merge=lfs -text
 models/wav2lip/** filter=lfs diff=lfs merge=lfs -text
+server/whisper/*.dll filter=lfs diff=lfs merge=lfs -text
+server/whisper/*.exe filter=lfs diff=lfs merge=lfs -text

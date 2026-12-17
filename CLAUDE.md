@@ -95,10 +95,11 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 - **In Git via LFS:** `models\codeformer`, `models\gfpgan`, `models\gpen`,
   `models\hdtr`, `models\restoreformer`, `models\torch`, `models\trt`,
-  `models\voices`, `models\wav2lip` (53 files, about 5.26 GB; `.gitattributes`).
+  `models\voices`, `models\wav2lip` (53 files, about 5.26 GB), and
+  `server\whisper\` (`whisper-server.exe` plus 18 DLLs, about 1.32 GB;
+  `.gitattributes`; 72 files total, about 6.58 GB).
 - **Not in the repository:** `models\latentsync`, `models\sadtalker`,
-  `models\whisper`, `server\whisper\`, `venv\`, `python\`, certificates (see
-  below), and `logs\`.
+  `models\whisper`, `venv\`, `python\`, certificates (see below), and `logs\`.
 - After cloning run `git lfs install` and `git lfs pull`; without an LFS pull
   the model files are only pointers. Do not use a download ZIP for LFS models.
 - **Model installer:** `scripts\install_models.cmd` / `.ps1` →
@@ -111,10 +112,9 @@ operation and configuration, and `licenses/README.md` for licensing.
   `models\sadtalker\checkpoints`; the active render size is 512.
 - **Runtime models not in the repo:** `models\whisper` (17 ggml models plus
   Silero VAD), `models\sadtalker` and `models\latentsync` are fetched by
-  `install_models.cmd`. `server\whisper` with `whisper-server.exe` and its DLLs
-  (whisper.cpp 1.9.6, Windows x64/CUDA) is neither in the repository nor in the
-  model installer and must be copied in manually. `ffmpeg.exe` must also be in
-  `PATH`.
+  `install_models.cmd`. The Whisper server binaries (`server\whisper\`,
+  whisper.cpp 1.9.6, Windows x64/CUDA) are in Git LFS. `ffmpeg.exe` must also
+  be in `PATH`.
 - **GFPGAN weights:** `models\gfpgan\weights` contains
   `alignment_WFLW_4HG.pth`, `detection_Resnet50_Final.pth` and
   `parsing_parsenet.pth`. GFPGANer/facexlib look for relative `gfpgan/weights`;

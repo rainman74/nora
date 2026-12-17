@@ -1,2 +1,1 @@
-*
-!.gitignore
+# Bundled whisper.cpp server binaries are tracked via Git LFS (see /.gitattributes).

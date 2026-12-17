@@ -26,7 +26,7 @@ scripts\1st_install_all.cmd --dry-run   # print all steps, change nothing
 The first-install script runs, in order: Git LFS install/pull, `install_env.cmd`
 (runtime, CUDA DLLs and certificates), `install_models.cmd` (models, source
 trees and TensorRT caches), `trust_ca.cmd` and `open_firewall.cmd`. It finishes
-with read-only checks and reports the manual `server\whisper` copy if needed.
+with read-only checks and reports missing LFS files if needed.
 See the prerequisites below before running it.
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
@@ -82,18 +82,19 @@ loaded. Closing the browser stops nothing. Start through `scripts\launch_hidden.
 `logs\whisper-server.log`. **`start_all.cmd` clears `logs\` on every call** (log
 files and subfolders); the folder itself remains.
 
-## Repository contents, Git LFS and manually missing parts
+## Repository contents, Git LFS and missing parts
 
 ### What the repository contains (via Git LFS)
 
-These model folders are checked in and are directly usable after a complete
-LFS pull:
+These model folders and the bundled Whisper server are checked in and are
+directly usable after a complete LFS pull:
 
 `models\codeformer`, `models\gfpgan`, `models\gpen`, `models\hdtr`,
 `models\restoreformer`, `models\torch`, `models\trt`, `models\voices`,
-`models\wav2lip`
+`models\wav2lip`, and `server\whisper\` (`whisper-server.exe` plus 18 DLLs,
+whisper.cpp 1.9.6 build, Windows x64/CUDA).
 
-The binaries are stored in Git LFS through `.gitattributes` (about 5.26 GB
+The binaries are stored in Git LFS through `.gitattributes` (about 6.58 GB
 total). After cloning:
 
 ```powershell
@@ -108,7 +109,7 @@ engine caches are in the repository; if they are missing or incomplete,
 `scripts\install_models.cmd --trt-only` rebuilds them.
 
 **Not in the repository** (excluded by `.gitignore`): `models\latentsync`,
-`models\sadtalker`, `models\whisper`, as well as `server\whisper\`, `venv\`,
+`models\sadtalker`, `models\whisper`, as well as `venv\`,
 `python\`, `certs\*.key`, `certs\*.srl`, `certs\ca.crt`, `certs\server.crt`,
 `certs\server.ext`, `web\nora-setup\`, `web\nora-setup.zip` and `logs\`. The
 certificates are created locally by the env installer or
@@ -139,14 +140,14 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 | Required | Source |
 |---|---|
 | `models\whisper` (17 ggml models + `ggml-silero-v6.2.0.bin`) | **not in the repository**; `scripts\install_models.cmd --download-only` downloads the 18 files from the manifest. |
-| `server\whisper\` with `whisper-server.exe` and the DLLs | **not in the repository and not part of `install_models.cmd`**. Copy the complete tested folder manually: `whisper-server.exe`, `whisper.dll`, `ggml.dll`, `ggml-cuda.dll`, `ggml-base.dll`, `ggml-cpu-*.dll`, `cublas64_12.dll`, `cublasLt64_12.dll`, `cudart64_12.dll`, `nvrtc64_120_0.dll`, `nvrtc-builtins64_124.dll` (whisper.cpp 1.9.6 build, Windows x64/CUDA; the folder is excluded locally via `server\whisper\.gitignore`). |
+| `server\whisper\` with `whisper-server.exe` and the DLLs | **from the repository via Git LFS**: `whisper-server.exe` and 18 DLLs (whisper.cpp 1.9.6 build, Windows x64/CUDA). |
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
 
 `stt.prewarm: true` starts `server\whisper\whisper-server.exe` during Nora
 startup; `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. If
-`server\whisper` or `models\whisper` are missing, the local fallback cannot
-start, even if the rest of the Nora server is running.
+`server\whisper` (after an incomplete LFS pull) or `models\whisper` is missing,
+the local fallback cannot start, even if the rest of the Nora server is running.
 
 ## Licenses
 
@@ -183,7 +184,7 @@ nora\
 ├─ server\        app.py (FastAPI: HTTP/HTTPS, WS, STT, LLM, Piper, video jobs),
 │                 lipsync_worker.py (Wav2Lip 96/256 + enhancer), wav2lip256.py,
 │                 sadtalker_worker.py, latentsync_worker.py, whisper\ (whisper-server.exe + DLLs,
-│                 not in the repo), wav2lip_src\ (audio.py, hparams.py, models\ — Wav2Lip source)
+│                 via Git LFS), wav2lip_src\ (audio.py, hparams.py, models\ — Wav2Lip source)
 ├─ web\           index.html, app.js, avatar.js, style.css
 ├─ assets\        portrait, eye/mouth states, masks; sources in assets\src
 ├─ config\        nora.json (all profiles and settings)
@@ -563,8 +564,8 @@ torch/face_alignment):
 
 ## Git and builds
 
-- **Build number:** in `server\app.py` (`"build": 258`) and as cache-buster in
-  `web\index.html` (`?v=258`) — change both together, otherwise the browser
+- **Build number:** in `server\app.py` (`"build": 259`) and as cache-buster in
+  `web\index.html` (`?v=259`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -581,4 +582,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 258** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 259** (17.12.2026). Technical status and open topics: `CLAUDE.md`.

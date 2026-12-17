@@ -56,7 +56,7 @@ if not exist "%ROOT%\certs\ca.crt" echo [Nora] WARNING: certs\ca.crt is missing 
 if not exist "%ROOT%\certs\server.crt" echo [Nora] WARNING: certs\server.crt is missing - install_env.cmd must create the certificates.
 where ffmpeg.exe >nul 2>nul
 if errorlevel 1 echo [Nora] WARNING: ffmpeg.exe is not in PATH.
-if not exist "%ROOT%\server\whisper\whisper-server.exe" echo [Nora] MANUAL STEP: copy server\whisper\ with whisper-server.exe and its DLLs from the release package.
+if not exist "%ROOT%\server\whisper\whisper-server.exe" echo [Nora] WARNING: server\whisper\whisper-server.exe is missing - run git lfs pull.
 if not exist "%ROOT%\models\whisper\ggml-silero-v6.2.0.bin" echo [Nora] WARNING: models\whisper is incomplete; install_models.cmd must download it.
 
 if "%DRY_RUN%"=="1" (
