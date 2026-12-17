@@ -481,14 +481,25 @@ def hdtr_restore(small: np.ndarray, t: float) -> np.ndarray:
     if sx1 > sx0 and sy1 > sy0:
         # the current generated patch inside the HDTR crop
         crop[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = small[sy0 - py:sy1 - py, sx0 - px:sx1 - px]
-    outer, inner = _hdtr_polys(t)
-    shift = np.array([x0, y0], dtype=np.float32)
-    outer_c = (outer - shift).astype(np.int32)
-    inner_c = (inner - shift).astype(np.int32)
-    mouth_mask = np.zeros(crop.shape[:2], np.uint8)
-    tooth_mask = np.zeros(crop.shape[:2], np.uint8)
-    cv2.fillPoly(mouth_mask, [outer_c], 255)
-    cv2.fillPoly(tooth_mask, [inner_c[:7]], 255)
+    cache_key = (round(float(t), 3), crop.shape[:2], x0, y0)
+    cached = _HDTR_MASK_CACHE.get(cache_key)
+    if cached is None:
+        outer, inner = _hdtr_polys(t)
+        shift = np.array([x0, y0], dtype=np.float32)
+        outer_c = (outer - shift).astype(np.int32)
+        inner_c = (inner - shift).astype(np.int32)
+        mouth_mask = np.zeros(crop.shape[:2], np.uint8)
+        tooth_mask = np.zeros(crop.shape[:2], np.uint8)
+        cv2.fillPoly(mouth_mask, [outer_c], 255)
+        cv2.fillPoly(tooth_mask, [inner_c[:7]], 255)
+        feather = cv2.GaussianBlur(
+            cv2.dilate(tooth_mask, np.ones((9, 9), np.uint8)), (0, 0), 3.0
+        ).astype(np.float32) / 255.0
+        cached = (outer_c, inner_c, mouth_mask, tooth_mask, feather)
+        if len(_HDTR_MASK_CACHE) > 256:
+            _HDTR_MASK_CACHE.clear()
+        _HDTR_MASK_CACHE[cache_key] = cached
+    outer_c, inner_c, mouth_mask, tooth_mask, feather = cached
     mask_img = crop.copy()
     cv2.fillPoly(mask_img, [outer_c], (0, 0, 0))
     lips_mask = mouth_mask - tooth_mask
@@ -514,8 +525,6 @@ def hdtr_restore(small: np.ndarray, t: float) -> np.ndarray:
             pred = HDTR_MODEL(*inputs)[0].cpu().numpy()
     pred = (np.clip(pred, 0.0, 1.0).transpose(1, 2, 0) * 255.0).astype(np.uint8)
     up = cv2.resize(pred, (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC).astype(np.float32)
-    feather = cv2.GaussianBlur(
-        cv2.dilate(tooth_mask, np.ones((9, 9), np.uint8)), (0, 0), 3.0).astype(np.float32) / 255.0
     feather = feather[..., None]
     mixed = crop.astype(np.float32) * (1.0 - feather) + up * feather
     mixed = np.clip(mixed, 0, 255).astype(np.uint8)
@@ -524,6 +533,9 @@ def hdtr_restore(small: np.ndarray, t: float) -> np.ndarray:
         out[sy0 - py:sy1 - py, sx0 - px:sx1 - px] = \
             mixed[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0]
     return out
+
+
+_HDTR_MASK_CACHE: dict = {}
 
 
 def _lip_poly_mask(outer: np.ndarray, inner: np.ndarray, shape: tuple[int, int],
@@ -857,7 +869,7 @@ def load() -> None:
         raise RuntimeError(f"lipsync configuration invalid: {exc}") from exc
     # the 256 model works on 256 px faces and needs its own class
     SIZE = 256 if ARCH.startswith("wav2lip256") else 96
-    BATCH = 8 if SIZE == 256 else 64
+    BATCH = 8 if SIZE == 256 else 24
     if not _ckpt_given:
         # default checkpoint, only needed if the ONNX path falls back to PyTorch
         CKPT = ROOT / "models" / "wav2lip" / "checkpoints" / (

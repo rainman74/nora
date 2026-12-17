@@ -33,7 +33,7 @@
   let AVATAR_NAME = "Nora";
   let VIDEO_CROSSFADE = true;
   let VIDEO_CROSSFADE_MS = 750;
-  const DESKTOP_INTERRUPT_SUSTAIN_MS = 160;
+  const DESKTOP_INTERRUPT_SUSTAIN_MS = 120;
   const DESKTOP_INTERRUPT_GRACE_MS = 80;
   const PLAYBACK_DUCK = 0.55;
   const VISION_INTENT_RE = /\b(?:seh\w*|sieh\w*|schau\w*|guck\w*|blick\w*|bild|foto|kamera|webcam|ausseh\w*|aussieh\w*|anhab\w*|trag\w*|auf dem kopf|vor mir|hier|das hier)\b/i;
@@ -1219,7 +1219,7 @@
 
   function maybeStartInterruptCandidate(rms, now) {
     if (!STATE.speaking || !STATE.alwaysOn || STATE.recorder || !STATE.micStream) return;
-    let gate = 0.085;
+    let gate = 0.04;
     if (IS_ANDROID) {
       const tts = ttsDelayed(now);
       gate = STATE.androidEcho !== null
@@ -1257,7 +1257,7 @@
     }
     // while Nora speaks the microphone also hears her; echo cancellation takes
     // most of it, so interruption needs a clearly louder voice than normal
-    const voiceGate = STATE.speaking ? 0.085 : 0.045;
+    const voiceGate = STATE.speaking ? 0.04 : 0.045;
     if (rms > voiceGate) {
       if (!STATE.speechStarted) {
         STATE.speechStarted = now;

@@ -296,7 +296,7 @@ def build_trt() -> None:
                     cache_name = f"wav2lip256_a{a_alpha:g}"
             except Exception as exc:  # noqa: BLE001
                 print(f"[TRT] Alpha check/warmup not possible: {exc}", flush=True)
-        batch = 8 if size == 256 else 64
+        batch = 8 if size == 256 else 24
         sess = session(path, cache_name, True)
         sess.run(None, {
             "audio": np.zeros((batch, 1, 80, 16), dtype=np.float32),
