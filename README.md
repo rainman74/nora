@@ -1,3 +1,5 @@
+<img width="50%" height="50%" alt="image" src="https://github.com/user-attachments/assets/5e68beb5-e1b3-4c8a-94e8-4b357723e4aa" />
+
 # Nora — local voice avatar
 
 Nora is a highly optimized local voice avatar for Windows, designed exclusively
