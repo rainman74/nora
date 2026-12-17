@@ -69,6 +69,182 @@ def _external_url() -> str:
 
 SENT_SPLIT = re.compile(r"(?<=[.!?…])\s+")
 _SENTENCE_END_RE = re.compile(r"[.!?…](?:[\"'»«)\]]+)?(?=\s|$)")
+_SENTENCE_SPLIT_RE = re.compile(r"[.!?…]+[\"'»«)\]]*(?=\s+|$)")
+_ABBREV_NO_SPLIT = {
+    "dr", "prof", "hr", "fr", "nr", "abs", "art", "str", "tel", "usw", "bzw",
+    "ca", "evtl", "inkl", "ggf", "mio", "mrd", "max", "min", "vgl", "sog",
+    "ehem", "zugl", "dipl", "ing", "med", "geb", "gest",
+}
+_MONTHS_DE = (
+    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+    "August", "September", "Oktober", "November", "Dezember",
+)
+_MONTH_DATE_RE = re.compile(
+    r"\b(\d{1,2})\.\s+(Januar|Februar|März|April|Mai|Juni|Juli|August|"
+    r"September|Oktober|November|Dezember)\b", re.IGNORECASE)
+_NUM_DATE_RE = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b")
+_TIME_RE = re.compile(r"\b(\d{1,2}):(\d{2})(?:\s*Uhr)?\b")
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split at sentence punctuation, keeping abbreviations and dates intact."""
+    text = text or ""
+    out: list[str] = []
+    start = 0
+    for match in _SENTENCE_SPLIT_RE.finditer(text):
+        punctuation = match.group(0)
+        if punctuation.startswith("."):
+            token = re.search(r"([A-Za-zÄÖÜäöüß]+|\d+)$", text[:match.start()])
+            word = token.group(1).lower() if token else ""
+            if word in _ABBREV_NO_SPLIT or (len(word) == 1 and word.isalpha()):
+                continue
+            if word.isdigit():
+                rest = text[match.end():].lstrip()
+                if any(re.match(rf"{month}\b", rest, re.IGNORECASE) for month in _MONTHS_DE):
+                    continue
+        sentence = text[start:match.end()].strip()
+        if sentence:
+            out.append(sentence)
+        start = match.end()
+    tail = text[start:].strip()
+    if tail or (out and start < len(text)):
+        out.append(tail)
+    return out
+
+
+_GERMAN_ONES = ("null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben",
+                "acht", "neun", "zehn", "elf", "zwölf", "dreizehn", "vierzehn",
+                "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn")
+_GERMAN_TENS = ("", "zehn", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig",
+                "siebzig", "achtzig", "neunzig")
+_GERMAN_ORDINAL = {
+    1: "erste", 2: "zweite", 3: "dritte", 4: "vierte", 5: "fünfte",
+    6: "sechste", 7: "siebte", 8: "achte", 9: "neunte", 10: "zehnte",
+    11: "elfte", 12: "zwölfte", 13: "dreizehnte", 14: "vierzehnte",
+    15: "fünfzehnte", 16: "sechzehnte", 17: "siebzehnte", 18: "achtzehnte",
+    19: "neunzehnte", 20: "zwanzigste", 30: "dreißigste",
+}
+
+
+def _german_under100(n: int) -> str:
+    if n < 20:
+        return _GERMAN_ONES[n]
+    tens, ones = divmod(n, 10)
+    if not ones:
+        return _GERMAN_TENS[tens]
+    prefix = "ein" if ones == 1 else _GERMAN_ONES[ones]
+    return prefix + "und" + _GERMAN_TENS[tens]
+
+
+def _german_cardinal(n: int) -> str:
+    if n < 100:
+        return _german_under100(n)
+    if n < 1000:
+        hundreds, rest = divmod(n, 100)
+        prefix = "ein" if hundreds == 1 else _GERMAN_ONES[hundreds]
+        return prefix + "hundert" + (_german_under100(rest) if rest else "")
+    thousands, rest = divmod(n, 1000)
+    prefix = "ein" if thousands == 1 else _german_under100(thousands)
+    return prefix + "tausend" + (_german_cardinal(rest) if rest else "")
+
+
+def _german_ordinal(n: int) -> str:
+    if n in _GERMAN_ORDINAL:
+        return _GERMAN_ORDINAL[n]
+    if 20 < n < 100:
+        return _german_under100(n) + "ste"
+    return str(n) + "."
+
+
+def normalize_tts_text(text: str) -> str:
+    """Prepare LLM output for German speech: no markdown/emoji, numbers as words."""
+    text = text or ""
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"`([^`]*)`", r"\1", text)
+    text = re.sub(r"(?m)^\s{0,3}(?:#{1,6}\s+|[-*+]\s+)", "", text)
+    text = text.replace("**", "").replace("__", "").replace("~~", "").replace("`", "")
+    text = re.sub(r"(?<!\w)[*_](?=\w)|(?<=\w)[*_](?!\w)", "", text)
+    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+
+    for pattern, replacement in (
+        (r"\bz\.\s*B\.", "zum Beispiel"), (r"\bd\.\s*h\.", "das heißt"),
+        (r"\bu\.\s*a\.", "unter anderem"), (r"\bu\.\s*Ä\.", "und Ähnliches"),
+        (r"\bz\.\s*T\.", "zum Teil"), (r"\bs\.\s*o\.", "siehe oben"),
+    ):
+        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
+    for word, replacement in (
+        ("dr", "Doktor"), ("prof", "Professor"), ("hr", "Herr"), ("fr", "Frau"),
+        ("nr", "Nummer"), ("abs", "Absatz"), ("art", "Artikel"), ("str", "Straße"),
+        ("tel", "Telefon"), ("usw", "und so weiter"), ("bzw", "beziehungsweise"),
+        ("ca", "circa"), ("evtl", "eventuell"), ("inkl", "inklusive"),
+        ("ggf", "gegebenenfalls"), ("mio", "Millionen"), ("mrd", "Milliarden"),
+    ):
+        text = re.sub(rf"\b{word}\.\s*", replacement + " ", text, flags=re.IGNORECASE)
+
+    def date_phrase(match: re.Match) -> str:
+        day = int(match.group(1))
+        month = match.group(2).capitalize()
+        preceding = re.search(r"([A-Za-zÄÖÜäöüß]+)\s*$", match.string[:match.start()])
+        ending = "n" if preceding and preceding.group(1).lower() in {
+            "am", "vom", "zum", "seit", "ab", "bis", "dem", "den"} else ""
+        return _german_ordinal(day) + ending + " " + month
+
+    def numeric_date(match: re.Match) -> str:
+        day, month, year = int(match.group(1)), int(match.group(2)), match.group(3)
+        if 1 <= day <= 31 and 1 <= month <= 12:
+            preceding = re.search(r"([A-Za-zÄÖÜäöüß]+)\s*$", match.string[:match.start()])
+            ending = "n" if preceding and preceding.group(1).lower() in {
+                "am", "vom", "zum", "seit", "ab", "bis", "dem", "den"} else ""
+            return f"{_german_ordinal(day)}{ending} {_MONTHS_DE[month - 1]} {year}"
+        return match.group(0)
+
+    def time_phrase(match: re.Match) -> str:
+        hour, minute = int(match.group(1)), int(match.group(2))
+        if hour <= 23 and minute <= 59:
+            return f"{_german_cardinal(hour)} Uhr {_german_cardinal(minute)}"
+        return match.group(0)
+
+    text = _MONTH_DATE_RE.sub(date_phrase, text)
+    text = _NUM_DATE_RE.sub(numeric_date, text)
+    text = _TIME_RE.sub(time_phrase, text)
+    for pattern, replacement in (
+        (r"(?<=\d)\s*°\s*C\b", " Grad Celsius"), (r"(?<=\d)\s*km/h\b", " Kilometer pro Stunde"),
+        (r"(?<=\d)\s*%", " Prozent"), (r"(?<=\d)\s*€", " Euro"),
+        (r"(?<=\d)\s*km\b", " Kilometer"), (r"(?<=\d)\s*cm\b", " Zentimeter"),
+        (r"(?<=\d)\s*mm\b", " Millimeter"), (r"(?<=\d)\s*kg\b", " Kilogramm"),
+        (r"(?<=\d)\s*mg\b", " Milligramm"), (r"(?<=\d)\s*ml\b", " Milliliter"),
+        (r"(?<=\d)\s*min\b", " Minuten"), (r"(?<=\d)\s*h\b", " Stunden"),
+    ):
+        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
+
+    def decimal_phrase(match: re.Match) -> str:
+        whole, frac = match.group(1), match.group(2)
+        return _german_cardinal(int(whole)) + " Komma " + " ".join(
+            _GERMAN_ONES[int(d)] for d in frac)
+
+    text = re.sub(r"(?<!\d)(\d{1,4}),(\d+)\b", decimal_phrase, text)
+
+    def number_phrase(match: re.Match) -> str:
+        value = int(match.group(0))
+        return _german_cardinal(value) if value <= 9999 else match.group(0)
+
+    text = re.sub(r"(?<![\d.,])\d{1,4}(?!\d|[.,]\d)", number_phrase, text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+_VISION_INTENT_RE = re.compile(
+    r"\b(?:seh\w*|sieh\w*|schau\w*|guck\w*|blick\w*|bild|foto|kamera|webcam|"
+    r"ausseh\w*|aussieh\w*|anhab\w*|trag\w*|auf dem kopf|vor mir|hier|das hier)\b",
+    re.IGNORECASE)
+
+
+def wants_vision(text: str) -> bool:
+    """Only forward a camera image when the user refers to something visible."""
+    return bool(_VISION_INTENT_RE.search(text or ""))
 
 
 def complete_sentence_prefix(text: str) -> str:
@@ -159,7 +335,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 266
+BUILD = 267
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -507,6 +683,9 @@ async def llm_stream(user_text: str, extra_persona: str = "",
 
 
 async def tts_stream(text: str) -> AsyncIterator[bytes]:
+    text = normalize_tts_text(text)
+    if not text:
+        return
     # Piper 1.9.x decodes piped stdin with the Windows ANSI codepage (cp1252)
     # unless Python's UTF-8 mode is enabled; without it German umlauts arrive as
     # mojibake and are spoken wrong.
@@ -714,6 +893,8 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
             sentence = await tts_queue.get()
             if sentence is None:
                 return
+            if not normalize_tts_text(sentence):
+                continue
             pcm = bytearray()
             t_tts = time.perf_counter()
             async for chunk in tts_stream(sentence):
@@ -764,7 +945,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
             if GROUP_CHARS > 0:
                 # longer Piper passages: only complete sentences, collected
                 # until GROUP_CHARS is reached (no cuts at commas or mid-word)
-                parts = SENT_SPLIT.split(buffer)
+                parts = split_sentences(buffer)
                 while len(parts) > 1:
                     sentence = parts.pop(0).strip()
                     buffer = " ".join(parts)
@@ -773,7 +954,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                         if len(pending) >= GROUP_CHARS:
                             await tts_queue.put(pending)
                             pending = ""
-                    parts = SENT_SPLIT.split(buffer)
+                    parts = split_sentences(buffer)
                 if len(buffer) > GROUP_CHARS * 2 + 100:
                     # no sentence boundary for a long time: cut at a word boundary
                     cut = buffer.rfind(" ", GROUP_CHARS, GROUP_CHARS + 100)
@@ -783,13 +964,13 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                         await tts_queue.put(pending)
                         pending = ""
                 continue
-            parts = SENT_SPLIT.split(buffer)
+            parts = split_sentences(buffer)
             while len(parts) > 1:
                 sentence = parts.pop(0).strip()
                 buffer = " ".join(parts)
                 if len(sentence) > 1:
                     await tts_queue.put(sentence)
-                parts = SENT_SPLIT.split(buffer)
+                parts = split_sentences(buffer)
             # the very first segment is cut short at a word boundary, whatever
             # the punctuation: the lip sync worker needs ~43 ms per frame, so a
             # short opening chunk is what decides how fast she starts talking
@@ -1847,6 +2028,8 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 await send_json({"type": "done", "reply": "", "empty": True,
                                  "turn": state["turn_id"]})
                 continue
+            if image_data and not wants_vision(user_text):
+                image_data = None
 
             # a new utterance always supersedes the running answer
             await cancel_turn()

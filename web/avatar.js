@@ -14,6 +14,8 @@
     blinkEvery: [2000, 4500],
     blinkLength: 150,   // close, hold, open - all of it inside one blink
     blinkDouble: 0.30,  // every third blink is a double blink
+    blinkClose: 0.32,   // eyelid down quickly, then open a little more slowly
+    gazeShift: 6,
   };
 
   const canvas = document.getElementById("avatar");
@@ -75,6 +77,7 @@
     state.mouthOpen = blurImage(originals.mouthOpen, imageBlur);
     state.mouthHalf = blurImage(originals.mouthHalf, imageBlur);
     state.mouthWide = blurImage(originals.mouthWide, imageBlur);
+    state.gazeLayers = {};
   }
 
   function buildPatchMask(w, h) {
@@ -101,10 +104,8 @@
     return c;
   }
 
-  function drawFaceFrame(target) {
-    const rect = state.faceRect;
-    const frame = state.faceFrame;
-    if (!frame || !rect || !frame.naturalWidth) return false;
+  function drawFaceFrame(target, frame, rect, alpha = 1) {
+    if (!frame || !rect || !frame.naturalWidth || alpha <= 0) return false;
     const s = W / 1024;
     const rx = rect[0] * s, ry = rect[1] * s, rw = rect[2] * s, rh = rect[3] * s;
     if (patch.width !== Math.round(rw) || patch.height !== Math.round(rh)) {
@@ -121,9 +122,27 @@
     // the patch follows the same head transform as the portrait, so its rim
     // never swims against the skin underneath
     target.imageSmoothingEnabled = true;
+    const oldAlpha = target.globalAlpha;
+    target.globalAlpha = Math.max(0, Math.min(1, alpha));
     target.drawImage(patch, rx, ry, rw, rh);
+    target.globalAlpha = oldAlpha;
     target.imageSmoothingEnabled = true;
     return true;
+  }
+
+  function buildGazeLayer(direction) {
+    if (!state.base || !state.eyeMask) return null;
+    const key = direction < 0 ? "left" : "right";
+    if (state.gazeLayers[key]) return state.gazeLayers[key];
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    x.drawImage(state.base, direction * cfg.gazeShift, 0, W, H);
+    x.globalCompositeOperation = "destination-in";
+    x.drawImage(state.eyeMask, 0, 0, W, H);
+    x.globalCompositeOperation = "source-over";
+    state.gazeLayers[key] = c;
+    return c;
   }
 
   // ellipses around the eye openings (mask_eyes.png, built from landmarks).
@@ -160,10 +179,20 @@
     const len = state.blinkLen || cfg.blinkLength;
     const p = (now - state.blinkStart) / len;
     if (p < 0 || p >= 1) return;
+    // A saccade happens while the lids are nearly closed, never as a visible
+    // jump of both irises in the middle of an open blink.
+    if (state.pendingGaze !== null && p >= 0.38) {
+      state.gaze = state.pendingGaze;
+      state.pendingGaze = null;
+    }
     const band = state.band || (state.band = eyeBand());
     if (!band) return;
     // 0 = open, 1 = shut, 0 = open again
-    const shut = p < 0.5 ? p / 0.5 : 1 - (p - 0.5) / 0.5;
+    const close = cfg.blinkClose;
+    const hold = 0.12;
+    const shut = p < close ? p / close
+      : p < close + hold ? 1
+      : 1 - (p - close - hold) / (1 - close - hold);
     const edge = band.top - H * 0.01 + (band.bottom - band.top + H * 0.02) * shut;
     bctx.clearRect(0, 0, W, H);
     bctx.drawImage(state.blink, 0, 0, W, H);
@@ -191,7 +220,10 @@
     if (now >= state.blinkAt) {
       state.blinkStart = now;
       state.blinkLen = cfg.blinkLength;
-      const [lo, hi] = cfg.blinkEvery;
+      const roll = Math.random();
+      state.pendingGaze = roll < 0.34 ? -1 : roll < 0.68 ? 1 : 0;
+      const [lo, hi] = state.listening ? [3200, 6500]
+        : state.speaking ? [1800, 4000] : cfg.blinkEvery;
       state.blinkAt = now + lo + Math.random() * (hi - lo);
       if (Math.random() < cfg.blinkDouble) state.doubleAt = now + cfg.blinkLength + 110;
     }
@@ -225,6 +257,15 @@
     headTy: 0,
     headNext: 0,
     leanLevel: 0,
+    gaze: 0,
+    gazeLayers: {},
+    pendingGaze: null,
+    frameInStart: 0,
+    holdFrame: null,
+    holdRect: null,
+    holdStart: -1e9,
+    idleNodAt: performance.now() + 5000,
+    nodStart: -1e9,
     lastFrame: 0,
     lastView: null,
     frozen: false,
@@ -380,7 +421,13 @@
 
     const sway = Math.sin(t * 0.42) * 6 + Math.sin(t * 1.13) * 2 + state.headX
       + lean * Math.sin(t * 0.7) * 2;
-    const bob = Math.sin(t * 0.31 + 1.2) * 4 + Math.sin(t * 2.6) * 3 * speak + state.headY
+    if (!state.speaking && !state.listening && now >= state.idleNodAt) {
+      state.nodStart = now;
+      state.idleNodAt = now + 6000 + Math.random() * 8000;
+    }
+    const nodPhase = (now - state.nodStart) / 420;
+    const nod = nodPhase >= 0 && nodPhase < 1 ? Math.sin(Math.PI * nodPhase) * 2.4 : 0;
+    const bob = Math.sin(t * 0.31 + 1.2) * 4 + Math.sin(t * 2.6) * 3 * speak + state.headY + nod
       + lean * Math.sin(t * 0.9) * 2;
     const tilt = Math.sin(t * 0.27) * 0.010 + Math.sin(t * 0.11) * 0.004
       + state.headX * 0.0004 + lean * 0.012 + Math.sin(t * 1.7) * 0.002;
@@ -392,6 +439,10 @@
 
     // --- compose the face without any transform first
     sctx.drawImage(state.base, 0, 0, W, H);
+    if (state.gaze) {
+      const gazeLayer = buildGazeLayer(state.gaze);
+      if (gazeLayer) sctx.drawImage(gazeLayer, 0, 0);
+    }
 
     // blink: eyelids only, feathered, so nothing else on the face can flash
     scheduleBlink(now);
@@ -425,7 +476,18 @@
     ctx.scale(zoom, zoom);
     ctx.translate(-W / 2, -H / 2);
     ctx.drawImage(stage, 0, 0);
-    if (state.faceFrame) drawFaceFrame(ctx);
+    // Cross-fade between fallback portrait and Wav2Lip patch at block edges.
+    // Consecutive active frames still switch immediately to keep lip sync crisp.
+    if (state.holdFrame) {
+      const elapsed = now - state.holdStart;
+      const holdAlpha = elapsed < 30 ? 1 : Math.max(0, 1 - (elapsed - 30) / 80);
+      if (holdAlpha > 0) drawFaceFrame(ctx, state.holdFrame, state.holdRect, holdAlpha);
+      else state.holdFrame = null;
+    }
+    if (state.faceFrame) {
+      const inAlpha = Math.min(1, Math.max(0, (now - state.frameInStart) / 90));
+      drawFaceFrame(ctx, state.faceFrame, state.faceRect, inAlpha);
+    }
     ctx.restore();
 
     if (state.debug) {
@@ -522,15 +584,33 @@
       state.target = Math.max(0, Math.min(1, v));
     },
     driveFromAudio() { if (state.external) { state.external = false; state.target = 0; } },
-    setSpeaking(on) { state.speaking = on; if (!on) state.target = 0; },
-    setListening(on) { state.listening = !!on; },
+    setSpeaking(on) {
+      if (state.speaking !== !!on) state.blinkAt = performance.now();
+      state.speaking = !!on;
+      if (!on) state.target = 0;
+    },
+    setListening(on) {
+      if (state.listening !== !!on) state.blinkAt = performance.now();
+      state.listening = !!on;
+    },
     setImageBlur(px) {
       imageBlur = Math.max(0, Number(px) || 0);
       if (originals.base) refreshImages();
     },
     setMouthFrame(img, rect) {
-      state.faceFrame = img;
-      state.faceRect = rect;
+      if (img) {
+        if (!state.faceFrame) state.frameInStart = performance.now();
+        state.faceFrame = img;
+        state.faceRect = rect;
+      } else {
+        if (state.faceFrame) {
+          state.holdFrame = state.faceFrame;
+          state.holdRect = state.faceRect;
+          state.holdStart = performance.now();
+        }
+        state.faceFrame = null;
+        state.faceRect = null;
+      }
     },
     setMouthPoint(x, y, w, h) { Object.assign(cfg.mouth, { x, y, w, h }); },
     // test hook: trigger one blink right now, optionally stretched in time

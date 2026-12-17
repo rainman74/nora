@@ -33,6 +33,13 @@
   let AVATAR_NAME = "Nora";
   let VIDEO_CROSSFADE = true;
   let VIDEO_CROSSFADE_MS = 750;
+  const DESKTOP_INTERRUPT_SUSTAIN_MS = 160;
+  const DESKTOP_INTERRUPT_GRACE_MS = 80;
+  const PLAYBACK_DUCK = 0.55;
+  const VISION_INTENT_RE = /\b(?:seh\w*|sieh\w*|schau\w*|guck\w*|blick\w*|bild|foto|kamera|webcam|ausseh\w*|aussieh\w*|anhab\w*|trag\w*|auf dem kopf|vor mir|hier|das hier)\b/i;
+  function visionIntent(text) {
+    return VISION_INTENT_RE.test(String(text || ""));
+  }
   let videoCleanupTimer = 0;
   const els = {
     dot: document.getElementById("statusDot"),
@@ -74,6 +81,9 @@
     androidEcho: null,
     androidLoudSince: 0,
     androidTtsSince: 0,
+    bargeLoudSince: 0,
+    bargeLastLoud: 0,
+    ducking: false,
     ttsHistory: [],
     speaking: false,
     muted: false,
@@ -82,12 +92,14 @@
     visionOn: false,
     visionStream: null,
     visionStarting: false,
+    visionFrameAtSpeech: null,
     videoMode: false,
     videoFreeze: false,
     progress: { video: "dots", wad2lip: "dots" },
     thinkingMode: "dots",
     thinkingPercent: 0,
     replyText: "",
+    prevSegmentText: "",
     timeline: null,
     turn: null
   };
@@ -218,6 +230,18 @@
     return ctx;
   }
 
+  function setPlaybackDuck(on) {
+    STATE.ducking = !!on;
+    if (!STATE.ctx || !STATE.gain) return;
+    const now = STATE.ctx.currentTime;
+    try {
+      const g = STATE.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(on ? PLAYBACK_DUCK : 1, now + (on ? 0.05 : 0.07));
+    } catch (e) {}
+  }
+
   function connectPlaybackSource(ctx, src) {
     // Per-source gain lets an interruption fade only the old audio; new audio
     // on the shared master gain is never muted by a pending fade.
@@ -269,10 +293,25 @@
     STATE.lastVoice = now;
   }
 
+  function discardInterruptCandidate() {
+    const rec = STATE.recorder;
+    if (!rec || !rec._candidate) return;
+    rec._candidate = false;
+    rec._discard = true;
+    STATE.speechStarted = 0;
+    STATE.recorder = null;
+    els.mic.classList.remove("rec");
+    if (window.noraAvatar) window.noraAvatar.setListening(false);
+    try { rec.stop(); } catch (e) {}
+  }
+
   function stopPlayback(fadeMs = 0) {
     const ctx = STATE.ctx;
     const sources = Array.from(STATE.sources);
     STATE.sources.clear();
+    STATE.bargeLoudSince = 0;
+    STATE.bargeLastLoud = 0;
+    setPlaybackDuck(false);
     if (fadeMs > 0 && ctx && sources.length) {
       const now = ctx.currentTime;
       const end = now + fadeMs / 1000;
@@ -296,6 +335,7 @@
       }
     }
     STATE.segments = [];
+    STATE.prevSegmentText = "";
     if (window.noraAvatar) window.noraAvatar.setMouthFrame(null, null);
     if (ctx) STATE.playHead = ctx.currentTime;
     setSpeaking(false);
@@ -304,6 +344,11 @@
   function setSpeaking(on) {
     const was = STATE.speaking;
     STATE.speaking = on;
+    if (!on) {
+      STATE.bargeLoudSince = 0;
+      STATE.bargeLastLoud = 0;
+      setPlaybackDuck(false);
+    }
     els.glow.classList.toggle("on", on);
     if (window.noraAvatar) window.noraAvatar.setSpeaking(on);
     if (!STATE.alwaysOn) return;
@@ -324,14 +369,7 @@
     if (!on) {
       // an unresolved barge-in candidate only contains echo/leftover audio;
       // drop it and start a fresh normal take when the answer is finished
-      const rec = STATE.recorder;
-      if (rec && rec._candidate) {
-        rec._candidate = false;
-        rec._discard = true;
-        STATE.speechStarted = 0;
-        STATE.recorder = null;
-        try { rec.stop(); } catch (e) {}
-      }
+      discardInterruptCandidate();
       if (!STATE.recorder && STATE.micStream) beginRecording();
     }
   }
@@ -347,10 +385,16 @@
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     connectPlaybackSource(ctx, src);
+    let gap = 0;
+    if (STATE.prevSegmentText && STATE.playHead >= ctx.currentTime + 0.02) {
+      gap = /[.!?…]["'»«)\]]*$/.test(STATE.prevSegmentText) ? 0.20 : 0.08;
+    }
     if (STATE.playHead < ctx.currentTime + 0.02) STATE.playHead = ctx.currentTime + STATE.lead;
+    else if (gap > 0) STATE.playHead += gap;
     const startAt = STATE.playHead;
     src.start(startAt);
     STATE.playHead = startAt + buffer.duration;
+    STATE.prevSegmentText = (msg.text || "").trim();
     STATE.sources.add(src);
     // streaming segments (sentence-wise TTS) end here too: when the last
     // segment is done, speaking must be cleared so the mic is evaluated and a
@@ -376,6 +420,7 @@
     STATE.segments.push({
       startAt,
       endsAt: startAt + buffer.duration,
+      text: (msg.text || "").trim(),
       fps: msg.fps || 25,
       box: msg.patch || msg.box || null,
       openness: msg.openness || null,
@@ -614,6 +659,10 @@
     STATE.turnStart = performance.now();
     STATE.timeline = { start: STATE.turnStart };
     STATE.firstAudio = 0;
+    STATE.prevSegmentText = "";
+    STATE.bargeLoudSince = 0;
+    STATE.bargeLastLoud = 0;
+    setPlaybackDuck(false);
     STATE.turn = null;
     STATE.playHead = STATE.ctx ? Math.max(STATE.ctx.currentTime, STATE.playHead) : 0;
     // a new turn recalibrates the Android echo gate (not every streamed segment)
@@ -865,6 +914,7 @@
     if (STATE.visionStream) STATE.visionStream.getTracks().forEach((t) => t.stop());
     STATE.visionStream = null;
     STATE.visionOn = false;
+    STATE.visionFrameAtSpeech = null;
     if (els.visionVideo) {
       try { els.visionVideo.pause(); } catch (e) {}
       els.visionVideo.srcObject = null;
@@ -1022,15 +1072,37 @@
       // most of it, so interruption needs a clearly louder voice than normal
       const voiceGate = STATE.speaking ? 0.085 : 0.045;
       if (rms > voiceGate) {
-        STATE.speechStarted = STATE.speechStarted || now;
+        if (!STATE.speechStarted) {
+          STATE.speechStarted = now;
+          if (window.noraAvatar) window.noraAvatar.setListening(true);
+          if (STATE.visionOn) STATE.visionFrameAtSpeech = captureVisionFrame();
+        }
         STATE.lastVoice = now;
         if (STATE.speaking) {
           maybeStartInterruptCandidate(rms, now);
-          interruptSpeech();
+          if (!STATE.bargeLoudSince) {
+            STATE.bargeLoudSince = now;
+            STATE.bargeLastLoud = now;
+            setPlaybackDuck(true);
+          } else {
+            STATE.bargeLastLoud = now;
+          }
+          if (now - STATE.bargeLoudSince >= DESKTOP_INTERRUPT_SUSTAIN_MS) {
+            STATE.bargeLoudSince = 0;
+            STATE.bargeLastLoud = 0;
+            setPlaybackDuck(false);
+            interruptSpeech();
+          }
         }
         els.mic.classList.add("rec");
-      } else if (STATE.speechStarted && now - STATE.lastVoice > VAD_SILENCE_MS) {
-        finishRecording();
+      } else {
+        if (STATE.bargeLoudSince && now - STATE.bargeLastLoud > DESKTOP_INTERRUPT_GRACE_MS) {
+          STATE.bargeLoudSince = 0;
+          STATE.bargeLastLoud = 0;
+          setPlaybackDuck(false);
+          discardInterruptCandidate();
+        }
+        if (STATE.speechStarted && now - STATE.lastVoice > VAD_SILENCE_MS) finishRecording();
       }
       requestAnimationFrame(loop);
     };
@@ -1039,8 +1111,9 @@
 
   function beginRecording(candidate = false) {
     if (STATE.recorder) return;
-    if (window.noraAvatar) window.noraAvatar.setListening(true);
-    STATE.speechStarted = 0;
+    if (!candidate) STATE.speechStarted = 0;
+    else if (!STATE.speechStarted) STATE.speechStarted = performance.now();
+    if (!candidate) STATE.visionFrameAtSpeech = null;
     STATE.lastVoice = performance.now();
     STATE.recordStart = performance.now();
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
@@ -1070,7 +1143,9 @@
       if (rec._discard) { again(); return; }
       if (!wasCurrent) return;
       if (blob.size < 1200) { again(); return; }
-      const image = captureVisionFrame();
+      let image = STATE.visionFrameAtSpeech;
+      STATE.visionFrameAtSpeech = null;
+      if (!image) image = captureVisionFrame();
       if (STATE.videoMode) {
         const fd = new FormData();
         fd.append("file", blob, "mic.webm");
@@ -1079,7 +1154,7 @@
           .then((d) => {
             if (d.text) {
               log(d.text, "Du:");
-              startVideoTurn(d.text, image);
+              startVideoTurn(d.text, image && visionIntent(d.text) ? image : null);
             }
           })
           .catch((e) => log(e.message, "Fehler:"));
@@ -1207,7 +1282,7 @@
     if (!text) return;
     ensureAudio();
     els.input.value = "";
-    const image = captureVisionFrame();
+    const image = visionIntent(text) ? captureVisionFrame() : null;
     const sendButton = els.form.querySelector("button.send");
     if (sendButton) {
       sendButton.classList.add("flash");
