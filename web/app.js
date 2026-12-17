@@ -283,7 +283,35 @@
     loop();
   }
 
+  function logInterruptedSpeech() {
+    const now = STATE.ctx ? STATE.ctx.currentTime : 0;
+    const complete = [];
+    let partial = "";
+    for (const seg of STATE.segments || []) {
+      const text = (seg.text || "").trim();
+      if (!text) continue;
+      if (seg.endsAt <= now) {
+        complete.push(text);
+      } else if (seg.startAt <= now && now < seg.endsAt) {
+        const ratio = Math.max(0, Math.min(1,
+          (now - seg.startAt) / Math.max(0.001, seg.endsAt - seg.startAt)));
+        partial = text.slice(0, Math.round(text.length * ratio)).trim();
+        break;
+      } else if (seg.startAt > now) {
+        break;
+      }
+    }
+    const spoken = (complete.join(" ") + (partial ? " " + partial : "")).trim();
+    if (spoken) {
+      log(spoken + " …", `${avatarName()} (unterbrochen):`);
+    } else if ((STATE.replyText || "").trim()) {
+      log(STATE.replyText.trim() + " …",
+          `${avatarName()} (unterbrochen, noch nicht gesprochen):`);
+    }
+  }
+
   function interruptSpeech() {
+    if (STATE.speaking) logInterruptedSpeech();
     STATE.turn = null;          // drop everything the cancelled turn still sends
     const rec = STATE.recorder;
     promoteInterruptCandidate();
