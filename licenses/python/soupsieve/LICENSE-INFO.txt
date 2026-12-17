@@ -1,0 +1,7 @@
+Distribution: soupsieve
+Version: 4.1.5
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE.md']

@@ -1,0 +1,7 @@
+Distribution: psutil
+Version: 7.2.2
+License: BSD-3-Clause
+License-Expression: None
+Home-page: https://github.com/giampaolo/psutil
+License classifiers: []
+License files copied: ['LICENSE']

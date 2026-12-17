@@ -1,0 +1,7 @@
+Distribution: playwright
+Version: 1.66.0
+License: None
+License-Expression: Apache-2.0
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

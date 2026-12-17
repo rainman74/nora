@@ -1,0 +1,7 @@
+Distribution: certifi
+Version: 2026.11.20
+License: MPL-2.0
+License-Expression: None
+Home-page: https://github.com/certifi/python-certifi
+License classifiers: ['License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)']
+License files copied: ['licenses\\LICENSE']

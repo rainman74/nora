@@ -1,0 +1,7 @@
+Distribution: realesrgan
+Version: 0.3.0
+License: BSD-3-Clause License
+License-Expression: None
+Home-page: https://github.com/xinntao/Real-ESRGAN
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

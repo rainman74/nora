@@ -1,0 +1,7 @@
+Distribution: tzdata
+Version: 2026.6
+License: Apache-2.0
+License-Expression: None
+Home-page: https://github.com/python/tzdata
+License classifiers: []
+License files copied: ['licenses\\LICENSE', 'licenses\\licenses\\LICENSE_APACHE']

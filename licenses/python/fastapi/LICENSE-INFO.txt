@@ -1,0 +1,7 @@
+Distribution: fastapi
+Version: 0.168.0
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

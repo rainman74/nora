@@ -1,0 +1,7 @@
+Distribution: platformdirs
+Version: 4.14.10
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

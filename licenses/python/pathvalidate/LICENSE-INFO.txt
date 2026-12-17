@@ -1,0 +1,7 @@
+Distribution: pathvalidate
+Version: 3.3.1
+License: MIT License
+License-Expression: None
+Home-page: https://github.com/thombashi/pathvalidate
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

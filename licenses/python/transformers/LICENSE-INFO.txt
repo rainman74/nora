@@ -1,0 +1,7 @@
+Distribution: transformers
+Version: 4.48.0
+License: Apache 2.0 License
+License-Expression: None
+Home-page: https://github.com/huggingface/transformers
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

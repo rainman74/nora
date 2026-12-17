@@ -1,0 +1,7 @@
+Distribution: lmdb
+Version: 3.0.0
+License: OLDAP-2.8
+License-Expression: None
+Home-page: http://github.com/jnwatson/py-lmdb/
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

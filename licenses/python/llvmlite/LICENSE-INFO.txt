@@ -1,0 +1,7 @@
+Distribution: llvmlite
+Version: 0.50.0
+License: None
+License-Expression: BSD-2-Clause AND Apache-2.0 WITH LLVM-exception
+Home-page: http://llvmlite.readthedocs.io
+License classifiers: []
+License files copied: ['licenses\\LICENSE', 'licenses\\LICENSE.thirdparty']

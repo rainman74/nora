@@ -1,0 +1,7 @@
+Distribution: numba
+Version: 0.68.1
+License: BSD
+License-Expression: None
+Home-page: https://numba.pydata.org
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['licenses\\LICENSE', 'licenses\\LICENSES.third-party']

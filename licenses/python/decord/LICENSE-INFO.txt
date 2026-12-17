@@ -1,0 +1,7 @@
+Distribution: decord
+Version: 0.6.0
+License: APACHE
+License-Expression: None
+Home-page: https://github.com/dmlc/decord
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: []

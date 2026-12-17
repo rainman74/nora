@@ -1,0 +1,7 @@
+Distribution: piper-tts
+Version: 1.9.2
+License: GPL-3.0-or-later
+License-Expression: None
+Home-page: http://github.com/OHF-voice/piper1-gpl
+License classifiers: []
+License files copied: ['licenses\\COPYING', 'licenses\\licenses\\LICENSE.g2pW-Apache-2.0']

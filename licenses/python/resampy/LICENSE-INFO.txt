@@ -1,0 +1,7 @@
+Distribution: resampy
+Version: 0.4.3
+License: ISC
+License-Expression: None
+Home-page: https://github.com/bmcfee/resampy
+License classifiers: ['License :: OSI Approved :: ISC License (ISCL)']
+License files copied: ['LICENSE.md']

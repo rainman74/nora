@@ -1,0 +1,7 @@
+Distribution: filterpy
+Version: 2.0.0
+License: MIT
+License-Expression: None
+Home-page: https://github.com/rlabbe/filterpy
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

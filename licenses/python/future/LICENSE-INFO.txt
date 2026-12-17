@@ -1,0 +1,7 @@
+Distribution: future
+Version: 1.0.0
+License: MIT
+License-Expression: None
+Home-page: https://python-future.org
+License classifiers: ['License :: OSI Approved', 'License :: OSI Approved :: MIT License']
+License files copied: ['LICENSE.txt']

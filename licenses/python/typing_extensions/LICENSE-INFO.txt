@@ -1,0 +1,7 @@
+Distribution: typing_extensions
+Version: 4.16.0
+License: None
+License-Expression: PSF-2.0
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

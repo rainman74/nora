@@ -1,0 +1,7 @@
+Distribution: diffusers
+Version: 0.32.2
+License: Apache 2.0 License
+License-Expression: None
+Home-page: https://github.com/huggingface/diffusers
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

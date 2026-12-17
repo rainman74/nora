@@ -1,0 +1,7 @@
+Distribution: decorator
+Version: 5.3.2
+License: BSD-2-Clause
+License-Expression: None
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE.txt']

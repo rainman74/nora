@@ -1,0 +1,7 @@
+Distribution: packaging
+Version: 26.4
+License: None
+License-Expression: Apache-2.0 OR BSD-2-Clause
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE', 'licenses\\LICENSE.APACHE', 'licenses\\LICENSE.BSD']

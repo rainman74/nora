@@ -1,0 +1,7 @@
+Distribution: importlib_metadata
+Version: 10.2.0
+License: None
+License-Expression: Apache-2.0
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

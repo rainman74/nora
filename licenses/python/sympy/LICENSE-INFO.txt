@@ -1,0 +1,7 @@
+Distribution: sympy
+Version: 1.13.1
+License: BSD
+License-Expression: None
+Home-page: https://sympy.org
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['AUTHORS', 'LICENSE']

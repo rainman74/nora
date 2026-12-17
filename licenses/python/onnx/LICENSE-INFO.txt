@@ -1,0 +1,7 @@
+Distribution: onnx
+Version: 1.23.2
+License: None
+License-Expression: Apache-2.0
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE', 'licenses\\NOTICE']

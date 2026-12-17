@@ -1,0 +1,7 @@
+Distribution: soxr
+Version: 1.2.0
+License: None
+License-Expression: LGPL-2.1-or-later
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\COPYING.LGPL', 'licenses\\LICENSE-libsoxr.txt', 'licenses\\LICENSE-PFFFT.txt', 'licenses\\LICENSE.txt']

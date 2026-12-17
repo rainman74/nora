@@ -1,0 +1,7 @@
+Distribution: PyYAML
+Version: 6.0.4
+License: MIT
+License-Expression: None
+Home-page: https://pyyaml.org/
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

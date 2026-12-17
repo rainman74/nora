@@ -1,0 +1,7 @@
+Distribution: onnxruntime-gpu
+Version: 1.32.0
+License: MIT License
+License-Expression: None
+Home-page: https://onnxruntime.ai
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: []

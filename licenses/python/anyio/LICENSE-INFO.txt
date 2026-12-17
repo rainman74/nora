@@ -1,0 +1,7 @@
+Distribution: anyio
+Version: 4.16.0
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

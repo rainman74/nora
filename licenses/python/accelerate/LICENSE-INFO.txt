@@ -1,0 +1,7 @@
+Distribution: accelerate
+Version: 0.26.1
+License: Apache
+License-Expression: None
+Home-page: https://github.com/huggingface/accelerate
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

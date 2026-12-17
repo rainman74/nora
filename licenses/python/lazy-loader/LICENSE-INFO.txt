@@ -1,0 +1,7 @@
+Distribution: lazy-loader
+Version: 0.6
+License: None
+License-Expression: BSD-3-Clause
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE.md']

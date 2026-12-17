@@ -1,0 +1,7 @@
+Distribution: librosa
+Version: 1.0.1
+License: ISC
+License-Expression: None
+Home-page: https://librosa.org
+License classifiers: ['License :: OSI Approved :: ISC License (ISCL)']
+License files copied: ['licenses\\LICENSE.md']

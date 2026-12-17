@@ -1,0 +1,7 @@
+Distribution: ffmpeg-python
+Version: 0.2.0
+License: UNKNOWN
+License-Expression: None
+Home-page: https://github.com/kkroening/ffmpeg-python
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

@@ -1,0 +1,7 @@
+Distribution: protobuf
+Version: 7.37.0
+License: BSD-3-Clause
+License-Expression: None
+Home-page: https://developers.google.com/protocol-buffers/
+License classifiers: []
+License files copied: ['LICENSE']

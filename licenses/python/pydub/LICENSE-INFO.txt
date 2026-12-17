@@ -1,0 +1,7 @@
+Distribution: pydub
+Version: 0.25.1
+License: MIT
+License-Expression: None
+Home-page: http://pydub.com
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['AUTHORS', 'LICENSE']

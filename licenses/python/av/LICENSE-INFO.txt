@@ -1,0 +1,7 @@
+Distribution: av
+Version: 19.1.0
+License: None
+License-Expression: BSD-3-Clause
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\AUTHORS.rst', 'licenses\\LICENSE.txt']

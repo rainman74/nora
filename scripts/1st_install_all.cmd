@@ -1,0 +1,72 @@
+@echo off
+setlocal EnableExtensions
+
+for %%I in ("%~dp0..") do set "ROOT=%%~fI"
+set "DRY_RUN=0"
+if /I "%~1"=="--dry-run" set "DRY_RUN=1"
+if /I "%~1"=="-n" set "DRY_RUN=1"
+
+if "%DRY_RUN%"=="1" (
+  echo [Nora] DRY RUN - no installer, certificate import or firewall change will run.
+) else (
+  echo [Nora] First installation starts...
+  echo [Nora] Keep the console open. Windows may ask for confirmation or administrator rights.
+)
+
+if "%DRY_RUN%"=="1" goto :dry_steps
+
+if exist "%ROOT%\.git" (
+  echo [Nora] 1/6 Git LFS install and pull...
+  git -C "%ROOT%" lfs install
+  if errorlevel 1 goto :fail
+  git -C "%ROOT%" lfs pull
+  if errorlevel 1 goto :fail
+) else (
+  echo [Nora] 1/6 No .git directory found - skipping Git LFS pull.
+)
+
+echo [Nora] 2/6 Runtime, CUDA DLLs and certificates: install_env.cmd...
+call "%~dp0install_env.cmd"
+if errorlevel 1 goto :fail
+
+echo [Nora] 3/6 Models and TensorRT caches: install_models.cmd...
+call "%~dp0install_models.cmd"
+if errorlevel 1 goto :fail
+
+echo [Nora] 4/6 Import local CA: trust_ca.cmd...
+call "%~dp0trust_ca.cmd"
+if errorlevel 1 goto :fail
+
+echo [Nora] 5/6 Firewall rules: open_firewall.cmd...
+call "%~dp0open_firewall.cmd"
+if errorlevel 1 goto :fail
+
+goto :checks
+
+:dry_steps
+echo [dry-run] 1/6 Git LFS: git lfs install and git lfs pull
+echo [dry-run] 2/6 Runtime, CUDA DLLs and certificates: scripts\install_env.cmd
+echo [dry-run] 3/6 Models, source trees and TensorRT caches: scripts\install_models.cmd
+echo [dry-run] 4/6 Import the local CA: scripts\trust_ca.cmd
+echo [dry-run] 5/6 LAN firewall rules: scripts\open_firewall.cmd
+echo [dry-run] 6/6 Read-only checks and the start command
+
+:checks
+if not exist "%ROOT%\certs\ca.crt" echo [Nora] WARNING: certs\ca.crt is missing - install_env.cmd must create the certificates.
+if not exist "%ROOT%\certs\server.crt" echo [Nora] WARNING: certs\server.crt is missing - install_env.cmd must create the certificates.
+where ffmpeg.exe >nul 2>nul
+if errorlevel 1 echo [Nora] WARNING: ffmpeg.exe is not in PATH.
+if not exist "%ROOT%\server\whisper\whisper-server.exe" echo [Nora] MANUAL STEP: copy server\whisper\ with whisper-server.exe and its DLLs from the release package.
+if not exist "%ROOT%\models\whisper\ggml-silero-v6.2.0.bin" echo [Nora] WARNING: models\whisper is incomplete; install_models.cmd must download it.
+
+if "%DRY_RUN%"=="1" (
+  echo [Nora] DRY RUN complete - nothing was installed or changed.
+  exit /b 0
+)
+
+echo [Nora] First installation complete. Start with scripts\start_all.cmd.
+exit /b 0
+
+:fail
+echo [Nora] First installation aborted with error %ERRORLEVEL%.
+exit /b %ERRORLEVEL%

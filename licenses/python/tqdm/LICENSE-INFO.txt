@@ -1,0 +1,7 @@
+Distribution: tqdm
+Version: 4.70.1
+License: MPL-2.0 AND MIT
+License-Expression: None
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENCE']

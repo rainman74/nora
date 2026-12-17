@@ -1,0 +1,36 @@
+# Models: only these three stay local; the other model folders are
+# tracked through Git LFS (see .gitattributes).
+models/latentsync/
+models/sadtalker/
+models/whisper/
+
+# Certificates / keys
+.env*
+*.pem
+*.key
+*.crt
+certs/*.key
+certs/*.srl
+certs/ca.crt
+certs/server.crt
+certs/server.ext
+
+# Cache and temporary files
+*.log
+*.pyc
+*.raw
+*.lnk
+__pycache__/
+logs/
+downloads/
+web/nora-setup/
+web/nora-setup.zip
+web/nora-http.zip
+
+# Local runtime environments (not in the repo)
+venv/
+python/
+# License texts of the Python packages belong to the repo even though the path
+# contains "python".
+!licenses/python/
+!licenses/python/**

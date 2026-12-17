@@ -1,0 +1,7 @@
+Distribution: PySocks
+Version: 1.7.1
+License: BSD
+License-Expression: None
+Home-page: https://github.com/Anorov/PySocks
+License classifiers: []
+License files copied: ['LICENSE']

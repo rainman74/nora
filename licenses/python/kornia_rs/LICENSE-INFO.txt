@@ -1,0 +1,7 @@
+Distribution: kornia_rs
+Version: 0.2.0
+License: None
+License-Expression: None
+Home-page: http://kornia.org
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\LICENSE']

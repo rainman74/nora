@@ -1,0 +1,7 @@
+Distribution: beautifulsoup4
+Version: 4.15.0
+License: MIT License
+License-Expression: None
+Home-page: None
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\AUTHORS', 'licenses\\LICENSE']

@@ -1,0 +1,7 @@
+Distribution: flatbuffers
+Version: 26.12.11
+License: Apache 2.0
+License-Expression: None
+Home-page: https://google.github.io/flatbuffers/
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

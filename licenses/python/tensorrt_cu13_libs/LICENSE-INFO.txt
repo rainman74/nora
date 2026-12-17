@@ -1,0 +1,7 @@
+Distribution: tensorrt_cu13_libs
+Version: 10.16.1.11
+License: Proprietary
+License-Expression: None
+Home-page: None
+License classifiers: ['License :: Other/Proprietary License']
+License files copied: ['LICENSE.txt']

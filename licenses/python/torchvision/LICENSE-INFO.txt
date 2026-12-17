@@ -1,0 +1,7 @@
+Distribution: torchvision
+Version: 0.20.1+cu121
+License: BSD
+License-Expression: None
+Home-page: https://github.com/pytorch/vision
+License classifiers: []
+License files copied: ['LICENSE']

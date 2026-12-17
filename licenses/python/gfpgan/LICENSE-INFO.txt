@@ -1,0 +1,7 @@
+Distribution: gfpgan
+Version: 1.3.8
+License: Apache License Version 2.0
+License-Expression: None
+Home-page: https://github.com/TencentARC/GFPGAN
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

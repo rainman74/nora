@@ -1,0 +1,7 @@
+Distribution: pillow
+Version: 13.0.0
+License: None
+License-Expression: MIT-CMU
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

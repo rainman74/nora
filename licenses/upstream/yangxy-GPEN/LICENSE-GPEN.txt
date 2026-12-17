@@ -1,0 +1,14 @@
+GPEN - Academic and Non-Commercial License Notice
+
+Copyright (c) Alibaba, 2021. For academic and non-commercial use only.
+
+This notice records the license statement that was present in the GPEN README in
+archived/forked copies (for example qianxdong/GPEN). The current upstream repository
+(https://github.com/yangxy/GPEN) has no standalone LICENSE file and its README no
+longer contains the section; the notice is retained here as the license evidence for
+the GPEN code and pretrained weights (GPEN-BFR series). Commercial use requires
+separate permission from the copyright holder.
+
+Source of the preserved wording:
+- https://github.com/yangxy/GPEN
+- https://github.com/qianxdong/GPEN (README license section)

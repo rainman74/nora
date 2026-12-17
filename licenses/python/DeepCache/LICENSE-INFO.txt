@@ -1,0 +1,7 @@
+Distribution: DeepCache
+Version: 0.1.1
+License: None
+License-Expression: None
+Home-page: https://github.com/horseee/DeepCache
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE']

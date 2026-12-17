@@ -1,0 +1,7 @@
+Distribution: httptools
+Version: 0.9.0
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE', 'licenses\\vendor\\http-parser\\LICENSE-MIT', 'licenses\\vendor\\llhttp\\LICENSE']

@@ -1,0 +1,7 @@
+Distribution: tb-nightly
+Version: 2.21.0a20251023
+License: Apache 2.0
+License-Expression: None
+Home-page: https://github.com/tensorflow/tensorboard
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\LICENSE']

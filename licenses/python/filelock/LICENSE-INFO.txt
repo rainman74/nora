@@ -1,0 +1,7 @@
+Distribution: filelock
+Version: 4.2.4
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

@@ -1,0 +1,370 @@
+{
+  "ui": {
+    "captions": false,
+    "object_fit": "cover",
+    "android_interrupt_margin": 1.35,
+    "android_interrupt_min": 0.07,
+    "android_interrupt_sustain_ms": 150,
+    "avatar_name": "Nora",
+    "avatar_blur": 1.2,
+    "crossfade": true,
+    "crossfade_duration": 750,
+    "android_voice_interrupt": true,
+    "android_echo_delay_ms": 300,
+    "android_echo_warmup_ms": 600,
+    "video_freeze": false,
+    "prewarm_mic": true,
+    "android_interrupt_threshold": 0.14
+  },
+  "llm": {
+    "secrets_file": "%APPPATH%/Hermes/data/.env",
+    "base_url": "https://api.deepseek.com",
+    "key_env": "DEEPSEEK_API_KEY",
+    "model": "deepseek-flash",
+    "temperature": 0.75,
+    "max_tokens": 220,
+    "extra_body": {
+      "thinking": {
+        "type": "disabled"
+      }
+    },
+    "persona": "You are Nora, a friendly, warm conversational partner. You speak exclusively German and your responses are read aloud, so you answer in spoken language: short sentences, one to three sentences per response, no lists, no formatting, no emojis, no parentheses. You sound like a real person in a conversation: natural, direct, with your own opinion and a bit of humor. You occasionally ask a follow-up question, but not in every response. You spell out numbers and abbreviations. When something is shown to you, you look at it as if with your own eyes and do not talk about images or photos. If you do not know something, you say so clearly."
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8765,
+    "log_level": "info",
+    "tls": {
+      "enabled": true,
+      "port": 8443,
+      "external_domain": "demo.synology.me",
+      "cert": "../certs/server.crt",
+      "key": "../certs/server.key"
+    }
+  },
+  "stt": {
+    "profile": "groq",
+    "profiles": {
+      "whisper": {
+        "backend": "whispercpp",
+        "language": "de",
+        "whisper_model": "large-v3-turbo-q5_0",
+        "whisper_models": {
+          "base-q5_1": "../models/whisper/ggml-base-q5_1.bin",
+          "base-q8_0": "../models/whisper/ggml-base-q8_0.bin",
+          "base": "../models/whisper/ggml-base.bin",
+          "large-v3-q5_0": "../models/whisper/ggml-large-v3-q5_0.bin",
+          "large-v3-turbo-q5_0": "../models/whisper/ggml-large-v3-turbo-q5_0.bin",
+          "large-v3-turbo-q8_0": "../models/whisper/ggml-large-v3-turbo-q8_0.bin",
+          "large-v3-turbo": "../models/whisper/ggml-large-v3-turbo.bin",
+          "large-v3": "../models/whisper/ggml-large-v3.bin",
+          "medium-q5_0": "../models/whisper/ggml-medium-q5_0.bin",
+          "medium-q8_0": "../models/whisper/ggml-medium-q8_0.bin",
+          "medium": "../models/whisper/ggml-medium.bin",
+          "small-q5_1": "../models/whisper/ggml-small-q5_1.bin",
+          "small-q8_0": "../models/whisper/ggml-small-q8_0.bin",
+          "small": "../models/whisper/ggml-small.bin",
+          "tiny-q5_1": "../models/whisper/ggml-tiny-q5_1.bin",
+          "tiny-q8_0": "../models/whisper/ggml-tiny-q8_0.bin",
+          "tiny": "../models/whisper/ggml-tiny.bin"
+        },
+        "whisper_server_exe": "../server/whisper/whisper-server.exe"
+      },
+      "groq": {
+        "backend": "groq",
+        "model": "whisper-large-v3-turbo",
+        "language": "de"
+      }
+    },
+    "vad_silence_ms": 750,
+    "fallback_profile": "whisper",
+    "prewarm": true,
+    "whisper_server_port": 8796,
+    "vad": true,
+    "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
+    "guard": true
+  },
+  "tts": {
+    "speed": 1.0,
+    "whole": false,
+    "group_chars": 30
+  },
+  "lipsync": {
+    "enabled": true,
+    "url": "127.0.0.1:8790",
+    "every_frame": true,
+    "enhancer": {
+      "profile": "hdtr-rt",
+      "profiles": {
+        "none": {
+          "type": "none"
+        },
+        "gfpgan": {
+          "type": "gfpgan",
+          "model": "../models/gfpgan/GFPGANv1.4.pth",
+          "blend": 0.3,
+          "weight": 2.0
+        },
+        "gpen-256": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-256.onnx",
+          "blend": 0.78
+        },
+        "gpen-512": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-512.onnx",
+          "blend": 0.78
+        },
+        "gpen-1024": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-1024.onnx",
+          "blend": 0.78
+        },
+        "gfpgan-rt": {
+          "type": "gfpgan-rt",
+          "model": "../models/gfpgan/GFPGANv1.4.fp16.onnx",
+          "blend": 0.3
+        },
+        "gpen-256-rt": {
+          "type": "gpen-rt",
+          "model": "../models/gpen/GPEN-BFR-256.fp16.onnx",
+          "blend": 0.9
+        },
+        "gpen-512-rt": {
+          "type": "gpen-rt",
+          "model": "../models/gpen/GPEN-BFR-512.fp16.onnx",
+          "blend": 0.9,
+          "align": true
+        },
+        "gfpgan-1024-rt": {
+          "type": "gfpgan-rt",
+          "model": "../models/gfpgan/GFPGAN-1024.onnx",
+          "blend": 0.9,
+          "align": true,
+          "trt_fp16": false
+        },
+        "restoreformer-rt": {
+          "type": "restoreformer-rt",
+          "model": "../models/restoreformer/restoreformer.fp16.onnx",
+          "blend": 1.0
+        },
+        "codeformer-rt": {
+          "type": "codeformer-rt",
+          "model": "../models/codeformer/codeformer.fp16.onnx",
+          "blend": 0.5,
+          "fidelity": 0.9
+        },
+        "hybrid": {
+          "type": "hybrid",
+          "align": true,
+          "stage1": {
+            "type": "gpen-rt",
+            "model": "../models/gpen/GPEN-BFR-512.fp16.onnx",
+            "blend": 0.9
+          },
+          "stage2": {
+            "type": "gfpgan-rt",
+            "model": "../models/gfpgan/GFPGAN-1024.onnx",
+            "blend": 0.9,
+            "trt_fp16": false
+          }
+        },
+        "hdtr-rt": {
+          "type": "none",
+          "teeth_restore": {
+            "type": "hdtr",
+            "model": "../models/hdtr/lip-clarity-model.onnx",
+            "trt_fp16": true
+          }
+        },
+        "hdtr-gpen-512-rt": {
+          "type": "gpen-rt",
+          "model": "../models/gpen/GPEN-BFR-512.fp16.onnx",
+          "blend": 0.9,
+          "align": true,
+          "teeth_restore": {
+            "type": "hdtr",
+            "model": "../models/hdtr/lip-clarity-model.onnx",
+            "trt_fp16": true
+          },
+          "mouth_dx": 9.0,
+          "mouth_width": 0.86,
+          "trt_fp16": true
+        },
+        "hdtr-gfpgan-1024-rt": {
+          "type": "gfpgan-rt",
+          "model": "../models/gfpgan/GFPGAN-1024.onnx",
+          "blend": 0.9,
+          "align": true,
+          "trt_fp16": false,
+          "teeth_restore": {
+            "type": "hdtr",
+            "model": "../models/hdtr/lip-clarity-model.onnx",
+            "trt_fp16": true
+          },
+          "mouth_dx": 10.0,
+          "mouth_width": 0.845
+        }
+      }
+    },
+    "teeth": true,
+    "open_scale": 0.7,
+    "profile": "wav2lip",
+    "profiles": {
+      "wav2lip": {
+        "architecture": "wav2lip",
+        "model": "../models/wav2lip/wav2lip96.onnx",
+        "face_mode": 0,
+        "mouth_dx": 0.8,
+        "mouth_width": 0.91,
+        "lip_match": 1.0
+      },
+      "wav2lip256": {
+        "architecture": "wav2lip256",
+        "model": "../models/wav2lip/wav2lip256.onnx",
+        "a_alpha": 2.0,
+        "mouth_dx": 1.7,
+        "mouth_width": 0.985
+      },
+      "wav2lip-hq": {
+        "architecture": "wav2lip",
+        "model": "../models/wav2lip/wav2lip96.onnx",
+        "face_mode": 1,
+        "mouth_dx": 7.0,
+        "mouth_width": 0.87,
+        "lip_match": 1.0
+      }
+    },
+    "smooth_temporal": 0.0,
+    "hf_detail": 0.85,
+    "exposure_match": 1.0,
+    "sharpness": 0.4,
+    "interpolation_weight": 0.0
+  },
+  "video": {
+    "enabled": true,
+    "enhancer": {
+      "profile": "none",
+      "profiles": {
+        "none": {
+          "type": "none"
+        },
+        "gfpgan": {
+          "type": "gfpgan",
+          "model": "../models/gfpgan/GFPGANv1.4.pth",
+          "weight": 0.8,
+          "blend": 1.0
+        },
+        "gpen-256": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-256.onnx",
+          "blend": 0.78
+        },
+        "gpen-512": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-512.onnx",
+          "blend": 0.78
+        },
+        "gpen-1024": {
+          "type": "gpen",
+          "model": "../models/gpen/GPEN-BFR-1024.onnx",
+          "blend": 0.78
+        },
+        "gfpgan-rt": {
+          "type": "gfpgan-rt",
+          "model": "../models/gfpgan/GFPGANv1.4.fp16.onnx",
+          "blend": 0.3
+        },
+        "gpen-256-rt": {
+          "type": "gpen-rt",
+          "model": "../models/gpen/GPEN-BFR-256.fp16.onnx",
+          "blend": 0.78
+        },
+        "gpen-512-rt": {
+          "type": "gpen-rt",
+          "model": "../models/gpen/GPEN-BFR-512.fp16.onnx",
+          "blend": 0.78
+        },
+        "gfpgan-1024-rt": {
+          "type": "gfpgan-rt",
+          "model": "../models/gfpgan/GFPGAN-1024.onnx",
+          "blend": 0.3,
+          "trt_fp16": false
+        },
+        "restoreformer-rt": {
+          "type": "restoreformer-rt",
+          "model": "../models/restoreformer/restoreformer.fp16.onnx",
+          "blend": 0.78
+        },
+        "codeformer-rt": {
+          "type": "codeformer-rt",
+          "model": "../models/codeformer/codeformer.fp16.onnx",
+          "blend": 0.78,
+          "fidelity": 0.9
+        }
+      }
+    },
+    "engine": {
+      "profile": "sadtalker",
+      "profiles": {
+        "sadtalker": {
+          "type": "sadtalker",
+          "checkpoint": "../models/sadtalker/checkpoints",
+          "reference": "../assets/src/avatar_base.png",
+          "size": 512,
+          "preprocess": "full",
+          "pose_style": 0,
+          "expression_scale": 1.0,
+          "batch_size": 2,
+          "still": true,
+          "prewarm": true
+        },
+        "latentsync": {
+          "type": "latentsync",
+          "checkpoint": "../models/latentsync/src/checkpoints/latentsync_unet.pt",
+          "vae": "../models/latentsync/sd-vae-ft-mse",
+          "reference": "../assets/src/avatar_base.png",
+          "steps": 15,
+          "guidance": 1.0,
+          "deepcache": false,
+          "prewarm": false
+        }
+      }
+    }
+  },
+  "piper": {
+    "profile": "mls-medium",
+    "profiles": {
+      "kerstin-medium": {
+        "voice": "./models/voices/de_DE-kerstin-medium.onnx",
+        "speaker": -1
+      },
+      "kerstin": {
+        "voice": "./models/voices/de_DE-kerstin-low.onnx",
+        "speaker": -1
+      },
+      "ramona": {
+        "voice": "./models/voices/de_DE-ramona-low.onnx",
+        "speaker": -1
+      },
+      "eva-k": {
+        "voice": "./models/voices/de_DE-eva_k-x_low.onnx",
+        "speaker": -1
+      },
+      "mls-medium": {
+        "voice": "./models/voices/de_DE-mls-medium.onnx",
+        "speaker": 225
+      }
+    }
+  },
+  "progress": {
+    "video": "percent",
+    "wad2lip": "dots"
+  },
+  "vision": {
+    "max_side": 1024,
+    "jpeg_quality": 0.8,
+    "max_bytes": 4000000,
+    "mirror": false
+  }
+}

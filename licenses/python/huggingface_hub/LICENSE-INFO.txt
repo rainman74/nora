@@ -1,0 +1,7 @@
+Distribution: huggingface_hub
+Version: 0.36.2
+License: Apache
+License-Expression: None
+Home-page: https://github.com/huggingface/huggingface_hub
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\LICENSE']

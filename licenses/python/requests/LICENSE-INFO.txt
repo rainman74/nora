@@ -1,0 +1,7 @@
+Distribution: requests
+Version: 2.34.2
+License: Apache-2.0
+License-Expression: None
+Home-page: None
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\LICENSE', 'licenses\\NOTICE']

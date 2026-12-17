@@ -1,0 +1,339 @@
+{
+  "files": [
+    {
+      "path": "wav2lip/wav2lip96.onnx",
+      "url": "https://huggingface.co/bluefoxcreation/Wav2lip-Onnx/resolve/main/wav2lip.onnx"
+    },
+    {
+      "path": "wav2lip/wav2lip256.onnx",
+      "url": "https://huggingface.co/vnalex/wav2lip-256-onnx/resolve/main/wav2lip_256.onnx"
+    },
+    {
+      "path": "gpen/GPEN-BFR-256.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/GPEN-BFR-256.onnx"
+    },
+    {
+      "path": "gpen/GPEN-BFR-512.onnx",
+      "url": "https://huggingface.co/martintomov/comfy/resolve/main/facerestore_models/GPEN-BFR-512.onnx"
+    },
+    {
+      "path": "gpen/GPEN-BFR-1024.onnx",
+      "url": "https://huggingface.co/martintomov/comfy/resolve/main/facerestore_models/GPEN-BFR-1024.onnx"
+    },
+    {
+      "path": "gpen/GPEN-BFR-256.fp16.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/GPEN-BFR-256.fp16.onnx"
+    },
+    {
+      "path": "gpen/GPEN-BFR-512.fp16.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/GPEN-BFR-512.fp16.onnx"
+    },
+    {
+      "path": "gfpgan/GFPGAN-1024.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/gfpgan-1024.onnx"
+    },
+    {
+      "path": "gfpgan/GFPGANv1.4.fp16.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/GFPGANv1.4.fp16.onnx"
+    },
+    {
+      "path": "gfpgan/GFPGANv1.4.pth",
+      "url": "https://huggingface.co/numz/wav2lip_studio-0.2/resolve/main/GFPGAN/GFPGANv1.4.pth"
+    },
+    {
+      "path": "gfpgan/weights/detection_Resnet50_Final.pth",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/facexlib/detection_Resnet50_Final.pth"
+    },
+    {
+      "path": "gfpgan/weights/parsing_parsenet.pth",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/facexlib/parsing_parsenet.pth"
+    },
+    {
+      "path": "codeformer/codeformer.fp16.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/codeformer.fp16.onnx"
+    },
+    {
+      "path": "restoreformer/restoreformer.fp16.onnx",
+      "url": "https://huggingface.co/netrunner-exe/Face-Upscalers-onnx/resolve/main/restoreformer.fp16.onnx"
+    },
+    {
+      "path": "whisper/ggml-base-q5_1.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+    },
+    {
+      "path": "whisper/ggml-base-q8_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin"
+    },
+    {
+      "path": "whisper/ggml-base.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
+    },
+    {
+      "path": "whisper/ggml-large-v3-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-q5_0.bin"
+    },
+    {
+      "path": "whisper/ggml-large-v3-turbo-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+    },
+    {
+      "path": "whisper/ggml-large-v3-turbo-q8_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin"
+    },
+    {
+      "path": "whisper/ggml-large-v3-turbo.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin"
+    },
+    {
+      "path": "whisper/ggml-large-v3.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin"
+    },
+    {
+      "path": "whisper/ggml-medium-q5_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin"
+    },
+    {
+      "path": "whisper/ggml-medium-q8_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q8_0.bin"
+    },
+    {
+      "path": "whisper/ggml-medium.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin"
+    },
+    {
+      "path": "whisper/ggml-small-q5_1.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
+    },
+    {
+      "path": "whisper/ggml-small-q8_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin"
+    },
+    {
+      "path": "whisper/ggml-small.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+    },
+    {
+      "path": "whisper/ggml-tiny-q5_1.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin"
+    },
+    {
+      "path": "whisper/ggml-tiny-q8_0.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q8_0.bin"
+    },
+    {
+      "path": "whisper/ggml-tiny.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"
+    },
+    {
+      "path": "whisper/ggml-silero-v6.2.0.bin",
+      "url": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin"
+    },
+    {
+      "path": "voices/de_DE-eva_k-x_low.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/eva_k/x_low/de_DE-eva_k-x_low.onnx"
+    },
+    {
+      "path": "voices/de_DE-eva_k-x_low.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/eva_k/x_low/de_DE-eva_k-x_low.onnx.json"
+    },
+    {
+      "path": "voices/de_DE-kerstin-low.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx"
+    },
+    {
+      "path": "voices/de_DE-kerstin-low.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/low/de_DE-kerstin-low.onnx.json"
+    },
+    {
+      "path": "voices/de_DE-kerstin-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx"
+    },
+    {
+      "path": "voices/de_DE-kerstin-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json"
+    },
+    {
+      "path": "voices/de_DE-mls-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/de_DE-mls-medium.onnx"
+    },
+    {
+      "path": "voices/de_DE-mls-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/mls/medium/de_DE-mls-medium.onnx.json"
+    },
+    {
+      "path": "voices/de_DE-ramona-low.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/de_DE-ramona-low.onnx"
+    },
+    {
+      "path": "voices/de_DE-ramona-low.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/ramona/low/de_DE-ramona-low.onnx.json"
+    },
+    {
+      "path": "torch/hub/checkpoints/s3fd-619a316812.pth",
+      "url": "https://www.adrianbulat.com/downloads/python-fan/s3fd-619a316812.pth"
+    },
+    {
+      "path": "torch/hub/checkpoints/2DFAN4-11f355bf06.pth.tar",
+      "url": "https://www.adrianbulat.com/downloads/python-fan/2DFAN4-11f355bf06.pth.tar"
+    },
+    {
+      "path": "sadtalker/checkpoints/auido2exp_00300-model.pth",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/auido2exp_00300-model.pth"
+    },
+    {
+      "path": "sadtalker/checkpoints/auido2pose_00140-model.pth",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/auido2pose_00140-model.pth"
+    },
+    {
+      "path": "sadtalker/checkpoints/epoch_20.pth",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/epoch_20.pth"
+    },
+    {
+      "path": "sadtalker/checkpoints/facevid2vid_00189-model.pth.tar",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/facevid2vid_00189-model.pth.tar"
+    },
+    {
+      "path": "sadtalker/checkpoints/mapping_00109-model.pth.tar",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/mapping_00109-model.pth.tar"
+    },
+    {
+      "path": "sadtalker/checkpoints/mapping_00229-model.pth.tar",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/mapping_00229-model.pth.tar"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/01_MorphableModel.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/01_MorphableModel.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/BFM09_model_info.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/BFM09_model_info.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/BFM_exp_idx.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/BFM_exp_idx.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/BFM_front_idx.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/BFM_front_idx.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/Exp_Pca.bin",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/Exp_Pca.bin"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/facemodel_info.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/facemodel_info.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/select_vertex_id.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/select_vertex_id.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/similarity_Lm3D_all.mat",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/similarity_Lm3D_all.mat"
+    },
+    {
+      "path": "sadtalker/checkpoints/BFM_Fitting/std_exp.txt",
+      "url": "https://huggingface.co/vinthony/SadTalker/resolve/main/BFM_Fitting/std_exp.txt"
+    },
+    {
+      "path": "sadtalker/checkpoints/SadTalker_V0.0.2_256.safetensors",
+      "url": "https://huggingface.co/camenduru/SadTalker/resolve/main/new/checkpoints/SadTalker_V0.0.2_256.safetensors"
+    },
+    {
+      "path": "sadtalker/checkpoints/SadTalker_V0.0.2_512.safetensors",
+      "url": "https://huggingface.co/camenduru/SadTalker/resolve/main/new/checkpoints/SadTalker_V0.0.2_512.safetensors"
+    },
+    {
+      "path": "latentsync/src/checkpoints/latentsync_unet.pt",
+      "url": "https://huggingface.co/ByteDance/LatentSync-1.5/resolve/main/latentsync_unet.pt"
+    },
+    {
+      "path": "latentsync/src/checkpoints/whisper/tiny.pt",
+      "url": "https://huggingface.co/ByteDance/LatentSync-1.5/resolve/main/whisper/tiny.pt"
+    },
+    {
+      "path": "latentsync/sd-vae-ft-mse/config.json",
+      "url": "https://huggingface.co/stabilityai/sd-vae-ft-mse/resolve/main/config.json"
+    },
+    {
+      "path": "latentsync/sd-vae-ft-mse/diffusion_pytorch_model.safetensors",
+      "url": "https://huggingface.co/stabilityai/sd-vae-ft-mse/resolve/main/diffusion_pytorch_model.safetensors"
+    },
+    {
+      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/1k3d68.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/1k3d68.onnx"
+    },
+    {
+      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/2d106det.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/2d106det.onnx"
+    },
+    {
+      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/det_10g.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/det_10g.onnx"
+    },
+    {
+      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/genderage.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/genderage.onnx"
+    },
+    {
+      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/w600k_r50.onnx",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/w600k_r50.onnx"
+    },
+    {
+      "path": "gfpgan/weights/alignment_WFLW_4HG.pth",
+      "url": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/alignment_WFLW_4HG.pth"
+    },
+    {
+      "path": "sadtalker/src/gfpgan/weights/alignment_WFLW_4HG.pth",
+      "url": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/alignment_WFLW_4HG.pth"
+    },
+    {
+      "path": "sadtalker/src/gfpgan/weights/detection_Resnet50_Final.pth",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/facexlib/detection_Resnet50_Final.pth"
+    },
+    {
+      "path": "sadtalker/src/gfpgan/weights/GFPGANv1.4.pth",
+      "url": "https://huggingface.co/numz/wav2lip_studio-0.2/resolve/main/GFPGAN/GFPGANv1.4.pth"
+    },
+    {
+      "path": "sadtalker/src/gfpgan/weights/parsing_parsenet.pth",
+      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/facexlib/parsing_parsenet.pth"
+    }
+  ],
+  "archives": [
+    {
+      "path": "sadtalker/src",
+      "sentinel": "inference.py",
+      "url": "https://github.com/OpenTalker/SadTalker/archive/refs/heads/main.zip",
+      "exclude": [
+        "examples",
+        "docs",
+        "gfpgan/weights"
+      ]
+    },
+    {
+      "path": "latentsync/src",
+      "sentinel": "predict.py",
+      "url": "https://github.com/bytedance/LatentSync/archive/a229c3948406bc2cf6eaf4873e662e70c6a04746.zip",
+      "exclude": [
+        ".git",
+        "docs",
+        "assets",
+        "eval",
+        "temp"
+      ]
+    }
+  ],
+  "gdown_folders": [
+    {
+      "path": "hdtr",
+      "expected": "lip-clarity-model.pth",
+      "url": "https://drive.google.com/drive/folders/1IGJpQVC2fbJJASoS7bbPdt722vSvMtHr"
+    }
+  ],
+  "generated": [
+    "hdtr/lip-clarity-model.onnx",
+    "hdtr/landmarks.json"
+  ]
+}

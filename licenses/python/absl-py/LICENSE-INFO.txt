@@ -1,0 +1,7 @@
+Distribution: absl-py
+Version: 2.5.1
+License: None
+License-Expression: Apache-2.0
+Home-page: None
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\AUTHORS', 'licenses\\LICENSE']

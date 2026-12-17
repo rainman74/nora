@@ -1,0 +1,7 @@
+Distribution: regex
+Version: 2026.12.10
+License: None
+License-Expression: Apache-2.0 AND CNRI-Python
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE.txt']

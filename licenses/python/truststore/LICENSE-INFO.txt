@@ -1,0 +1,7 @@
+Distribution: truststore
+Version: 0.10.5
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

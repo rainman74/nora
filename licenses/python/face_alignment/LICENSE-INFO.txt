@@ -1,0 +1,7 @@
+Distribution: face_alignment
+Version: 1.5.0
+License: BSD
+License-Expression: None
+Home-page: https://github.com/1adrianb/face-alignment
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['licenses\\LICENSE']

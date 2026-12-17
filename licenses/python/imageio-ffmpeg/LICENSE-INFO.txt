@@ -1,0 +1,7 @@
+Distribution: imageio-ffmpeg
+Version: 0.8.2
+License: BSD-2-Clause
+License-Expression: None
+Home-page: https://github.com/imageio/imageio-ffmpeg
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['licenses\\LICENSE']

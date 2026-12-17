@@ -1,0 +1,7 @@
+Distribution: zipp
+Version: 4.1.2
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

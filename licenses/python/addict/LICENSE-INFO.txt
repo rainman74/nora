@@ -1,0 +1,7 @@
+Distribution: addict
+Version: 2.4.0
+License: UNKNOWN
+License-Expression: None
+Home-page: https://github.com/mewwts/addict
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['LICENSE']

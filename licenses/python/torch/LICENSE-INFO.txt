@@ -1,0 +1,7 @@
+Distribution: torch
+Version: 2.5.1+cu121
+License: BSD-3-Clause
+License-Expression: None
+Home-page: https://pytorch.org/
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['LICENSE', 'NOTICE']

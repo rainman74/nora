@@ -1,0 +1,7 @@
+Distribution: mpmath
+Version: 1.3.0
+License: BSD
+License-Expression: None
+Home-page: http://mpmath.org/
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['LICENSE']

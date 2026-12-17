@@ -1,0 +1,7 @@
+Distribution: gdown
+Version: 6.5.2
+License: MIT
+License-Expression: None
+Home-page: None
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

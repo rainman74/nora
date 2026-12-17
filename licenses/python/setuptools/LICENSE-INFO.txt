@@ -1,0 +1,7 @@
+Distribution: setuptools
+Version: 78.1.0
+License: None
+License-Expression: None
+Home-page: None
+License classifiers: ['License :: OSI Approved :: MIT License']
+License files copied: ['licenses\\LICENSE']

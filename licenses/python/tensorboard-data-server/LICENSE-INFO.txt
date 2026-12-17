@@ -1,0 +1,7 @@
+Distribution: tensorboard-data-server
+Version: 0.7.2
+License: Apache 2.0
+License-Expression: None
+Home-page: https://github.com/tensorflow/tensorboard/tree/master/tensorboard/data/server
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: []

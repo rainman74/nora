@@ -1,0 +1,7 @@
+Distribution: python-multipart
+Version: 0.0.34
+License: None
+License-Expression: Apache-2.0
+Home-page: None
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['licenses\\LICENSE.txt']

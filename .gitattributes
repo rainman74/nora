@@ -1,0 +1,9 @@
+models/codeformer/** filter=lfs diff=lfs merge=lfs -text
+models/gfpgan/** filter=lfs diff=lfs merge=lfs -text
+models/gpen/** filter=lfs diff=lfs merge=lfs -text
+models/hdtr/** filter=lfs diff=lfs merge=lfs -text
+models/restoreformer/** filter=lfs diff=lfs merge=lfs -text
+models/torch/** filter=lfs diff=lfs merge=lfs -text
+models/trt/** filter=lfs diff=lfs merge=lfs -text
+models/voices/** filter=lfs diff=lfs merge=lfs -text
+models/wav2lip/** filter=lfs diff=lfs merge=lfs -text

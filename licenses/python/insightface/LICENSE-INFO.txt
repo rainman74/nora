@@ -1,0 +1,7 @@
+Distribution: insightface
+Version: 2.1
+License: None
+License-Expression: None
+Home-page: https://github.com/deepinsight/insightface
+License classifiers: []
+License files copied: []

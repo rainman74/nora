@@ -1,0 +1,7 @@
+Distribution: cffi
+Version: 2.1.1
+License: None
+License-Expression: MIT-0
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

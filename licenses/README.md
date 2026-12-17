@@ -1,0 +1,47 @@
+# Licenses, Provenance and Coverage
+
+## General
+
+- **Nora** is licensed under the **PolyForm Noncommercial License 1.0.0**
+  (`../LICENSE`, including the `Required Notice`). Commercial use requires a
+  separate written agreement (`../COMMERCIAL-LICENSE.md`).
+- Third-party components and model weights remain under their own licenses or
+  terms. They are not covered by the Nora license; the applicable texts and
+  attribution notes are listed below.
+- References starting with `upstream/`, `python/` and `runtime/` are relative
+  to this directory.
+
+## Model Weights in `models/` (Git LFS)
+
+| Path | License / status | Stored text |
+|---|---|---|
+| `models/codeformer/**` | **S-Lab License 1.0** — non-commercial use only; commercial use requires S-Lab's permission | `upstream/sczhou-CodeFormer/LICENSE` |
+| `models/gfpgan/**` | GFPGAN: **Apache 2.0** (including third-party components); `weights/**`: facexlib **MIT** | `upstream/TencentARC-GFPGAN/LICENSE`, `upstream/xinntao-facexlib/LICENSE` |
+| `models/gpen/**` | **GPEN: academic and non-commercial use only** (Alibaba, 2021). The condition from the archived README is recorded as a license notice. The current upstream has no standalone LICENSE file. | `upstream/yangxy-GPEN/LICENSE-GPEN.txt`, `upstream/qianxdong-GPEN/README-license-evidence.md` |
+| `models/hdtr/**` | **No license found — All Rights Reserved.** The upstream repository and checkpoint source contain no license file or express license text. Redistribution requires clarification from the rights holder. | `upstream/yylgoodlucky-HDTR-Net/ALL-RIGHTS-RESERVED.md` |
+| `models/restoreformer/**` | **Apache 2.0** | `upstream/wzhouxiff-RestoreFormer/LICENSE` |
+| `models/torch/**` | face_alignment: **BSD 3-Clause**; FAN/SFD weights downloaded through face_alignment | `upstream/1adrianb-face-alignment/LICENSE` |
+| `models/trt/**` | **NVIDIA TensorRT Software License Agreement** (proprietary) for engine generation; the licenses of the underlying models (GPEN, GFPGAN, CodeFormer, RestoreFormer, HDTR, Wav2Lip) also apply. | `python/tensorrt_cu13_libs/LICENSE.txt`; model licenses above |
+| `models/voices/**` | Piper voices repository: **MIT**; individual voice cards state dataset licenses (including CC0, CC-BY 4.0, or a link to the dataset terms). The model cards are stored here. | `upstream/rhasspy-piper-voices/README.md` and `upstream/rhasspy-piper-voices/de_DE-*-MODEL_CARD` |
+| `models/wav2lip/**` | **Wav2Lip: research, academic and personal non-commercial use only**; the 96-px weights originate from Rudrabha/Wav2Lip. Wav2Lip256/Metahuman-Stream code: **Apache 2.0**; the 256-model mirror is marked as “other”. | `upstream/Rudrabha-Wav2Lip/README.md`, `upstream/lipku-metahuman-stream/LICENSE`, `upstream/vnalex-wav2lip-256-onnx/README.md` |
+
+### Not Included in the Repository, Installable for Video and Whisper
+
+| Component | License | Stored text |
+|---|---|---|
+| SadTalker | **Apache 2.0** (Tencent; observe third-party components); HF model card vinthony additionally MIT | `upstream/OpenTalker-SadTalker/LICENSE`, `upstream/vinthony-SadTalker/README.md` |
+| LatentSync 1.5/1.6 | Code **Apache 2.0**; model card **OpenRAIL++** | `upstream/bytedance-LatentSync/LICENSE`, `upstream/ByteDance-LatentSync-1.5/CreativeML-OpenRAIL++-M.txt`, `upstream/ByteDance-LatentSync-1.5/README.md` |
+| Whisper models / whisper.cpp | OpenAI Whisper **MIT**, whisper.cpp **MIT** | `upstream/openai-whisper/LICENSE`, `upstream/ggml-org-whisper.cpp/LICENSE` |
+| Silero VAD | **MIT** | `upstream/snakers4-silero-vad/LICENSE` |
+| InsightFace / Buffalo-L | Code **MIT**; model weights are limited to non-commercial research unless a commercial license is obtained (see upstream README) | `upstream/deepinsight-insightface/README.md` |
+| sd-vae-ft-mse | **MIT** | `upstream/stabilityai-sd-vae-ft-mse/README.md` |
+
+## Code Components and Python Dependencies
+
+- `server/wav2lip_src/**`: Wav2Lip source code (Rudrabha/Wav2Lip, non-commercial terms; see above).
+- `server/wav2lip256.py`: Wav2Lip v2 architecture from `lipku/metahuman-stream` (**Apache 2.0**).
+- Some ONNX files were obtained through the Hugging Face mirror `hacksider/deep-live-cam`; that repository's license is **AGPL-3.0** (`upstream/hacksider-Deep-Live-Cam/LICENSE`). The original model and weight licenses remain applicable in addition.
+- `server/hdtr_model.py`: HDTR-Net architecture from `yylgoodlucky/HDTR-Net`; **no license found** (same open issue as `models/hdtr/**`).
+- Python package license files are stored under `python/<distribution>/`; each directory also contains `LICENSE-INFO.txt` with version, license metadata and source information. Where a distribution ships no license-like file, the upstream license text is stored under `upstream/`.
+- Notable dependencies include `piper-tts` **GPL-3.0-or-later** (`python/piper-tts/licenses/COPYING` and `upstream/OHF-Voice-piper1-gpl/COPYING`), PyTorch/TorchVision **BSD 3-Clause**, ONNX Runtime **MIT**, OpenCV **Apache 2.0**, TensorRT **proprietary** (NVIDIA SLA), FastAPI **MIT**, and Playwright **Apache 2.0**.
+- CPython: `runtime/LICENSE.txt`.

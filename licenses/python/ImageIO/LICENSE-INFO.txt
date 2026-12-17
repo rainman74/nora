@@ -1,0 +1,7 @@
+Distribution: ImageIO
+Version: 2.38.2
+License: None
+License-Expression: BSD-2-Clause
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

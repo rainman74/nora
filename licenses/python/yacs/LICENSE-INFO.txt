@@ -1,0 +1,7 @@
+Distribution: yacs
+Version: 0.1.8
+License: UNKNOWN
+License-Expression: None
+Home-page: https://github.com/rbgirshick/yacs
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE', 'NOTICE']

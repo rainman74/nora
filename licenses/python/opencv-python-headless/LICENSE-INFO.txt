@@ -1,0 +1,7 @@
+Distribution: opencv-python-headless
+Version: 5.1.0.95
+License: Apache 2.0
+License-Expression: None
+Home-page: https://github.com/opencv/opencv-python
+License classifiers: ['License :: OSI Approved :: Apache Software License']
+License files copied: ['LICENSE-3RD-PARTY.txt', 'LICENSE.txt']

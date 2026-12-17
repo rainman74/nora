@@ -1,0 +1,7 @@
+Distribution: pydantic_core
+Version: 2.50.5
+License: None
+License-Expression: MIT
+Home-page: https://github.com/pydantic/pydantic
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

@@ -1,0 +1,7 @@
+Distribution: torchaudio
+Version: 2.5.1+cu121
+License: None
+License-Expression: None
+Home-page: https://github.com/pytorch/audio
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['LICENSE']

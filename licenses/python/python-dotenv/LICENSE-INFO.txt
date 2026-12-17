@@ -1,0 +1,7 @@
+Distribution: python-dotenv
+Version: 1.2.4
+License: BSD-3-Clause
+License-Expression: None
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

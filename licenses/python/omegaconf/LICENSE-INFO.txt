@@ -1,0 +1,7 @@
+Distribution: omegaconf
+Version: 2.4.0
+License: None
+License-Expression: None
+Home-page: https://github.com/hydra-ecosystem/omegaconf
+License classifiers: ['License :: OSI Approved :: BSD License']
+License files copied: ['licenses\\LICENSE', 'licenses\\ATTRIBUTION\\LICENSE-antlr4']

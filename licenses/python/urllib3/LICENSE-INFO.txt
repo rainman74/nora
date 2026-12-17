@@ -1,0 +1,7 @@
+Distribution: urllib3
+Version: 2.8.0
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE.txt']

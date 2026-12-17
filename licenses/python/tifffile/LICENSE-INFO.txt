@@ -1,0 +1,7 @@
+Distribution: tifffile
+Version: 2026.12.12
+License: BSD-3-Clause
+License-Expression: None
+Home-page: https://www.cgohlke.com
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

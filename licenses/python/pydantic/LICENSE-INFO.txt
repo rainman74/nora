@@ -1,0 +1,7 @@
+Distribution: pydantic
+Version: 2.14.4
+License: None
+License-Expression: MIT
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

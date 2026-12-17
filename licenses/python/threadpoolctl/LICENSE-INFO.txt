@@ -1,0 +1,7 @@
+Distribution: threadpoolctl
+Version: 3.8.0
+License: None
+License-Expression: BSD-3-Clause
+Home-page: None
+License classifiers: []
+License files copied: ['licenses\\LICENSE']

@@ -1,0 +1,1194 @@
+/* Nora web client: microphone -> websocket -> streamed PCM playback -> avatar. */
+(function () {
+  // smartphone (not tablet): typing UI is hidden, only the microphone stays
+  // visible at the bottom so the mouth is not covered. Tablets keep the text box.
+  const PHONE = /Mobi|iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
+    || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches
+        && Math.min(window.screen.width, window.screen.height) < 600);
+  if (PHONE) document.documentElement.classList.add("phone");
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  // subtitle overlay over the portrait: configured via "ui": {"captions": true}
+  let SHOW_CAPTION = false;
+  // how long the browser waits in silence before it sends the recording
+  // (stt.vad_silence_ms in config/nora.json, delivered by /api/health)
+  let VAD_SILENCE_MS = 950;
+  // Android speech interrupt: without echo cancellation Nora's own voice is in
+  // the microphone. The gate calibrates the mic/speaker echo ratio against the
+  // *delayed* TTS level (acoustic output lags the analyser), waits a warmup
+  // period before allowing barge-in and then requires clearly more than that
+  // echo for a sustained moment.
+  let ANDROID_INTERRUPT_MARGIN = 1.35;
+  let ANDROID_INTERRUPT_MIN = 0.07;
+  let ANDROID_INTERRUPT_SUSTAIN_MS = 150;
+  let ANDROID_INTERRUPT_THRESHOLD = 0.14; // absolute cap for the adaptive RMS gate (0 = off)
+  let ANDROID_ECHO_DELAY_MS = 300;
+  let ANDROID_ECHO_WARMUP_MS = 600;
+  let ANDROID_ECHO_SAMPLES = 14;
+  let ANDROID_VOICE_INTERRUPT = true;
+  let PREWARM_MIC = true;
+  let MIC_PROMISE = null;
+  let VISION_MAX_SIDE = 1024;
+  let VISION_JPEG_QUALITY = 0.8;
+  let VISION_MIRROR = false;
+  let AVATAR_NAME = "Nora";
+  let VIDEO_CROSSFADE = true;
+  let VIDEO_CROSSFADE_MS = 750;
+  let videoCleanupTimer = 0;
+  const els = {
+    dot: document.getElementById("statusDot"),
+    metrics: document.getElementById("metrics"),
+    stats: document.getElementById("stats"),
+    mic: document.getElementById("micBtn"),
+    mute: document.getElementById("muteBtn"),
+    videoBtn: document.getElementById("videoBtn"),
+    eye: document.getElementById("eyeBtn"),
+    video: document.getElementById("videoOut"),
+    visionVideo: document.getElementById("visionVideo"),
+    canvas: document.getElementById("avatar"),
+    form: document.getElementById("textForm"),
+    input: document.getElementById("textInput"),
+    caption: document.getElementById("caption"),
+    thinking: document.getElementById("thinking"),
+    progressText: document.getElementById("progressText"),
+    glow: document.getElementById("glow"),
+    log: document.getElementById("log")
+  };
+
+  const STATE = {
+    ws: null,
+    rate: 22050,
+    ctx: null,
+    analyser: null,
+    gain: null,
+    playHead: 0,
+    lead: 0.30,
+    underruns: 0,
+    sources: new Set(),
+    segments: [],
+    recorder: null,
+    micStream: null,
+    micAnalyser: null,
+    speechStarted: 0,
+    lastVoice: 0,
+    androidEchoSamples: [],
+    androidEcho: null,
+    androidLoudSince: 0,
+    androidTtsSince: 0,
+    ttsHistory: [],
+    speaking: false,
+    muted: false,
+    alwaysOn: false,
+    micWanted: false,
+    visionOn: false,
+    visionStream: null,
+    visionStarting: false,
+    videoMode: false,
+    videoFreeze: false,
+    progress: { video: "dots", wad2lip: "dots" },
+    thinkingMode: "dots",
+    thinkingPercent: 0,
+    replyText: "",
+    turn: null
+  };
+
+  function avatarName() {
+    return AVATAR_NAME || "Nora";
+  }
+
+  function applyAvatarName() {
+    const name = avatarName();
+    document.title = name;
+    const label = document.querySelector(".brand .name");
+    if (label) label.textContent = name;
+  }
+
+  function log(text, bold) {
+    const line = document.createElement("div");
+    if (bold) {
+      const b = document.createElement("b");
+      b.textContent = bold + " ";
+      line.appendChild(b);
+    }
+    line.appendChild(document.createTextNode(text));
+    els.log.prepend(line);
+    while (els.log.children.length > 40) els.log.lastChild.remove();
+  }
+
+  function setDot(cls) {
+    els.dot.className = "dot " + cls;
+  }
+
+  function metrics(text) {
+    els.metrics.textContent = text;
+  }
+
+  function stat(text) {
+    els.stats.textContent = text;
+  }
+
+  // headline: voice · rate · stt · mode · enhancer (+ stumm)
+  let lastHealth = null;
+
+  function setTip(el, text, aria) {
+    if (!el) return;
+    el.dataset.tip = text;
+    el.setAttribute("aria-label", aria || text);
+    el.removeAttribute("title");
+  }
+
+  function renderMetrics() {
+    const j = lastHealth;
+    if (!j) return;
+    const video = STATE.videoMode;
+    // both Wav2Lip profiles always run as ONNX on TensorRT now, so the header
+    // shows just the profile name (wav2lip / wav2lip256)
+    const mode = video ? "video" : (j.lipsync || "?");
+    const enh = video ? (j.video_enhancer || "?") : (j.enhancer || "?");
+    metrics(`${j.voice} · ${j.rate} Hz · stt ${j.stt || "?"} · ${mode} · ${enh}`
+      + (STATE.muted ? " · stumm" : ""));
+  }
+
+  async function health() {
+    try {
+      const r = await fetch("/api/health");
+      const j = await r.json();
+      if (j.avatar_name) {
+        AVATAR_NAME = String(j.avatar_name).trim() || AVATAR_NAME;
+        applyAvatarName();
+      }
+      if (j.crossfade !== undefined) VIDEO_CROSSFADE = !!j.crossfade;
+      if (j.crossfade_duration !== undefined) {
+        VIDEO_CROSSFADE_MS = Math.max(0, Number(j.crossfade_duration) || 0);
+      }
+      STATE.rate = j.rate || STATE.rate;
+      SHOW_CAPTION = !!j.captions;
+      if (j.vad_silence_ms) VAD_SILENCE_MS = Number(j.vad_silence_ms) || VAD_SILENCE_MS;
+      if (j.android_interrupt_margin) ANDROID_INTERRUPT_MARGIN = Number(j.android_interrupt_margin) || ANDROID_INTERRUPT_MARGIN;
+      if (j.android_interrupt_min) ANDROID_INTERRUPT_MIN = Number(j.android_interrupt_min) || ANDROID_INTERRUPT_MIN;
+      if (j.android_interrupt_sustain_ms) ANDROID_INTERRUPT_SUSTAIN_MS = Number(j.android_interrupt_sustain_ms) || ANDROID_INTERRUPT_SUSTAIN_MS;
+    if (j.android_interrupt_threshold !== undefined) ANDROID_INTERRUPT_THRESHOLD = Number(j.android_interrupt_threshold) || 0;
+      if (j.android_echo_delay_ms) ANDROID_ECHO_DELAY_MS = Number(j.android_echo_delay_ms) || ANDROID_ECHO_DELAY_MS;
+      if (j.android_echo_warmup_ms) ANDROID_ECHO_WARMUP_MS = Number(j.android_echo_warmup_ms) || ANDROID_ECHO_WARMUP_MS;
+      if (j.android_voice_interrupt !== undefined) ANDROID_VOICE_INTERRUPT = !!j.android_voice_interrupt;
+      if (j.prewarm_mic !== undefined) PREWARM_MIC = !!j.prewarm_mic;
+      if (j.vision) {
+        if (j.vision.max_side) VISION_MAX_SIDE = Number(j.vision.max_side) || VISION_MAX_SIDE;
+        if (j.vision.jpeg_quality) VISION_JPEG_QUALITY = Number(j.vision.jpeg_quality) || VISION_JPEG_QUALITY;
+        if (j.vision.mirror !== undefined) VISION_MIRROR = !!j.vision.mirror;
+      }
+      if (j.progress) STATE.progress = {
+        video: j.progress.video === "percent" ? "percent" : "dots",
+        wad2lip: j.progress.wad2lip === "percent" ? "percent" : "dots"
+      };
+      STATE.videoFreeze = !!j.video_freeze;
+      if (j.object_fit) {
+        els.canvas.style.objectFit = j.object_fit;
+        els.video.style.objectFit = j.object_fit;
+      }
+      if (j.avatar_blur !== undefined && window.noraAvatar) {
+        window.noraAvatar.setImageBlur(Number(j.avatar_blur) || 0);
+      }
+      window.__noraBaseBox = Array.isArray(j.base_box) ? j.base_box : null;
+      lastHealth = j;
+      renderMetrics();
+      if (!j.groq_key || !j.llm_key) log("Schlüssel fehlen in der Konfiguration", "Fehler:");
+      return j;
+    } catch (e) {
+      stat("Server nicht erreichbar");
+      return null;
+    }
+  }
+
+  function ensureAudio() {
+    if (STATE.ctx) {
+      if (STATE.ctx.state === "suspended") STATE.ctx.resume().catch(() => {});
+      return STATE.ctx;
+    }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    STATE.ctx = ctx;
+    STATE.gain = ctx.createGain();
+    STATE.analyser = ctx.createAnalyser();
+    STATE.analyser.fftSize = 1024;
+    STATE.analyser.smoothingTimeConstant = 0.6;
+    STATE.gain.connect(STATE.analyser);
+    STATE.analyser.connect(ctx.destination);
+    STATE.playHead = ctx.currentTime;
+    pumpLevel();
+    return ctx;
+  }
+
+  function pumpLevel() {
+    if (!STATE.analyser) return;
+    const buf = new Uint8Array(STATE.analyser.fftSize);
+    const loop = () => {
+      STATE.analyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / buf.length);
+      window.__lvl = rms;
+      const now = performance.now();
+      STATE.ttsHistory.push({ t: now, level: rms });
+      while (STATE.ttsHistory.length && now - STATE.ttsHistory[0].t > 2500) {
+        STATE.ttsHistory.shift();
+      }
+      if (window.noraAvatar) window.noraAvatar.setLevel(rms * 2.4);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  function interruptSpeech() {
+    STATE.turn = null;          // drop everything the cancelled turn still sends
+    promoteInterruptCandidate();
+    stopPlayback();
+    send({ type: "interrupt" });
+    if (STATE.alwaysOn && !STATE.recorder) beginRecording();
+  }
+
+  function promoteInterruptCandidate() {
+    const rec = STATE.recorder;
+    if (!rec || !rec._candidate) return;
+    // keep the take that began with the user's first speech frame; from now on
+    // this is a normal take that ends with the next speech pause
+    rec._candidate = false;
+    const now = performance.now();
+    STATE.speechStarted = now;
+    STATE.lastVoice = now;
+  }
+
+  function stopPlayback() {
+    for (const src of STATE.sources) {
+      try { src.stop(); } catch (e) {}
+    }
+    STATE.sources.clear();
+    STATE.segments = [];
+    if (window.noraAvatar) window.noraAvatar.setMouthFrame(null, null);
+    if (STATE.ctx) STATE.playHead = STATE.ctx.currentTime;
+    setSpeaking(false);
+  }
+
+  function setSpeaking(on) {
+    const was = STATE.speaking;
+    STATE.speaking = on;
+    els.glow.classList.toggle("on", on);
+    if (window.noraAvatar) window.noraAvatar.setSpeaking(on);
+    if (!STATE.alwaysOn) return;
+    if (on !== was) STATE.androidTtsSince = 0;
+    // her own voice must never end up in the next utterance: drop the running
+    // recording the moment she starts, and listen again when she is done
+    if (on && !was) {
+      const userTalking = STATE.recorder && STATE.speechStarted &&
+        performance.now() - STATE.lastVoice < VAD_SILENCE_MS;
+      if (userTalking) {
+        // the user was already speaking when the answer started: treat that as
+        // an interruption and keep the take, instead of throwing their words away
+        interruptSpeech();
+        return;
+      }
+      discardRecording();
+    }
+    if (!on) {
+      // an unresolved barge-in candidate only contains echo/leftover audio;
+      // drop it and start a fresh normal take when the answer is finished
+      const rec = STATE.recorder;
+      if (rec && rec._candidate) {
+        rec._candidate = false;
+        rec._discard = true;
+        STATE.speechStarted = 0;
+        STATE.recorder = null;
+        try { rec.stop(); } catch (e) {}
+      }
+      if (!STATE.recorder && STATE.micStream) beginRecording();
+    }
+  }
+
+  function handleSegment(msg) {
+    const ctx = ensureAudio();
+    const pcm = b64ToInt16(msg.audio_b64 || "");
+    if (!pcm.length) return;
+    if (STATE.muted) return;
+    const buffer = ctx.createBuffer(1, pcm.length, msg.rate || STATE.rate);
+    const chan = buffer.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) chan[i] = pcm[i] / 32768;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(STATE.gain);
+    if (STATE.playHead < ctx.currentTime + 0.02) STATE.playHead = ctx.currentTime + STATE.lead;
+    const startAt = STATE.playHead;
+    src.start(startAt);
+    STATE.playHead = startAt + buffer.duration;
+    STATE.sources.add(src);
+    // streaming segments (sentence-wise TTS) end here too: when the last
+    // segment is done, speaking must be cleared so the mic is evaluated and a
+    // new take starts again (otherwise the Android guard keeps the mic silent)
+    src.onended = () => {
+      STATE.sources.delete(src);
+      if (STATE.sources.size === 0) setSpeaking(false);
+    };
+
+    const frames = (msg.frames || []).map((b64) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.ready = false;
+      // decode before the frame is shown: drawing an image that is still
+      // decoding paints nothing for a frame, and that missing patch is visible
+      // as flicker
+      img.onload = () => { img.ready = true; };
+      img.onerror = () => { img.ready = true; };
+      img.src = "data:image/jpeg;base64," + b64;
+      if (img.decode) img.decode().then(() => { img.ready = true; }).catch(() => {});
+      return img;
+    });
+    STATE.segments.push({
+      startAt,
+      endsAt: startAt + buffer.duration,
+      fps: msg.fps || 25,
+      box: msg.patch || msg.box || null,
+      openness: msg.openness || null,
+      frames,
+      idx: -1
+    });
+    setSpeaking(true);
+    if (!STATE.firstAudio) {
+      STATE.firstAudio = performance.now() - STATE.turnStart;
+      stat(`Audio ${Math.round(STATE.firstAudio)} ms · ${frames.length} Frames`);
+    }
+  }
+
+  function tickFrames() {
+    if (STATE.ctx) {
+      const now = STATE.ctx.currentTime;
+      let active = null;
+      for (const seg of STATE.segments) {
+        // Wav2Lip frames are exact mouth images: show them only while their own
+        // audio is playing. The 50 ms tail is for the openness fallback, where the
+        // canvas closes the mouth smoothly; with frames it kept the last (often
+        // open) mouth image one frame too long.
+        const tail = (seg.frames && seg.frames.length) ? 0 : 0.05;
+        if (now >= seg.startAt - 0.02 && now <= seg.endsAt + tail) { active = seg; break; }
+      }
+      STATE.segments = STATE.segments.filter((s) => s.endsAt > now - 1);
+      if (active && active.frames.length && window.noraAvatar) {
+        const idx = Math.max(0, Math.min(active.frames.length - 1,
+          Math.floor((now - active.startAt) * active.fps)));
+        const frame = active.frames[idx];
+        if (idx !== active.idx && frame && frame.ready) {
+          active.idx = idx;
+          window.noraAvatar.setMouthFrame(frame, active.box);
+        }
+      } else if (active && active.openness && active.openness.length && window.noraAvatar) {
+        // model-driven mouth timing, drawn with the sharp rendered states
+        const idx = Math.max(0, Math.min(active.openness.length - 1,
+          Math.floor((now - active.startAt) * active.fps)));
+        active.idx = idx;
+        window.noraAvatar.setMouthFrame(null, null);
+        window.noraAvatar.driveFromScript(active.openness[idx]);
+      } else if (window.noraAvatar) {
+        window.noraAvatar.setMouthFrame(null, null);
+        window.noraAvatar.driveFromAudio();
+      }
+    }
+    requestAnimationFrame(tickFrames);
+  }
+
+  function playPcm(int16) {
+    const ctx = ensureAudio();
+    if (STATE.muted) return;
+    const frames = int16.length;
+    const buffer = ctx.createBuffer(1, frames, STATE.rate);
+    const chan = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i++) chan[i] = int16[i] / 32768;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(STATE.gain);
+    // fixed jitter buffer: the first chunk waits, the rest follow seamlessly.
+    // A short lead starves on wifi and produces exactly the choppy audio.
+    if (STATE.playHead < ctx.currentTime + 0.02) {
+      if (STATE.playHead > 0) STATE.underruns++;
+      STATE.playHead = ctx.currentTime + STATE.lead;
+    }
+    const startAt = STATE.playHead;
+    src.start(startAt);
+    STATE.playHead = startAt + buffer.duration;
+    STATE.sources.add(src);
+    setSpeaking(true);
+    src.onended = () => {
+      STATE.sources.delete(src);
+      if (STATE.sources.size === 0) setSpeaking(false);
+    };
+  }
+
+  function b64ToInt16(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1);
+  }
+
+  function int16ToB64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let bin = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(bin);
+  }
+
+  function progressMode(kind) {
+    return STATE.progress[kind] || "dots";
+  }
+
+  function showThinking(on, mode) {
+    if (mode) STATE.thinkingMode = mode;
+    els.thinking.classList.toggle("on", on);
+    els.thinking.classList.toggle("percent", STATE.thinkingMode === "percent");
+    if (on && STATE.thinkingMode === "percent") setProgress(STATE.thinkingPercent);
+  }
+
+  function setProgress(value) {
+    STATE.thinkingPercent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+    if (els.progressText) els.progressText.textContent = STATE.thinkingPercent + " %";
+  }
+
+  function caption(text, sticky) {
+    if (!SHOW_CAPTION) {
+      els.caption.classList.remove("on");
+      els.caption.textContent = "";
+      return;
+    }
+    if (!text) {
+      els.caption.classList.remove("on");
+      els.caption.textContent = "";
+      return;
+    }
+    els.caption.textContent = text;
+    els.caption.classList.add("on");
+    if (!sticky) {
+      clearTimeout(caption._t);
+      caption._t = setTimeout(() => els.caption.classList.remove("on"), 9000);
+    }
+  }
+
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(`${proto}//${location.host}/ws`);
+    STATE.ws = ws;
+
+    ws.onopen = () => {
+      if (STATE.ws !== ws) return;
+      setDot("live");
+      log("verbunden", "WS:");
+    };
+    ws.onclose = () => {
+      if (STATE.ws !== ws) return;
+      STATE.ws = null;
+      const lost = els.thinking.classList.contains("on");
+      setDot("err");
+      showThinking(false);
+      if (lost) {
+        caption("");
+        STATE.turn = null;
+        log("Verbindung getrennt – die laufende Antwort ist verloren. Bitte noch einmal senden.", "WS:");
+      } else {
+        log("Verbindung getrennt, neuer Versuch in 2 s", "WS:");
+      }
+      setTimeout(connect, 2000);
+    };
+    ws.onerror = () => { if (STATE.ws === ws) setDot("err"); };
+
+    ws.onmessage = (ev) => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      // messages from a turn that was already interrupted must not restart the
+      // old answer; user_text announces the turn id of a new turn
+      if (msg.type === "user_text") {
+        if (msg.turn !== undefined) STATE.turn = msg.turn;
+      } else if (msg.turn !== undefined && msg.turn !== STATE.turn &&
+                 (msg.type === "segment" || msg.type === "progress" ||
+                  msg.type === "reply_delta" || msg.type === "audio")) {
+        return;
+      }
+      if (msg.type === "user_text") {
+        STATE.replyText = "";
+        log(msg.text, "Du:");
+        caption("", true);
+        STATE.thinkingPercent = 0;
+        showThinking(true, progressMode("wad2lip"));
+        setDot("busy");
+      } else if (msg.type === "progress") {
+        if (els.thinking.classList.contains("on") && STATE.thinkingMode === "percent") {
+          setProgress(msg.value);
+        }
+      } else if (msg.type === "reply_delta") {
+        STATE.replyText += msg.text;
+        caption(STATE.replyText, true);
+      } else if (msg.type === "segment") {
+        showThinking(false);
+        handleSegment(msg);
+      } else if (msg.type === "audio") {
+        showThinking(false);
+        if (!STATE.firstAudio) {
+          STATE.firstAudio = performance.now() - STATE.turnStart;
+          stat(`Audio ${Math.round(STATE.firstAudio)} ms`);
+        }
+        playPcm(b64ToInt16(msg.data));
+      } else if (msg.type === "sentence_done") {
+        // keep playing; nothing to do
+      } else if (msg.type === "done") {
+        showThinking(false);
+        setDot("live");
+        if (msg.reply) {
+          log(msg.reply, `${avatarName()}:`);
+          caption(msg.reply);
+        }
+      } else if (msg.type === "error") {
+        showThinking(false);
+        setDot("err");
+        log(msg.message, "Fehler:");
+      }
+    };
+  }
+
+  function beginTurn() {
+    STATE.turnStart = performance.now();
+    STATE.firstAudio = 0;
+    STATE.turn = null;
+    STATE.playHead = STATE.ctx ? Math.max(STATE.ctx.currentTime, STATE.playHead) : 0;
+    // a new turn recalibrates the Android echo gate (not every streamed segment)
+    STATE.androidEchoSamples = [];
+    STATE.androidEcho = null;
+    STATE.androidLoudSince = 0;
+    STATE.androidTtsSince = 0;
+  }
+
+  function startVideoTurn(text, image = null) {
+    if (!text) return;
+    STATE.thinkingPercent = 0;
+    showThinking(true, progressMode("video"));
+    setDot("busy");
+    caption(`${avatarName()} rendert ein Video …`, true);
+    const started = performance.now();
+    let reference = null;
+    try {
+      if (window.noraAvatar) reference = window.noraAvatar.captureReference({ freeze: STATE.videoFreeze });
+    } catch (e) { reference = null; }
+    const body = { text };
+    if (image) body.image = image;
+    if (reference) {
+      body.reference = reference.dataUrl;
+      body.reference_width = reference.width;
+      body.reference_height = reference.height;
+      body.reference_box = reference.box;
+    }
+    const unfreeze = () => { if (window.noraAvatar) window.noraAvatar.unfreeze(); };
+    fetch("/api/video", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then((r) => r.json()).then(({ job, error }) => {
+      if (error || !job) throw new Error(error || "kein Auftrag");
+      const poll = async () => {
+        let s;
+        try {
+          const res = await fetch("/api/video/" + job);
+          if (res.status === 404) throw new Error("Auftrag verloren");
+          s = await res.json();
+        } catch (e) {
+          showThinking(false);
+          setDot("err");
+          caption("");
+          unfreeze();
+          log("Das Rendering wurde unterbrochen (Server neu gestartet oder Verbindung weg). Bitte noch einmal senden.", "Fehler:");
+          return;
+        }
+        if (s.status === "done") {
+          playVideo(s.video, s.reply);
+          health();
+          return;
+        }
+        if (s.status === "error") {
+          showThinking(false);
+          setDot("err");
+          caption("");
+          unfreeze();
+          log(s.error, "Fehler:");
+          health();
+          return;
+        }
+        if (s.progress !== undefined) setProgress(s.progress);
+        const secs = Math.round((performance.now() - started) / 1000);
+        caption(`${avatarName()} rendert ein Video … ${secs} s`, true);
+        health();
+        setTimeout(poll, 1500);
+      };
+      setTimeout(poll, 1500);
+      health();
+    }).catch((e) => {
+      showThinking(false);
+      setDot("err");
+      caption("");
+      unfreeze();
+      log(e.message, "Fehler:");
+    });
+  }
+
+  function playVideo(url, reply) {
+    showThinking(false);
+    setDot("live");
+    if (videoCleanupTimer) {
+      clearTimeout(videoCleanupTimer);
+      videoCleanupTimer = 0;
+    }
+    const fadeMs = VIDEO_CROSSFADE ? VIDEO_CROSSFADE_MS : 0;
+    els.video.style.setProperty("--video-crossfade", fadeMs + "ms");
+    els.video.classList.remove("on");
+    els.video.onended = null;
+    els.video.onloadeddata = null;
+    els.video.src = url + "?t=" + Date.now();
+    els.video.load();
+    els.video.currentTime = 0;
+    const reveal = () => {
+      requestAnimationFrame(() => {
+        if (els.video.src) els.video.classList.add("on");
+      });
+    };
+    if (els.video.readyState >= 2) reveal();
+    else els.video.addEventListener("loadeddata", reveal, {once: true});
+    els.video.play().catch(() => {});
+    if (window.noraAvatar) window.noraAvatar.unfreeze();
+    if (reply) {
+      log(reply, `${avatarName()} (Video):`);
+      caption(reply);
+    }
+    els.video.onended = () => {
+      els.video.classList.remove("on");
+      const cleanup = () => {
+        if (els.video.classList.contains("on")) return;
+        els.video.removeAttribute("src");
+        els.video.load();
+      };
+      if (fadeMs > 0) videoCleanupTimer = setTimeout(cleanup, fadeMs + 50);
+      else cleanup();
+    };
+  }
+
+  function send(obj) {
+    if (STATE.ws && STATE.ws.readyState === 1) {
+      STATE.ws.send(JSON.stringify(obj));
+      return true;
+    }
+    log("keine Verbindung", "Fehler:");
+    return false;
+  }
+
+  async function openMicStream() {
+    if (STATE.micStream) return STATE.micStream;
+    if (MIC_PROMISE) return MIC_PROMISE;
+    MIC_PROMISE = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: IS_ANDROID
+            // Chrome on Android switches to "call" audio mode (MODE_IN_COMMUNICATION)
+            // as soon as any input processing is enabled. The hardware volume keys
+            // then control the call volume and the media stream stays at a fixed,
+            // loud level. With all processing off Chrome stays in normal media mode,
+            // so the volume keys adjust the media volume.
+            ? { echoCancellation: false, noiseSuppression: false,
+                autoGainControl: false, channelCount: 1 }
+            : { echoCancellation: true, noiseSuppression: true,
+                autoGainControl: true, channelCount: 1 }
+        });
+        STATE.micStream = stream;
+        const ctx = ensureAudio();
+        const src = ctx.createMediaStreamSource(stream);
+        STATE.micAnalyser = ctx.createAnalyser();
+        STATE.micAnalyser.fftSize = 512;
+        src.connect(STATE.micAnalyser);
+        monitorMic();
+        return stream;
+      } catch (e) {
+        MIC_PROMISE = null;
+        throw e;
+      }
+    })();
+    try {
+      return await MIC_PROMISE;
+    } catch (e) {
+      MIC_PROMISE = null;
+      throw e;
+    }
+  }
+
+  async function prewarmMic() {
+    if (!PREWARM_MIC || IS_ANDROID || STATE.micStream || MIC_PROMISE ||
+        STATE.alwaysOn || STATE.micWanted) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    try {
+      const perm = await navigator.permissions.query({ name: "microphone" });
+      if (perm.state !== "granted" || !PREWARM_MIC) return;
+      const stream = await openMicStream();
+      // hold the already-open stream but do not capture until the mic is switched on
+      if (!STATE.alwaysOn && !STATE.micWanted && STATE.micStream === stream) {
+        stream.getAudioTracks().forEach((t) => { t.enabled = false; });
+      }
+    } catch (e) {
+      // no permission/device yet: the click will handle it as before
+    }
+  }
+
+  async function startMic() {
+    STATE.micWanted = true;
+    try {
+      if (!STATE.micStream) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          const secure = window.isSecureContext;
+          log(secure
+            ? "Dieser Browser gibt kein Mikrofon frei. Textfeld funktioniert."
+            : "HTTP erlaubt kein Mikrofon. öffne https://" + location.hostname + ":8443/setup und installiere dort das Zertifikat.", "Mikrofon:");
+          els.mic.classList.add("blocked");
+          throw new Error(secure
+            ? "Dieser Browser gibt kein Mikrofon frei."
+            : "HTTP erlaubt kein Mikrofon - bitte über https://" + location.hostname + ":8443/ öffnen.");
+        }
+        await openMicStream();
+      }
+      STATE.micStream.getAudioTracks().forEach((t) => { t.enabled = true; });
+      beginRecording();
+    } catch (e) {
+      STATE.micWanted = false;
+      throw e;
+    }
+  }
+
+  async function startVision() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error(window.isSecureContext
+        ? "Dieser Browser gibt keine Kamera frei."
+        : "HTTP erlaubt keine Kamera. Öffne https://" + location.hostname + ":8443/ und installiere dort das Zertifikat.");
+    }
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      const video = els.visionVideo;
+      if (!video) throw new Error("Kamera-Element fehlt.");
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play().catch(() => {});
+      if (!video.videoWidth) {
+        await new Promise((resolve) => {
+          if (video.readyState >= 2) return resolve();
+          let done = false;
+          const finish = () => { if (!done) { done = true; resolve(); } };
+          video.addEventListener("loadeddata", finish, { once: true });
+          setTimeout(finish, 2000);
+        });
+      }
+      if (!video.videoWidth) throw new Error("Kamera liefert kein Bild.");
+      STATE.visionStream = stream;
+      STATE.visionOn = true;
+      els.eye.classList.add("on");
+      setTip(els.eye, "Vision aus");
+    } catch (e) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      if (els.visionVideo) els.visionVideo.srcObject = null;
+      throw e;
+    }
+  }
+
+  function stopVision() {
+    if (STATE.visionStream) STATE.visionStream.getTracks().forEach((t) => t.stop());
+    STATE.visionStream = null;
+    STATE.visionOn = false;
+    if (els.visionVideo) {
+      try { els.visionVideo.pause(); } catch (e) {}
+      els.visionVideo.srcObject = null;
+    }
+    els.eye.classList.remove("on");
+    setTip(els.eye, "Vision (Webcam)");
+  }
+
+  function captureVisionFrame() {
+    if (!STATE.visionOn || !STATE.visionStream) return null;
+    const video = els.visionVideo;
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    const scale = Math.min(1, VISION_MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    if (VISION_MIRROR) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    try {
+      return canvas.toDataURL("image/jpeg", VISION_JPEG_QUALITY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // TTS level from ANDROID_ECHO_DELAY_MS ago: the acoustic echo in the mic is
+  // based on the speaker signal that was audible earlier, not on window.__lvl
+  // at this instant.
+  function ttsDelayed(now) {
+    const target = now - ANDROID_ECHO_DELAY_MS;
+    const h = STATE.ttsHistory;
+    for (let i = h.length - 1; i >= 0; i--) {
+      if (h[i].t <= target) return h[i].level;
+    }
+    return 0;
+  }
+
+  // Android speech interrupt without echo cancellation: learn how loud Nora's
+  // own speaker signal arrives in the microphone, using the delayed TTS level,
+  // then require clearly more than that for a sustained moment. Calibration
+  // samples the first frames in which the delayed TTS signal is audible and
+  // takes a high percentile (user speech can only add to the echo, never
+  // subtract); the echo ratio then drifts slowly while listening.
+  function androidThreshold(tts) {
+    const adaptive = Math.max(ANDROID_INTERRUPT_MIN,
+      STATE.androidEcho * tts * ANDROID_INTERRUPT_MARGIN);
+    // android_interrupt_threshold is an absolute upper bound (0 = off). Lower
+    // values make the mobile gate more sensitive without touching the desktop.
+    return ANDROID_INTERRUPT_THRESHOLD > 0
+      ? Math.min(adaptive, ANDROID_INTERRUPT_THRESHOLD)
+      : adaptive;
+  }
+
+  function androidInterrupt(rms, now) {
+    const ttsNow = Number(window.__lvl) || 0;
+    const tts = ttsDelayed(now);
+    if (ttsNow > 0.02 && !STATE.androidTtsSince) STATE.androidTtsSince = now;
+    if (!STATE.androidTtsSince) return false;
+    if (STATE.androidEcho === null) {
+      if (tts > 0.03) {
+        STATE.androidEchoSamples.push(Math.min(4, Math.max(0.02, rms / tts)));
+        if (STATE.androidEchoSamples.length >= ANDROID_ECHO_SAMPLES) {
+          const sorted = STATE.androidEchoSamples.slice().sort((a, b) => a - b);
+          // upper quartile + 20 % safety margin: prefers missing a barge-in
+          // over letting Nora interrupt herself
+          const picked = sorted[Math.floor((sorted.length - 1) * 0.75)] * 1.2;
+          STATE.androidEcho = Math.min(4, Math.max(0.08, picked));
+        }
+      }
+      if (window.__noraMic) {
+        window.__noraMic.echo = STATE.androidEcho;
+        window.__noraMic.ttsDelayed = tts;
+        window.__noraMic.delay = ANDROID_ECHO_DELAY_MS;
+        window.__noraMic.warmup = ANDROID_ECHO_WARMUP_MS;
+      }
+      return false;
+    }
+    if (now - STATE.androidTtsSince < ANDROID_ECHO_WARMUP_MS) return false;
+    const threshold = androidThreshold(tts);
+    if (window.__noraMic) {
+      window.__noraMic.echo = STATE.androidEcho;
+      window.__noraMic.threshold = threshold;
+      window.__noraMic.cap = ANDROID_INTERRUPT_THRESHOLD;
+      window.__noraMic.ttsDelayed = tts;
+      window.__noraMic.delay = ANDROID_ECHO_DELAY_MS;
+      window.__noraMic.warmup = ANDROID_ECHO_WARMUP_MS;
+    }
+    if (rms > threshold) {
+      if (!STATE.androidLoudSince) STATE.androidLoudSince = now;
+      if (now - STATE.androidLoudSince >= ANDROID_INTERRUPT_SUSTAIN_MS) {
+        STATE.androidLoudSince = 0;
+        return true;
+      }
+    } else {
+      STATE.androidLoudSince = 0;
+      if (tts > 0.03) {
+        const ratio = Math.min(4, Math.max(0.02, rms / tts));
+        STATE.androidEcho = Math.min(4, Math.max(0.08,
+          0.98 * STATE.androidEcho + 0.02 * ratio));
+      }
+    }
+    return false;
+  }
+
+  let micBuf = new Uint8Array(512);
+  function maybeStartInterruptCandidate(rms, now) {
+    if (!STATE.speaking || !STATE.alwaysOn || STATE.recorder || !STATE.micStream) return;
+    let gate = 0.085;
+    if (IS_ANDROID) {
+      const tts = ttsDelayed(now);
+      gate = STATE.androidEcho !== null
+        ? androidThreshold(tts)
+        : ANDROID_INTERRUPT_MIN;
+    }
+    // start a throw-away take at the first loud frame while Nora speaks; if the
+    // voice gate confirms an interruption, this take is kept from its beginning
+    if (rms > gate) beginRecording(true);
+  }
+
+  function monitorMic() {
+    const loop = () => {
+      if (!STATE.micAnalyser) return;
+      STATE.micAnalyser.getByteTimeDomainData(micBuf);
+      let sum = 0;
+      for (let i = 0; i < micBuf.length; i++) {
+        const v = (micBuf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / micBuf.length);
+      const now = performance.now();
+      window.__noraMic = { rms: Math.max(window.__noraMic ? window.__noraMic.rms : 0, rms),
+                           cur: rms, recording: !!STATE.recorder };
+      if (IS_ANDROID && STATE.speaking) {
+        try {
+          if (ANDROID_VOICE_INTERRUPT) {
+            maybeStartInterruptCandidate(rms, now);
+            if (androidInterrupt(rms, now)) interruptSpeech();
+          }
+        } catch (e) {
+          // never let a gate hiccup kill the microphone loop (voice input after
+          // the answer would stop working otherwise)
+          console.error("Android echo gate:", e);
+          STATE.androidEcho = null;
+          STATE.androidEchoSamples = [];
+        }
+        requestAnimationFrame(loop);
+        return;
+      }
+      // while Nora speaks the microphone also hears her; echo cancellation takes
+      // most of it, so interruption needs a clearly louder voice than normal
+      const voiceGate = STATE.speaking ? 0.085 : 0.045;
+      if (rms > voiceGate) {
+        STATE.speechStarted = STATE.speechStarted || now;
+        STATE.lastVoice = now;
+        if (STATE.speaking) {
+          maybeStartInterruptCandidate(rms, now);
+          interruptSpeech();
+        }
+        els.mic.classList.add("rec");
+      } else if (STATE.speechStarted && now - STATE.lastVoice > VAD_SILENCE_MS) {
+        finishRecording();
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }
+
+  function beginRecording(candidate = false) {
+    if (STATE.recorder) return;
+    if (window.noraAvatar) window.noraAvatar.setListening(true);
+    STATE.speechStarted = 0;
+    STATE.lastVoice = performance.now();
+    STATE.recordStart = performance.now();
+    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus" : "audio/webm";
+    const rec = new MediaRecorder(STATE.micStream, { mimeType: mime, audioBitsPerSecond: 64000 });
+    const chunks = [];
+    rec._candidate = !!candidate;
+    rec._discard = false;
+    STATE.recorder = rec;
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: "audio/webm" });
+      const wasCurrent = STATE.recorder === rec;
+      if (wasCurrent) {
+        STATE.recorder = null;
+        els.mic.classList.remove("rec");
+        if (window.noraAvatar) window.noraAvatar.setListening(false);
+      }
+      // continuous mode: listen again shortly after, but never while she speaks
+      const again = () => {
+        if (wasCurrent && STATE.alwaysOn && STATE.micStream && !STATE.speaking) {
+          setTimeout(() => {
+            if (STATE.alwaysOn && !STATE.recorder && !STATE.speaking) beginRecording();
+          }, 500);
+        }
+      };
+      if (rec._discard) { again(); return; }
+      if (!wasCurrent) return;
+      if (blob.size < 1200) { again(); return; }
+      const image = captureVisionFrame();
+      if (STATE.videoMode) {
+        const fd = new FormData();
+        fd.append("file", blob, "mic.webm");
+        fetch("/api/stt", { method: "POST", body: fd })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d.text) {
+              log(d.text, "Du:");
+              startVideoTurn(d.text, image);
+            }
+          })
+          .catch((e) => log(e.message, "Fehler:"));
+        again();
+        return;
+      }
+      beginTurn();
+      blob.arrayBuffer().then((ab) => {
+        const msg = { type: "audio", mime: "audio/webm", filename: "mic.webm",
+                      data: int16ToB64(ab) };
+        if (image) msg.image = image;
+        send(msg);
+        again();
+      });
+    };
+    rec.start();
+    setDot("live");
+  }
+
+  function finishRecording() {
+    const rec = STATE.recorder;
+    STATE.speechStarted = 0;
+    if (!rec) return;
+    try { rec.stop(); } catch (e) {}
+  }
+
+  // stop the running take without sending it (her own voice, or a cancel).
+  // Detach it immediately so an interruption can start a fresh take without
+  // waiting for the old MediaRecorder's asynchronous stop event.
+  function discardRecording() {
+    const rec = STATE.recorder;
+    if (!rec) return;
+    rec._discard = true;
+    STATE.speechStarted = 0;
+    STATE.recorder = null;
+    try { rec.stop(); } catch (e) {}
+  }
+
+  els.mic.addEventListener("click", async () => {
+    ensureAudio();
+    if (STATE.alwaysOn && STATE.speaking) {
+      // reliable fallback on phones: tapping the mic while she speaks stops
+      // the answer immediately and keeps listening (voice barge-in optional)
+      interruptSpeech();
+      log("Antwort unterbrochen", "Info:");
+      return;
+    }
+    if (STATE.alwaysOn) {
+      STATE.alwaysOn = false;
+      STATE.micWanted = false;
+      els.mic.classList.remove("on", "rec");
+      discardRecording();               // a take in progress is thrown away
+      if (STATE.micStream) {
+        STATE.micStream.getTracks().forEach((t) => t.stop());
+        STATE.micStream = null;
+        STATE.micAnalyser = null;
+        MIC_PROMISE = null;
+      }
+      log("Mikrofon aus", "Info:");
+      return;
+    }
+    if (STATE.recorder) {
+      finishRecording();
+      return;
+    }
+    try {
+      await startMic();
+      STATE.alwaysOn = true;
+      els.mic.classList.add("on");
+      log("Mikrofon ist dauerhaft an. Senden erfolgt nach einer Sprechpause.", "Info:");
+    } catch (e) {
+      log(e.message, "Mikrofon:");
+    }
+  });
+
+  els.mute.addEventListener("click", () => {
+    STATE.muted = !STATE.muted;
+    // Audio ist standardmäßig aktiv; nur "Audio aus" ist stumm.
+    els.mute.classList.toggle("on", !STATE.muted);
+    setTip(els.mute, STATE.muted ? "Audio an" : "Sprache ein/aus");
+    if (STATE.muted) stopPlayback();
+    renderMetrics();
+  });
+
+  els.videoBtn.addEventListener("click", () => {
+    STATE.videoMode = !STATE.videoMode;
+    els.videoBtn.classList.toggle("on", STATE.videoMode);
+    setTip(els.videoBtn, STATE.videoMode ? "Video-Modus aus" : "Video",
+           STATE.videoMode ? "Video-Modus aus" : "Video-Modus");
+    log(STATE.videoMode
+      ? "Video-Modus aktiv. Antwort-Rendering dauert 1 bis 3 Minuten."
+      : "Live-Modus: Antwort in unter zwei Sekunden.", "Info:");
+    renderMetrics();
+  });
+
+  els.eye.addEventListener("click", async () => {
+    if (STATE.visionStarting) return;
+    if (STATE.visionOn) {
+      stopVision();
+      return;
+    }
+    STATE.visionStarting = true;
+    try {
+      await startVision();
+    } catch (e) {
+      stopVision();
+      log(e && e.message ? e.message : "Kamera nicht verfügbar.", "Kamera:");
+    } finally {
+      STATE.visionStarting = false;
+    }
+  });
+
+  // Touch taps leave the button focused (and some mobile browsers keep a
+  // synthetic :hover), which kept the custom tooltip visible. Blur pointer
+  // clicks only; keyboard activation (detail === 0) keeps focus-visible.
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    const button = target instanceof Element ? target.closest(".controls button") : null;
+    if (button && event.detail > 0) button.blur();
+  });
+
+  els.form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = els.input.value.trim();
+    if (!text) return;
+    ensureAudio();
+    els.input.value = "";
+    const image = captureVisionFrame();
+    const sendButton = els.form.querySelector("button.send");
+    if (sendButton) {
+      sendButton.classList.add("flash");
+      clearTimeout(els.form._flashTimer);
+      els.form._flashTimer = setTimeout(() => sendButton.classList.remove("flash"), 260);
+    }
+    if (STATE.videoMode) {
+      log(text, "Du:");
+      startVideoTurn(text, image);
+      return;
+    }
+    beginTurn();
+    const msg = { type: "text", text };
+    if (image) msg.image = image;
+    send(msg);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && document.activeElement !== els.input) {
+      e.preventDefault();
+      els.mic.click();
+    }
+  });
+
+  health().then(() => {
+    prewarmMic();
+    connect();
+  });
+  window.__nora = STATE;
+  tickFrames();
+  // keep the cached SadTalker alive while this page is open; on close it stops
+  setInterval(() => {
+    if (!document.hidden) fetch("/api/video/ping").catch(() => {});
+  }, 20000);
+  window.addEventListener("pagehide", () => {
+    stopVision();
+    try { navigator.sendBeacon("/api/video/bye"); } catch (err) { /* ignore */ }
+  });
+  if (!window.isSecureContext) {
+    log("Mikrofon gesperrt: dieser Browser erlaubt es nur unter https oder auf localhost. Textfeld funktioniert.", "Hinweis:");
+  }
+})();
