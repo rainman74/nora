@@ -371,7 +371,7 @@ def build_trt() -> None:
     # Keep the existing FP32 HDTR cache complete as well.  It is not used by
     # the currently active profile, but belongs to the delivered cache set.
     hdtr_path = MODELS / "hdtr" / "lip-clarity-model.onnx"
-    if hdtr_path.is_file() and not (trt_cache / "hdtr_fp32").glob("*.engine"):
+    if hdtr_path.is_file() and not any((trt_cache / "hdtr_fp32").glob("*.engine")):
         run_image(hdtr_path, "hdtr", False)
 
     all_engine = sorted(p.relative_to(MODELS).as_posix() for p in trt_cache.rglob("*.engine"))

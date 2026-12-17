@@ -103,7 +103,8 @@
 
   function drawFaceFrame(target) {
     const rect = state.faceRect;
-    if (!state.faceFrame || !rect) return false;
+    const frame = state.faceFrame;
+    if (!frame || !rect || !frame.naturalWidth) return false;
     const s = W / 1024;
     const rx = rect[0] * s, ry = rect[1] * s, rw = rect[2] * s, rh = rect[3] * s;
     if (patch.width !== Math.round(rw) || patch.height !== Math.round(rh)) {
@@ -113,7 +114,7 @@
     }
     pctx.clearRect(0, 0, patch.width, patch.height);
     pctx.imageSmoothingEnabled = true;
-    pctx.drawImage(state.faceFrame, 0, 0, patch.width, patch.height);
+    pctx.drawImage(frame, 0, 0, patch.width, patch.height);
     pctx.globalCompositeOperation = "destination-in";
     pctx.drawImage(buildPatchMask(patch.width, patch.height), 0, 0);
     pctx.globalCompositeOperation = "source-over";
@@ -552,4 +553,3 @@
 
   boot();
 })();
-

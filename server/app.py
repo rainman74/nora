@@ -68,6 +68,16 @@ def _external_url() -> str:
 
 
 SENT_SPLIT = re.compile(r"(?<=[.!?…])\s+")
+_SENTENCE_END_RE = re.compile(r"[.!?…](?:[\"'»«)\]]+)?(?=\s|$)")
+
+
+def complete_sentence_prefix(text: str) -> str:
+    """Return only the complete sentence prefix of a possibly truncated reply."""
+    text = (text or "").rstrip()
+    matches = list(_SENTENCE_END_RE.finditer(text))
+    if not matches:
+        return ""
+    return text[:matches[-1].end()].rstrip()
 
 
 def load_env() -> dict[str, str]:
@@ -149,7 +159,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 264
+BUILD = 265
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -171,14 +181,24 @@ async def no_cache_static(request, call_next):
     """Never let a browser run an old build of the client after an update."""
     response = await call_next(request)
     path = request.url.path
-    if path == "/" or path.startswith("/web/") or path.startswith("/assets/"):
+    if path == "/" or path.startswith("/web/"):
         response.headers["Cache-Control"] = "no-store, must-revalidate"
         response.headers["Pragma"] = "no-cache"
+    elif path.startswith("/assets/"):
+        if request.query_params.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
     return response
 app.mount("/web", StaticFiles(directory=str(ROOT / "web")), name="web")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets")
 
 STATS = {"stt_ms": 0, "llm_ms": 0, "tts_ms": 0, "turns": 0, "last_error": ""}
+TURN_TIMING_KEYS = (
+    "llm_first_token_ms", "llm_ms", "tts_first_chunk_ms", "tts_ms",
+    "first_frame_ms", "first_audio_segment_ms",
+)
 
 PERSONA = (CFG.get("llm") or {}).get("persona") or CFG.get("persona") or ""
 CHAT_HISTORY: list[dict[str, str]] = []
@@ -408,13 +428,16 @@ def _stt_guard(text: str) -> str:
     conservative: a transcript containing marker tokens plus ordinary words is
     reduced to the markers (for example "[MUSIK] Hallo" -> "[MUSIK]").
     """
-    if not STT_GUARD or not text:
+    if not text:
         return text
     markers = _STT_MARKER_RE.findall(text)
-    if not markers:
-        return text
     rest = _STT_MARKER_RE.sub(" ", text)
-    if not re.search(r"[0-9A-Za-zÄÖÜäöüß]", rest):
+    has_words = bool(re.search(r"[0-9A-Za-zÄÖÜäöüß]", rest))
+    # A transcript that consists only of markers such as "[MUSIK]" is not
+    # speech, even when the optional marker guard is disabled.
+    if markers and not has_words:
+        return ""
+    if not STT_GUARD or not markers:
         return text
     return " ".join(markers)
 
@@ -426,7 +449,7 @@ def llm_messages(user_text: str, extra_persona: str = "",
     weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     now = datetime.now()
     stamp = f"{weekdays[now.weekday()]}, {now.day}.{now.month}.{now.year}, {now.hour}:{now.minute:02d} Uhr"
-    system = PERSONA + f"\n\nAktuelles Datum und Uhrzeit: {stamp}."
+    system = PERSONA
     if image:
         system += ("\n\nWenn ein Bild beiliegt, beschreibe nur, was tatsächlich zu sehen ist, "
                    "und erfinde nichts. Nutze das Bild nur, wenn die Frage sich darauf bezieht; "
@@ -435,18 +458,20 @@ def llm_messages(user_text: str, extra_persona: str = "",
         system += "\n\n" + extra_persona
     msgs = [{"role": "system", "content": system}]
     msgs.extend(CHAT_HISTORY[-MAX_HISTORY:])
+    timed_user_text = f"{user_text}\n\nAktuelles Datum und Uhrzeit: {stamp}."
     if image:
         msgs.append({"role": "user", "content": [
-            {"type": "text", "text": user_text},
+            {"type": "text", "text": timed_user_text},
             {"type": "image_url", "image_url": {"url": image}},
         ]})
     else:
-        msgs.append({"role": "user", "content": user_text})
+        msgs.append({"role": "user", "content": timed_user_text})
     return msgs
 
 
 async def llm_stream(user_text: str, extra_persona: str = "",
-                     image: str | None = None) -> AsyncIterator[str]:
+                     image: str | None = None,
+                     meta: dict | None = None) -> AsyncIterator[str]:
     if not LLM_KEY:
         raise RuntimeError(f"{CFG['llm']['key_env']} missing in secrets file")
     payload = {
@@ -471,7 +496,11 @@ async def llm_stream(user_text: str, extra_persona: str = "",
                     obj = json.loads(chunk)
                 except json.JSONDecodeError:
                     continue
-                delta = (obj.get("choices") or [{}])[0].get("delta") or {}
+                choice = (obj.get("choices") or [{}])[0]
+                finish = choice.get("finish_reason")
+                if finish and meta is not None:
+                    meta["finish_reason"] = finish
+                delta = choice.get("delta") or {}
                 piece = delta.get("content") or ""
                 if piece:
                     yield piece
@@ -640,6 +669,13 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
     """LLM -> one or more TTS utterances (each with lip sync) -> one segment each."""
     t0 = time.perf_counter()
     STATS.pop("first_segment_sent", None)
+    for key in TURN_TIMING_KEYS:
+        STATS.pop(key, None)
+    timings: dict[str, int] = {}
+
+    def elapsed_ms() -> int:
+        return int((time.perf_counter() - t0) * 1000)
+
     buffer = ""
     reply_parts: list[str] = []
     tts_queue: asyncio.Queue[str | None] = asyncio.Queue()
@@ -650,13 +686,20 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
             if sentence is None:
                 return
             pcm = bytearray()
+            t_tts = time.perf_counter()
             async for chunk in tts_stream(sentence):
+                if chunk and "tts_first_chunk_ms" not in timings:
+                    timings["tts_first_chunk_ms"] = elapsed_ms()
                 pcm.extend(chunk)
+            timings["tts_ms"] = timings.get("tts_ms", 0) + int(
+                (time.perf_counter() - t_tts) * 1000)
             if not pcm:
                 continue
             # faster playback, same pitch - the mouth is rendered from this signal
             pcm = bytearray(await stretch_audio(bytes(pcm)))
             frames = await lipsync(bytes(pcm), progress_cb=progress_cb)
+            if frames and "first_frame_ms" not in timings:
+                timings["first_frame_ms"] = elapsed_ms()
             segment = {
                 "type": "segment",
                 "text": sentence,
@@ -673,12 +716,17 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                     "openness": frames.get("openness"),
                 })
                 STATS["lipsync_frames"] = len(frames.get("frames") or [])
+            if "first_audio_segment_ms" not in timings:
+                timings["first_audio_segment_ms"] = elapsed_ms()
             await send_json(segment)
 
     worker = asyncio.create_task(tts_worker())
     pending = ""
+    meta: dict = {}
     try:
-        async for piece in llm_stream(user_text, extra_persona, image):
+        async for piece in llm_stream(user_text, extra_persona, image, meta=meta):
+            if piece and "llm_first_token_ms" not in timings:
+                timings["llm_first_token_ms"] = elapsed_ms()
             buffer += piece
             reply_parts.append(piece)
             await send_json({"type": "reply_delta", "text": piece})
@@ -730,9 +778,18 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                     await tts_queue.put(buffer[:cut].strip())
                     buffer = buffer[cut:].strip()
                     STATS["first_segment_sent"] = True
-        tail = buffer.strip()
-        if GROUP_CHARS > 0:
-            tail = (pending + " " + tail).strip()
+        timings["llm_ms"] = elapsed_ms()
+        truncated = meta.get("finish_reason") == "length"
+        reply = "".join(reply_parts).strip()
+        if truncated:
+            reply = complete_sentence_prefix(reply)
+        if WHOLE:
+            tail = reply if truncated else buffer.strip()
+        elif GROUP_CHARS > 0:
+            tail = (pending + " " + (complete_sentence_prefix(buffer) if truncated
+                                     else buffer)).strip()
+        else:
+            tail = complete_sentence_prefix(buffer) if truncated else buffer.strip()
         if tail:
             await tts_queue.put(tail)
         await tts_queue.put(None)
@@ -748,9 +805,9 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
         except BaseException:
             pass
 
-    STATS["llm_ms"] = STATS["llm_ms"] or int((time.perf_counter() - t0) * 1000)
-
-    reply = "".join(reply_parts).strip()
+    STATS.update(timings)
+    if timings:
+        print("[timing] " + " ".join(f"{k}={v}" for k, v in timings.items()), flush=True)
     if reply:
         CHAT_HISTORY.append({"role": "user", "content": user_text})
         CHAT_HISTORY.append({"role": "assistant", "content": reply})
@@ -838,6 +895,7 @@ VIDEO_JOBS: dict[str, dict] = {}
 VIDEO_LOCK = asyncio.Lock()
 VIDEO_DIR = ROOT / "logs" / "video_jobs"
 VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+_VIDEO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.mp4$")
 SADTALKER_SRC = ROOT / "models" / "sadtalker" / "src"
 
 # --- cached SadTalker service (models stay loaded while the browser is open) ---
@@ -1494,8 +1552,10 @@ async def api_video_status(job_id: str) -> JSONResponse:
 
 @app.get("/video/{name}")
 async def api_video_file(name: str) -> FileResponse:
+    if not _VIDEO_NAME_RE.fullmatch(name):
+        return JSONResponse({"error": "not found"}, status_code=404)
     path = VIDEO_DIR / name
-    if not path.exists():
+    if not path.is_file():
         return JSONResponse({"error": "not found"}, status_code=404)
     return FileResponse(str(path), media_type="video/mp4")
 
@@ -1614,7 +1674,6 @@ async def api_chat(payload: dict) -> JSONResponse:
     except Exception as exc:  # noqa: BLE001
         STATS["last_error"] = f"chat: {exc}"
         return JSONResponse({"error": str(exc)}, status_code=502)
-    STATS["tts_ms"] = int((time.perf_counter() - t0) * 1000) - STATS["llm_ms"]
     return JSONResponse({
         "user_text": text,
         "reply": reply,
@@ -1681,6 +1740,8 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 msg = json.loads(raw)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(msg, dict):
+                continue
 
             kind = msg.get("type")
             if kind == "interrupt":
@@ -1695,11 +1756,17 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     STATS["last_error"] = f"vision: {exc}"
 
             if kind == "text":
-                user_text = (msg.get("text") or "").strip()
+                user_text = msg.get("text").strip() if isinstance(msg.get("text"), str) else ""
             elif kind == "audio":
                 await cancel_turn()
                 t0 = time.perf_counter()
-                data = base64.b64decode(msg.get("data") or "")
+                try:
+                    data = base64.b64decode(msg.get("data") or "", validate=True)
+                except Exception as exc:  # noqa: BLE001
+                    STATS["last_error"] = f"ws audio data: {exc}"
+                    await send_json({"type": "error", "message": "Ungültige Audiodaten",
+                                     "turn": state["turn_id"]})
+                    continue
                 try:
                     user_text = await stt_from_bytes(
                         data, msg.get("mime") or "audio/webm", msg.get("filename") or "audio.webm")

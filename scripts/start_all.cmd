@@ -4,7 +4,9 @@ for %%I in ("%~dp0..") do set "NORA_ROOT=%%~fI"
 for %%I in ("%~dp0..\..") do set "APPPATH=%%~fI"
 set "PYW=%NORA_ROOT%\venv\Scripts\pythonw.exe"
 if exist "%NORA_ROOT%\logs" (
-  for /f "delims=" %%F in ('dir /b /a-d "%NORA_ROOT%\logs" 2^>nul') do del /f /q "%NORA_ROOT%\logs\%%F" >nul 2>&1
+  for /f "delims=" %%F in ('dir /b /a-d "%NORA_ROOT%\logs" 2^>nul') do (
+    if /i not "%%F"=="boxes.json" del /f /q "%NORA_ROOT%\logs\%%F" >nul 2>&1
+  )
   for /d %%D in ("%NORA_ROOT%\logs\*") do rmdir /s /q "%%D" >nul 2>&1
 ) else mkdir "%NORA_ROOT%\logs"
 cd /d "%NORA_ROOT%"

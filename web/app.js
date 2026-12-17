@@ -88,6 +88,7 @@
     thinkingMode: "dots",
     thinkingPercent: 0,
     replyText: "",
+    timeline: null,
     turn: null
   };
 
@@ -217,6 +218,15 @@
     return ctx;
   }
 
+  function connectPlaybackSource(ctx, src) {
+    // Per-source gain lets an interruption fade only the old audio; new audio
+    // on the shared master gain is never muted by a pending fade.
+    const fadeGain = ctx.createGain();
+    src.connect(fadeGain);
+    fadeGain.connect(STATE.gain);
+    src._fadeGain = fadeGain;
+  }
+
   function pumpLevel() {
     if (!STATE.analyser) return;
     const buf = new Uint8Array(STATE.analyser.fftSize);
@@ -243,7 +253,7 @@
   function interruptSpeech() {
     STATE.turn = null;          // drop everything the cancelled turn still sends
     promoteInterruptCandidate();
-    stopPlayback();
+    stopPlayback(30);
     send({ type: "interrupt" });
     if (STATE.alwaysOn && !STATE.recorder) beginRecording();
   }
@@ -259,14 +269,35 @@
     STATE.lastVoice = now;
   }
 
-  function stopPlayback() {
-    for (const src of STATE.sources) {
-      try { src.stop(); } catch (e) {}
-    }
+  function stopPlayback(fadeMs = 0) {
+    const ctx = STATE.ctx;
+    const sources = Array.from(STATE.sources);
     STATE.sources.clear();
+    if (fadeMs > 0 && ctx && sources.length) {
+      const now = ctx.currentTime;
+      const end = now + fadeMs / 1000;
+      for (const src of sources) {
+        const g = src._fadeGain;
+        if (!g) { try { src.stop(); } catch (e) {} continue; }
+        try {
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(g.gain.value, now);
+          g.gain.linearRampToValueAtTime(0, end);
+        } catch (e) {}
+      }
+      setTimeout(() => {
+        for (const src of sources) {
+          try { src.stop(); } catch (e) {}
+        }
+      }, fadeMs + 20);
+    } else {
+      for (const src of sources) {
+        try { src.stop(); } catch (e) {}
+      }
+    }
     STATE.segments = [];
     if (window.noraAvatar) window.noraAvatar.setMouthFrame(null, null);
-    if (STATE.ctx) STATE.playHead = STATE.ctx.currentTime;
+    if (ctx) STATE.playHead = ctx.currentTime;
     setSpeaking(false);
   }
 
@@ -315,7 +346,7 @@
     for (let i = 0; i < pcm.length; i++) chan[i] = pcm[i] / 32768;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(STATE.gain);
+    connectPlaybackSource(ctx, src);
     if (STATE.playHead < ctx.currentTime + 0.02) STATE.playHead = ctx.currentTime + STATE.lead;
     const startAt = STATE.playHead;
     src.start(startAt);
@@ -337,9 +368,9 @@
       // decoding paints nothing for a frame, and that missing patch is visible
       // as flicker
       img.onload = () => { img.ready = true; };
-      img.onerror = () => { img.ready = true; };
+      img.onerror = () => { img.ready = false; img.failed = true; };
       img.src = "data:image/jpeg;base64," + b64;
-      if (img.decode) img.decode().then(() => { img.ready = true; }).catch(() => {});
+      if (img.decode) img.decode().then(() => { img.ready = true; }).catch(() => { img.ready = false; });
       return img;
     });
     STATE.segments.push({
@@ -354,6 +385,7 @@
     setSpeaking(true);
     if (!STATE.firstAudio) {
       STATE.firstAudio = performance.now() - STATE.turnStart;
+      if (STATE.timeline) STATE.timeline.audio = Math.round(STATE.firstAudio);
       stat(`Audio ${Math.round(STATE.firstAudio)} ms · ${frames.length} Frames`);
     }
   }
@@ -403,7 +435,7 @@
     for (let i = 0; i < frames; i++) chan[i] = int16[i] / 32768;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(STATE.gain);
+    connectPlaybackSource(ctx, src);
     // fixed jitter buffer: the first chunk waits, the rest follow seamlessly.
     // A short lead starves on wifi and produces exactly the choppy audio.
     if (STATE.playHead < ctx.currentTime + 0.02) {
@@ -514,6 +546,7 @@
       }
       if (msg.type === "user_text") {
         STATE.replyText = "";
+        if (STATE.timeline) STATE.timeline.text = Math.round(performance.now() - STATE.turnStart);
         log(msg.text, "Du:");
         caption("", true);
         STATE.thinkingPercent = 0;
@@ -525,6 +558,9 @@
         }
       } else if (msg.type === "reply_delta") {
         STATE.replyText += msg.text;
+        if (STATE.timeline && STATE.timeline.token === undefined) {
+          STATE.timeline.token = Math.round(performance.now() - STATE.turnStart);
+        }
         caption(STATE.replyText, true);
       } else if (msg.type === "segment") {
         showThinking(false);
@@ -533,6 +569,7 @@
         showThinking(false);
         if (!STATE.firstAudio) {
           STATE.firstAudio = performance.now() - STATE.turnStart;
+          if (STATE.timeline) STATE.timeline.audio = Math.round(STATE.firstAudio);
           stat(`Audio ${Math.round(STATE.firstAudio)} ms`);
         }
         playPcm(b64ToInt16(msg.data));
@@ -541,9 +578,29 @@
       } else if (msg.type === "done") {
         showThinking(false);
         setDot("live");
-        if (msg.reply) {
-          log(msg.reply, `${avatarName()}:`);
-          caption(msg.reply);
+        if (typeof msg.reply === "string") {
+          STATE.replyText = msg.reply;
+          if (msg.reply) {
+            log(msg.reply, `${avatarName()}:`);
+            caption(msg.reply);
+          } else {
+            caption("");
+          }
+        }
+        if (STATE.timeline) {
+          STATE.timeline.done = Math.round(performance.now() - STATE.turnStart);
+          if (msg.stats) {
+            STATE.timeline.server = {
+              stt_ms: msg.stats.stt_ms,
+              llm_first_token_ms: msg.stats.llm_first_token_ms,
+              llm_ms: msg.stats.llm_ms,
+              tts_first_chunk_ms: msg.stats.tts_first_chunk_ms,
+              tts_ms: msg.stats.tts_ms,
+              first_frame_ms: msg.stats.first_frame_ms,
+              first_audio_segment_ms: msg.stats.first_audio_segment_ms
+            };
+          }
+          window.__noraTimeline = STATE.timeline;
         }
       } else if (msg.type === "error") {
         showThinking(false);
@@ -555,6 +612,7 @@
 
   function beginTurn() {
     STATE.turnStart = performance.now();
+    STATE.timeline = { start: STATE.turnStart };
     STATE.firstAudio = 0;
     STATE.turn = null;
     STATE.playHead = STATE.ctx ? Math.max(STATE.ctx.currentTime, STATE.playHead) : 0;
