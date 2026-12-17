@@ -37,6 +37,7 @@
     "tls": {
       "enabled": true,
       "port": 8443,
+      "lan_ip": "",
       "external_domain": "demo.synology.me",
       "cert": "../certs/server.crt",
       "key": "../certs/server.key"

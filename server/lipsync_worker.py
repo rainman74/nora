@@ -36,6 +36,7 @@ import compat_shim  # noqa: E402
 compat_shim.install()
 
 from nora_paths import enable_tensorrt, gfpgan_weights_root, resolve as resolve_path  # noqa: E402
+from wav2lip_alpha import alpha_constant, patch_alpha  # noqa: E402
 from gfpgan import GFPGANer  # noqa: E402
 
 REPO = ROOT / "server" / "wav2lip_src"
@@ -646,32 +647,12 @@ def _make_ort_session(path: Path, cache_name: str, fp16: bool = True):
 
 def _w2l256_alpha_constant(onnx_path: Path) -> float | None:
     """The a_alpha value baked into the exported Wav2Lip-256 ONNX (scalar Constant)."""
-    import onnx
-    from onnx import numpy_helper
-
-    m = onnx.load(str(onnx_path))
-    for n in m.graph.node:
-        if n.op_type == "Constant" and n.attribute and n.attribute[0].name == "value":
-            t = numpy_helper.to_array(n.attribute[0].t)
-            if t.size == 1:
-                return float(t.flatten()[0])
-    return None
+    return alpha_constant(onnx_path)
 
 
 def _w2l256_patch_alpha(src: Path, value: float, dst: Path) -> None:
     """Write a copy of the ONNX with the baked a_alpha scalar Constant replaced."""
-    import onnx
-    from onnx import numpy_helper
-
-    m = onnx.load(str(src))
-    for n in m.graph.node:
-        if n.op_type == "Constant" and n.attribute and n.attribute[0].name == "value":
-            t = numpy_helper.to_array(n.attribute[0].t)
-            if t.size == 1:
-                new = numpy_helper.from_array(np.array(value, dtype=np.float32))
-                n.attribute[0].t.CopyFrom(new)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    onnx.save(m, str(dst))
+    patch_alpha(src, value, dst)
 
 
 class _W2LExport(torch.nn.Module):
@@ -863,8 +844,9 @@ def load() -> None:
             W2L_ONNX_CFG = resolve_path(_lipsync["model"])
         elif _lipsync.get("onnx"):
             W2L_ONNX_CFG = resolve_path(_lipsync["onnx"])
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001
+        print(f"[lipsync] invalid config/nora.json: {exc}", flush=True)
+        raise RuntimeError(f"lipsync configuration invalid: {exc}") from exc
     # the 256 model works on 256 px faces and needs its own class
     SIZE = 256 if ARCH.startswith("wav2lip256") else 96
     BATCH = 8 if SIZE == 256 else 64
@@ -1314,4 +1296,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

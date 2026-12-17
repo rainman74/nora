@@ -433,7 +433,7 @@ keeps it; `scripts\latentsync_video.py` remains as a one-shot fallback. Then
 `codeformer-rt` with `--fidelity`), `gfpgan` via `scripts\gfpgan_video.py`
 (PyTorch GFPGANer), `none` = raw. Both renderers run without their own
 enhancer. During rendering the lip-sync worker is stopped and restarted
-afterwards (GPU). Video jobs are in `logs\video_jobs`.
+afterwards (GPU). Video jobs are in `videos\`.
 
 ## LAN / Internet access / certificates
 
@@ -448,6 +448,11 @@ nora.local and `server.tls.external_domain` from `config/nora.json`; the script 
 close Edge completely. Setup guide for phone/tablet:
 `http://<LAN-IP>:8765/setup` (reachable via the **Setup** button in the
 header; the certificate removal steps are there as well).
+
+The LAN IP for new certificates is taken from `server.tls.lan_ip` when set;
+when empty, Nora detects the IPv4 address of the default route. The certificate
+script only creates new certificates when they are missing; after changing the
+LAN IP, regenerate them explicitly or remove the old certificate files first.
 
 For web hosting/NAS without Nora: **`web\nora-setup.zip`** contains the
 standalone setup page (`nora-setup/index.html`) and the CA certificate
@@ -501,6 +506,7 @@ for single-user access.
 | `ui.android_interrupt_threshold` | Absolute upper bound of the Android RMS threshold (0.14; `0` = only adaptive echo threshold). Lower = more sensitive; Android only |
 | `server.host`, `server.port`, `server.tls.*`, `lipsync.url` | Network (HTTP 8765, TLS 8443, worker 8790) |
 | `server.tls.external_domain` | Public hostname used for the setup-page links and certificate SAN |
+| `server.tls.lan_ip` | LAN IP for new server certificates; empty = auto-detect default-route IPv4 |
 
 Notes:
 
@@ -565,7 +571,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=265`) — change both together, otherwise the browser
+  `web\index.html` (`?v=266`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -582,4 +588,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 265** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 266** (17.12.2026). Technical status and open topics: `CLAUDE.md`.

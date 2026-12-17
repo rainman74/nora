@@ -92,13 +92,20 @@ function Ensure-Cuda([string]$venvDir) {
         }
         if ($cudaBin) { break }
     }
-    $cudaNames = @('cublas64_13.dll', 'cublasLt64_13.dll', 'cudart64_13.dll',
-                   'nvrtc64_130_0.dll', 'nvrtc-builtins64_135.dll')
+    $cudaNames = @('cublas64_13.dll', 'cublasLt64_13.dll', 'cudart64_13.dll')
     foreach ($name in $cudaNames) {
         if (-not (Test-Path -LiteralPath (Join-Path $cudaBin $name))) {
             throw "CUDA 13 file missing from official toolkit: $cudaBin\\$name. Please install NVIDIA CUDA Toolkit 13.x completely."
         }
     }
+    $nvrtc = Get-ChildItem -LiteralPath $cudaBin -Filter 'nvrtc64_13*.dll' -File -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    $nvrtcBuiltins = Get-ChildItem -LiteralPath $cudaBin -Filter 'nvrtc-builtins64_13*.dll' -File -ErrorAction SilentlyContinue |
+        Sort-Object Name -Descending | Select-Object -First 1
+    if (-not $nvrtc -or -not $nvrtcBuiltins) {
+        throw "CUDA 13 NVRTC files missing from official toolkit: $cudaBin (expected nvrtc64_13*.dll and nvrtc-builtins64_13*.dll). Please install NVIDIA CUDA Toolkit 13.x completely."
+    }
+    $cudaNames += @($nvrtc.Name, $nvrtcBuiltins.Name)
 
     $cudnnBins = @(Get-ChildItem -LiteralPath $cudnnRoot -Directory -Recurse -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -eq 'x64' -and $_.Parent.Name -match '^13\.' -and $_.Parent.Parent.Name -eq 'bin' } |
@@ -198,6 +205,31 @@ function Ensure-Venv {
     Ensure-TensorRT $venvDir $venvPy
 }
 
+function Get-LanIp {
+    $configPath = Join-Path $Root 'config\nora.json'
+    $configured = ''
+    try {
+        if (Test-Path -LiteralPath $configPath) {
+            $noraCfg = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $configured = ([string]$noraCfg.server.tls.lan_ip).Trim()
+        }
+    } catch { }
+    if ($configured) { return $configured }
+    try {
+        $route = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' `
+            -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric |
+            Select-Object -First 1
+        if ($route) {
+            $addr = Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 `
+                -ErrorAction SilentlyContinue |
+                Where-Object { $_.IPAddress -ne '127.0.0.1' -and $_.IPAddress -notlike '169.254.*' } |
+                Select-Object -First 1 -ExpandProperty IPAddress
+            if ($addr) { return [string]$addr }
+        }
+    } catch { }
+    throw 'LAN-IP nicht ermittelbar. Bitte server.tls.lan_ip in config\nora.json setzen.'
+}
+
 function Ensure-Certs {
     $certs = Join-Path $Root 'certs'
     New-Item -ItemType Directory -Force -Path $certs | Out-Null
@@ -222,35 +254,32 @@ function Ensure-Certs {
     }
 
     Write-Host '[Nora] Certificates missing - creating CA and server certificate ...'
+    $lanIp = Get-LanIp
     $conf = Join-Path $certs 'openssl.cnf'
     $ext = Join-Path $certs 'server.ext'
-    if (-not (Test-Path -LiteralPath $conf)) {
-        @'
+    @"
 [ req ]
 distinguished_name = dn
 prompt = no
 
 [ dn ]
-CN = 192.168.178.20
+CN = $lanIp
 O = Nora
-'@ | Set-Content -LiteralPath $conf -Encoding Ascii
-    }
-    if (-not (Test-Path -LiteralPath $ext)) {
-        $externalDomain = ''
-        try {
-            $noraCfg = Get-Content -LiteralPath (Join-Path $Root 'config\nora.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-            $externalDomain = [string]$noraCfg.server.tls.external_domain
-        } catch { }
-        $sanLine = 'subjectAltName=IP:192.168.178.20,IP:127.0.0.1,DNS:localhost,DNS:nora.local'
-        if ($externalDomain) { $sanLine += ",DNS:$externalDomain" }
-        $extContent = @"
+"@ | Set-Content -LiteralPath $conf -Encoding Ascii
+    $externalDomain = ''
+    try {
+        $noraCfg = Get-Content -LiteralPath (Join-Path $Root 'config\nora.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $externalDomain = [string]$noraCfg.server.tls.external_domain
+    } catch { }
+    $sanLine = "subjectAltName=IP:$lanIp,IP:127.0.0.1,DNS:localhost,DNS:nora.local"
+    if ($externalDomain) { $sanLine += ",DNS:$externalDomain" }
+    $extContent = @"
 basicConstraints=CA:FALSE
 keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=serverAuth
 $sanLine
 "@
-        Set-Content -LiteralPath $ext -Value $extContent -Encoding Ascii
-    }
+    Set-Content -LiteralPath $ext -Value $extContent -Encoding Ascii
     $oldConf = $env:OPENSSL_CONF
     $env:OPENSSL_CONF = $conf
     try {
@@ -259,7 +288,7 @@ $sanLine
             '-keyout', $caKey, '-out', $caCrt, '-subj', '/CN=Nora Local CA/O=Nora',
             '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign')
         Invoke-Native $openssl @('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', $serverKey,
-            '-out', (Join-Path $certs 'server.csr'), '-subj', '/CN=192.168.178.20/O=Nora')
+            '-out', (Join-Path $certs 'server.csr'), '-subj', "/CN=$lanIp/O=Nora")
         Invoke-Native $openssl @('x509', '-req', '-in', (Join-Path $certs 'server.csr'), '-CA', $caCrt,
             '-CAkey', $caKey, '-CAcreateserial', '-out', $serverCrt, '-days', '825', '-sha256',
             '-extfile', $ext)

@@ -159,7 +159,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 265
+BUILD = 266
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -520,10 +520,11 @@ async def tts_stream(text: str) -> AsyncIterator[bytes]:
     proc = await asyncio.create_subprocess_exec(
         *piper_args(),
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW,
+        stderr=asyncio.subprocess.PIPE, creationflags=CREATE_NO_WINDOW,
         env=env,
     )
-    assert proc.stdin and proc.stdout
+    assert proc.stdin and proc.stdout and proc.stderr
+    stderr_task = asyncio.create_task(proc.stderr.read())
 
     async def feed() -> None:
         try:
@@ -538,13 +539,37 @@ async def tts_stream(text: str) -> AsyncIterator[bytes]:
                 pass
 
     asyncio.create_task(feed())
+    got_audio = 0
     try:
         while True:
             chunk = await proc.stdout.read(calibrate_chunk())
             if not chunk:
                 break
+            got_audio += len(chunk)
             yield chunk
+        try:
+            returncode = await asyncio.wait_for(proc.wait(), timeout=30)
+        except asyncio.TimeoutError as exc:
+            raise RuntimeError("Piper reagiert nicht mehr") from exc
+        stderr_bytes = await stderr_task
+        # onnxruntime / Piper warnings arrive with mixed NUL-padded text.
+        stderr_text = stderr_bytes.replace(b"\x00", b"").decode("utf-8", "replace")
+        stderr_text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", stderr_text).replace("\x00", "").strip()
+        if stderr_text:
+            safe = stderr_text[-1000:].encode("ascii", "backslashreplace").decode("ascii")
+            print(f"[piper] {safe}", flush=True)
+        detail = stderr_text[-500:] or "keine Fehlerausgabe"
+        if returncode not in (0, None):
+            raise RuntimeError(f"Piper exit {returncode}: {detail}")
+        if not got_audio:
+            raise RuntimeError(f"Piper lieferte keinen Ton: {detail}")
     finally:
+        if not stderr_task.done():
+            stderr_task.cancel()
+            try:
+                await stderr_task
+            except BaseException:  # noqa: BLE001
+                pass
         if proc.returncode is None:
             try:
                 await asyncio.wait_for(proc.wait(), timeout=0.5)
@@ -552,6 +577,10 @@ async def tts_stream(text: str) -> AsyncIterator[bytes]:
                 try:
                     proc.kill()
                 except ProcessLookupError:
+                    pass
+                try:
+                    await proc.wait()
+                except BaseException:  # noqa: BLE001
                     pass
 
 
@@ -694,7 +723,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
             timings["tts_ms"] = timings.get("tts_ms", 0) + int(
                 (time.perf_counter() - t_tts) * 1000)
             if not pcm:
-                continue
+                raise RuntimeError("Piper lieferte keinen Ton")
             # faster playback, same pitch - the mouth is rendered from this signal
             pcm = bytearray(await stretch_audio(bytes(pcm)))
             frames = await lipsync(bytes(pcm), progress_cb=progress_cb)
@@ -893,7 +922,7 @@ async def ca_file() -> FileResponse:
 
 VIDEO_JOBS: dict[str, dict] = {}
 VIDEO_LOCK = asyncio.Lock()
-VIDEO_DIR = ROOT / "logs" / "video_jobs"
+VIDEO_DIR = ROOT / "videos"
 VIDEO_DIR.mkdir(parents=True, exist_ok=True)
 _VIDEO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.mp4$")
 SADTALKER_SRC = ROOT / "models" / "sadtalker" / "src"
@@ -917,6 +946,7 @@ SADTALKER_PY = ROOT / "venv" / "Scripts" / "pythonw.exe"
 SADTALKER_PID = ROOT / "logs" / "sadtalker.pid"
 SADTALKER_LAST_PING = 0.0
 SADTALKER_GRACE_S = 180
+_SADTALKER_PROC: subprocess.Popen | None = None
 
 
 async def sadtalker_healthy() -> bool:
@@ -930,35 +960,72 @@ async def sadtalker_healthy() -> bool:
 
 async def start_sadtalker() -> bool:
     """Start the cached SadTalker once and wait until its models are ready."""
-    if await sadtalker_healthy():
-        return True
-    try:
-        log = open(ROOT / "logs" / "sadtalker.out", "ab")
-        subprocess.Popen(
-            f'"{SADTALKER_PY}" -u "{SADTALKER_SCRIPT}"',
-            cwd=str(SADTALKER_SRC), stdout=log, stderr=subprocess.STDOUT,
-            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-                                   | CREATE_NO_WINDOW))
-    except Exception:  # noqa: BLE001
-        return False
-    for _ in range(60):
-        await asyncio.sleep(2)
+    global _SADTALKER_PROC
+    async with _START_LOCK:
         if await sadtalker_healthy():
             return True
+        proc = _SADTALKER_PROC
+        if proc is None or proc.poll() is not None:
+            _SADTALKER_PROC = None
+            try:
+                with open(ROOT / "logs" / "sadtalker.out", "ab") as log:
+                    proc = subprocess.Popen(
+                        f'"{SADTALKER_PY}" -u "{SADTALKER_SCRIPT}"',
+                        cwd=str(SADTALKER_SRC), stdout=log, stderr=subprocess.STDOUT,
+                        creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+                                               | CREATE_NO_WINDOW))
+                _SADTALKER_PROC = proc
+            except Exception as exc:  # noqa: BLE001
+                print(f"[sadtalker] start failed: {exc}", flush=True)
+                return False
+        for _ in range(60):
+            if proc.poll() is not None:
+                _SADTALKER_PROC = None
+                print(f"[sadtalker] exited during startup (code {proc.returncode})", flush=True)
+                return False
+            await asyncio.sleep(2)
+            if await sadtalker_healthy():
+                return True
+        return False
+
+
+def _stop_nora_listener(port: int) -> bool:
+    """Kill only a listener whose executable belongs to this Nora installation."""
+    try:
+        import psutil
+
+        allowed = (
+            (ROOT / "venv").resolve(),
+            (ROOT / "python").resolve(),
+            (ROOT / "server" / "whisper").resolve(),
+        )
+        for conn in psutil.net_connections(kind="tcp"):
+            if conn.status != psutil.CONN_LISTEN or conn.lport != port or not conn.pid:
+                continue
+            try:
+                proc = psutil.Process(conn.pid)
+                exe = Path(proc.exe()).resolve()
+                if any(exe.is_relative_to(root) for root in allowed):
+                    proc.kill()
+                    return True
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except Exception as exc:  # noqa: BLE001
+        STATS["last_error"] = f"stop listener {port}: {exc}"
     return False
 
 
 def stop_sadtalker() -> None:
     """Stop by port, never by a stale pid: a reused pid once killed the lip-sync
     worker when the browser sent /api/video/bye after the service was already gone."""
-    try:
-        subprocess.run([
-            "powershell", "-NoProfile", "-Command",
-            "$c=Get-NetTCPConnection -LocalPort 8792 -State Listen -ErrorAction SilentlyContinue;"
-            "if($c){Stop-Process -Id ($c|Select-Object -First 1).OwningProcess -Force}"],
-            capture_output=True, creationflags=CREATE_NO_WINDOW)
-    except Exception:  # noqa: BLE001
-        pass
+    global _SADTALKER_PROC
+    _stop_nora_listener(8792)
+    if _SADTALKER_PROC is not None and _SADTALKER_PROC.poll() is None:
+        try:
+            _SADTALKER_PROC.terminate()
+        except Exception:  # noqa: BLE001
+            pass
+    _SADTALKER_PROC = None
     try:
         SADTALKER_PID.unlink(missing_ok=True)
     except Exception:  # noqa: BLE001
@@ -1003,14 +1070,7 @@ async def start_latentsync() -> bool:
 
 def stop_lipsync_worker() -> None:
     """The 10 GB card cannot hold SadTalker, GPEN and Wav2Lip at once."""
-    try:
-        subprocess.run([
-            "powershell", "-NoProfile", "-Command",
-            "$c=Get-NetTCPConnection -LocalPort 8790 -State Listen -ErrorAction SilentlyContinue;"
-            "if($c){Stop-Process -Id ($c|Select-Object -First 1).OwningProcess -Force}"],
-            capture_output=True, creationflags=CREATE_NO_WINDOW)
-    except Exception:  # noqa: BLE001
-        pass
+    _stop_nora_listener(8790)
 
 
 def start_lipsync_worker() -> None:
@@ -1287,6 +1347,9 @@ async def video_worker(job_id: str, text: str) -> None:
                     except Exception:  # noqa: BLE001
                         candidate = None
                 if engine != "latentsync" and (candidate is None or not candidate.exists()):
+                    proc = _SADTALKER_PROC
+                    if proc is not None and proc.poll() is None:
+                        raise RuntimeError("SadTalker startet noch; bitte später erneut versuchen")
                     # fallback: the classic one-shot CLI (loads the models again)
                     proc = await asyncio.create_subprocess_exec(
                         *sadtalker_cmd(wav_path, outdir, _eng_prof, reference_path),

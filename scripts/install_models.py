@@ -31,6 +31,7 @@ SC = ROOT / "scripts"
 MODELS = ROOT / "models"
 MANIFEST = SC / "model_sources.json"
 sys.path.insert(0, str(SC))
+from wav2lip_alpha import alpha_constant, patch_alpha  # noqa: E402
 
 
 def _mb(n: int) -> str:
@@ -285,28 +286,12 @@ def build_trt() -> None:
             # Follow the worker: use a patched ONNX variant only when the
             # baked alpha constant differs from the configured a_alpha.
             try:
-                import onnx
-                from onnx import numpy_helper
-
-                m = onnx.load(str(path))
-                baked = None
-                for n in m.graph.node:
-                    if n.op_type == "Constant" and n.attribute and n.attribute[0].name == "value":
-                        t = numpy_helper.to_array(n.attribute[0].t)
-                        if t.size == 1:
-                            baked = float(t.flatten()[0])
-                            break
+                baked = alpha_constant(path)
                 if baked is not None and abs(baked - a_alpha) > 0.001:
                     variant = path.with_name(path.stem + f"_a{a_alpha:g}.onnx")
                     if not variant.is_file():
                         print(f"[TRT] Wav2Lip256 a_alpha {baked:g} -> {a_alpha:g}", flush=True)
-                        for n in m.graph.node:
-                            if n.op_type == "Constant" and n.attribute and n.attribute[0].name == "value":
-                                t = numpy_helper.to_array(n.attribute[0].t)
-                                if t.size == 1:
-                                    n.attribute[0].t.CopyFrom(numpy_helper.from_array(np.array(a_alpha, dtype=np.float32)))
-                                    break
-                        onnx.save(m, str(variant))
+                        patch_alpha(path, a_alpha, variant)
                     path = variant
                     cache_name = f"wav2lip256_a{a_alpha:g}"
             except Exception as exc:  # noqa: BLE001

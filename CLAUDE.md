@@ -11,7 +11,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   → Piper TTS → WebAudio → Wav2Lip mouth frames from the GPU worker.
 - **Video mode:** the answer is rendered through `POST /api/video`; SadTalker or
   LatentSync renders the video, followed by the configured enhancer/encoder.
-  Video jobs and intermediates are under `logs/video_jobs/`.
+  Video jobs and intermediates are under `videos/` (outside the cleaned logs).
 - **Vision:** the eye is a toggle. While enabled, a fresh webcam image is sent to
   the LLM as a data URL on every turn.
 - **STT:** Groq first; on errors (notably HTTP 429) the local
@@ -28,8 +28,9 @@ operation and configuration, and `licenses/README.md` for licensing.
 | Local Whisper server | `127.0.0.1:8796`; `server\whisper\whisper-server.exe` |
 
 - Start: `scripts\start_all.cmd`; stop: `scripts\stop_all.cmd` (or `.ps1`).
-- `start_all.cmd` clears all contents of `logs\` on every start. Logs:
-  `logs\*.out`, `logs\*.err`, `logs\whisper-server.log`.
+- `start_all.cmd` clears `logs\` on every start, except for `logs\boxes.json`.
+  Logs: `logs\*.out`, `logs\*.err`, `logs\whisper-server.log`. Rendered videos
+  are kept separately in `videos\`.
 - SadTalker and LatentSync start on `prewarm: true` or on demand for a video job.
   The lip-sync worker stays warm; closing the browser does not stop it.
 - Main server, workers and video workers use `venv\Scripts\python.exe` or
@@ -59,6 +60,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   the `libx264` fallback works without CUDA).
 - **External URL:** `server.tls.external_domain` supplies the certificate setup
   page links and certificate SAN.
+- **LAN IP for certificates:** `server.tls.lan_ip` overrides the auto-detected
+  default-route IPv4 address used for new server certificates.
 - **APPPATH:** parent directory of the project.
 
 ## Runtime environment

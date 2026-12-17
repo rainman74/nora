@@ -3,5 +3,5 @@ distinguished_name = dn
 prompt = no
 
 [ dn ]
-CN = 192.168.178.20
+CN = Nora
 O = Nora

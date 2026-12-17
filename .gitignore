@@ -22,6 +22,7 @@ certs/server.ext
 *.lnk
 __pycache__/
 logs/
+videos/
 downloads/
 web/nora-setup/
 web/nora-setup.zip
