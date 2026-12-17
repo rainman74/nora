@@ -118,6 +118,8 @@ def download_archives(dry_run: bool = False) -> None:
     import httpx
 
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if not dry_run:
+        (ROOT / "logs").mkdir(parents=True, exist_ok=True)
     timeout = httpx.Timeout(connect=30, read=300, write=30, pool=30)
     with httpx.Client(timeout=timeout, follow_redirects=True, headers={"User-Agent": "Nora-model-installer/1"}) as client:
         for entry in manifest.get("archives", []):

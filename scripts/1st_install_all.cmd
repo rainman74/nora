@@ -15,6 +15,8 @@ if "%DRY_RUN%"=="1" (
 
 if "%DRY_RUN%"=="1" goto :dry_steps
 
+if not exist "%ROOT%\logs" mkdir "%ROOT%\logs"
+
 if exist "%ROOT%\.git" (
   echo [Nora] 1/6 Git LFS install and pull...
   git -C "%ROOT%" lfs install
