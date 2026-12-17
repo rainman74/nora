@@ -15,7 +15,6 @@
     blinkLength: 150,   // close, hold, open - all of it inside one blink
     blinkDouble: 0.30,  // every third blink is a double blink
     blinkClose: 0.32,   // eyelid down quickly, then open a little more slowly
-    gazeShift: 6,
   };
 
   const canvas = document.getElementById("avatar");
@@ -77,7 +76,6 @@
     state.mouthOpen = blurImage(originals.mouthOpen, imageBlur);
     state.mouthHalf = blurImage(originals.mouthHalf, imageBlur);
     state.mouthWide = blurImage(originals.mouthWide, imageBlur);
-    state.gazeLayers = {};
   }
 
   function buildPatchMask(w, h) {
@@ -130,21 +128,6 @@
     return true;
   }
 
-  function buildGazeLayer(direction) {
-    if (!state.base || !state.eyeMask) return null;
-    const key = direction < 0 ? "left" : "right";
-    if (state.gazeLayers[key]) return state.gazeLayers[key];
-    const c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const x = c.getContext("2d");
-    x.drawImage(state.base, direction * cfg.gazeShift, 0, W, H);
-    x.globalCompositeOperation = "destination-in";
-    x.drawImage(state.eyeMask, 0, 0, W, H);
-    x.globalCompositeOperation = "source-over";
-    state.gazeLayers[key] = c;
-    return c;
-  }
-
   // ellipses around the eye openings (mask_eyes.png, built from landmarks).
   // Pasting the whole eye band used to move eyebrows, hair and background with
   // every blink - that is the flash that read as flicker.
@@ -179,12 +162,6 @@
     const len = state.blinkLen || cfg.blinkLength;
     const p = (now - state.blinkStart) / len;
     if (p < 0 || p >= 1) return;
-    // A saccade happens while the lids are nearly closed, never as a visible
-    // jump of both irises in the middle of an open blink.
-    if (state.pendingGaze !== null && p >= 0.38) {
-      state.gaze = state.pendingGaze;
-      state.pendingGaze = null;
-    }
     const band = state.band || (state.band = eyeBand());
     if (!band) return;
     // 0 = open, 1 = shut, 0 = open again
@@ -220,8 +197,6 @@
     if (now >= state.blinkAt) {
       state.blinkStart = now;
       state.blinkLen = cfg.blinkLength;
-      const roll = Math.random();
-      state.pendingGaze = roll < 0.34 ? -1 : roll < 0.68 ? 1 : 0;
       const [lo, hi] = state.listening ? [3200, 6500]
         : state.speaking ? [1800, 4000] : cfg.blinkEvery;
       state.blinkAt = now + lo + Math.random() * (hi - lo);
@@ -257,9 +232,6 @@
     headTy: 0,
     headNext: 0,
     leanLevel: 0,
-    gaze: 0,
-    gazeLayers: {},
-    pendingGaze: null,
     frameInStart: 0,
     holdFrame: null,
     holdRect: null,
@@ -439,10 +411,6 @@
 
     // --- compose the face without any transform first
     sctx.drawImage(state.base, 0, 0, W, H);
-    if (state.gaze) {
-      const gazeLayer = buildGazeLayer(state.gaze);
-      if (gazeLayer) sctx.drawImage(gazeLayer, 0, 0);
-    }
 
     // blink: eyelids only, feathered, so nothing else on the face can flash
     scheduleBlink(now);

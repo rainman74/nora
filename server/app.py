@@ -335,7 +335,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 267
+BUILD = 268
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -527,14 +527,15 @@ async def stt_groq(data: bytes, mime: str, filename: str) -> str:
     form = {
         "model": STT.get("model") or "whisper-large-v3-turbo",
         "language": STT_LANGUAGE,
-        "response_format": "json",
+        "response_format": "verbose_json",
+        "temperature": "0",
     }
     resp = await http_client().post(
         "https://api.groq.com/openai/v1/audio/transcriptions",
         headers=headers, files=files, data=form, timeout=60,
     )
     resp.raise_for_status()
-    return (resp.json().get("text") or "").strip()
+    return _transcript_from_payload(resp.json())
 
 
 async def stt_local(data: bytes, mime: str, filename: str) -> str:
@@ -561,11 +562,11 @@ async def stt_local(data: bytes, mime: str, filename: str) -> str:
         resp = await http_client().post(
             f"{WHISPER_SERVER_URL}/inference",
             files={"file": ("in.wav", wav, "audio/wav")},
-            data={"language": STT_LOCAL_LANGUAGE, "response_format": "json"},
+            data={"language": STT_LOCAL_LANGUAGE, "response_format": "verbose_json"},
             timeout=180,
         )
         resp.raise_for_status()
-        return (resp.json().get("text") or "").strip()
+        return _transcript_from_payload(resp.json())
     except Exception:
         _WHISPER_SERVER_READY = False
         raise
@@ -595,6 +596,36 @@ async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
 
 
 _STT_MARKER_RE = re.compile(r"\[[^\]]+\]|<[^>]+>")
+
+
+def _transcript_from_payload(payload: dict) -> str:
+    """Use Whisper's segment confidence to drop non-speech hallucinations.
+
+    Plain ``json`` omits no_speech_prob/avg_logprob entirely, so "Vielen Dank."
+    from laughter or a cough looked like a confident transcript.  verbose_json
+    carries those signals; if it has no segments (older server), fall back to
+    the plain text exactly as before.
+    """
+    text = str(payload.get("text") or "").strip()
+    segments = payload.get("segments")
+    if not isinstance(segments, list) or not segments:
+        return text
+    kept: list[str] = []
+    for seg in segments:
+        if not isinstance(seg, dict):
+            continue
+        piece = str(seg.get("text") or "").strip()
+        if not piece:
+            continue
+        try:
+            no_speech = float(seg.get("no_speech_prob") or 0.0)
+            logprob = float(seg.get("avg_logprob") or 0.0)
+        except (TypeError, ValueError):
+            no_speech, logprob = 0.0, 0.0
+        if no_speech >= 0.60 or logprob < -1.0:
+            continue
+        kept.append(piece)
+    return re.sub(r"\s+", " ", " ".join(kept)).strip()
 
 
 def _stt_guard(text: str) -> str:
