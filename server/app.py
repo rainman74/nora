@@ -15,10 +15,12 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -283,8 +285,25 @@ def http_client() -> httpx.AsyncClient:
     global _HTTP_CLIENT
     if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
         _HTTP_CLIENT = httpx.AsyncClient(
-            limits=httpx.Limits(max_keepalive_connections=8, keepalive_expiry=60))
+            limits=httpx.Limits(max_keepalive_connections=8, keepalive_expiry=600))
     return _HTTP_CLIENT
+
+
+async def prewarm_http_connections() -> None:
+    """Open TLS connections at speech onset so the later LLM/STT call is warm."""
+    async def hit(url: str, headers: dict | None = None) -> None:
+        if not url:
+            return
+        try:
+            await http_client().get(url, headers=headers or None, timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+
+    targets = [hit(CFG["llm"]["base_url"].rstrip("/") + "/")]
+    if GROQ_KEY:
+        targets.append(hit("https://api.groq.com/openai/v1/models",
+                           {"Authorization": f"Bearer {GROQ_KEY}"}))
+    await asyncio.gather(*targets)
 
 
 def piper_profiles():
@@ -308,6 +327,13 @@ def piper_profiles():
 PIPER_NAME, PIPER = piper_profiles()
 PIPER_EXE = ROOT / "venv" / "Scripts" / "piper.exe"
 PIPER_CUDA = ROOT / "venv" / "cuda"
+_PIPER_PROC = None
+_PIPER_READER = None
+_PIPER_READY = False
+_PIPER_WAITERS = {}
+_PIPER_NEXT_ID = 0
+_PIPER_SEND_LOCK = asyncio.Lock()
+_PIPER_START_LOCK = asyncio.Lock()
 
 
 def voice_path() -> Path:
@@ -335,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 268
+BUILD = 269
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -411,6 +437,8 @@ WHISPER_MODEL = _whisper_model_path(STT_LOCAL)
 STT_LOCAL_MODEL_NAME = Path(WHISPER_MODEL).stem
 STT_LANGUAGE = str(STT.get("language") or CFG["stt"].get("language") or "de")
 STT_LOCAL_LANGUAGE = str(STT_LOCAL.get("language") or STT_LANGUAGE or "de")
+_STT_GROQ_SKIP_UNTIL = 0.0
+_STT_GROQ_COOLDOWN_S = 300.0
 
 _WHISPER_SERVER_PROC: asyncio.subprocess.Process | None = None
 _WHISPER_SERVER_READY = False
@@ -532,7 +560,7 @@ async def stt_groq(data: bytes, mime: str, filename: str) -> str:
     }
     resp = await http_client().post(
         "https://api.groq.com/openai/v1/audio/transcriptions",
-        headers=headers, files=files, data=form, timeout=60,
+        headers=headers, files=files, data=form, timeout=20,
     )
     resp.raise_for_status()
     return _transcript_from_payload(resp.json())
@@ -573,13 +601,21 @@ async def stt_local(data: bytes, mime: str, filename: str) -> str:
 
 
 async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
+    global _STT_GROQ_SKIP_UNTIL
     if STT_BACKEND == "groq":
+        local_ready = Path(WHISPER_SERVER_EXE).exists() and Path(WHISPER_MODEL).exists()
+        if local_ready and time.time() < _STT_GROQ_SKIP_UNTIL:
+            try:
+                return _stt_guard(await stt_local(data, mime, filename))
+            except Exception as exc:  # noqa: BLE001
+                STATS["last_error"] = f"stt local (Groq cooldown): {exc}"
         try:
             return _stt_guard(await stt_groq(data, mime, filename))
         except Exception as exc:  # noqa: BLE001
             # Groq rate limit / quota / network: fall back to local whisper.cpp
             STATS["last_error"] = f"stt groq: {exc}"
-            if Path(WHISPER_SERVER_EXE).exists() and Path(WHISPER_MODEL).exists():
+            if local_ready:
+                _STT_GROQ_SKIP_UNTIL = time.time() + _STT_GROQ_COOLDOWN_S
                 try:
                     return _stt_guard(await stt_local(data, mime, filename))
                 except Exception as exc2:  # noqa: BLE001
@@ -626,6 +662,16 @@ def _transcript_from_payload(payload: dict) -> str:
             continue
         kept.append(piece)
     return re.sub(r"\s+", " ", " ".join(kept)).strip()
+
+
+def _wav_bytes_from_pcm16(pcm: bytes, rate: int) -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(int(rate or 16000))
+        wav.writeframes(pcm)
+    return out.getvalue()
 
 
 def _stt_guard(text: str) -> str:
@@ -713,84 +759,118 @@ async def llm_stream(user_text: str, extra_persona: str = "",
                     yield piece
 
 
+async def _piper_reader(proc) -> None:
+    global _PIPER_PROC, _PIPER_READY
+    try:
+        while True:
+            raw = await proc.stdout.readline()
+            if not raw:
+                break
+            try:
+                msg = json.loads(raw.decode("utf-8", "replace"))
+            except json.JSONDecodeError:
+                continue
+            if msg.get("ready"):
+                _PIPER_READY = True
+                continue
+            waiter = _PIPER_WAITERS.get(msg.get("id"))
+            if waiter is None:
+                continue
+            await waiter.put(msg)
+            if msg.get("error") or msg.get("done"):
+                _PIPER_WAITERS.pop(msg.get("id"), None)
+    except asyncio.CancelledError:
+        pass
+    except Exception as exc:  # noqa: BLE001
+        STATS["last_error"] = f"piper reader: {exc}"
+    finally:
+        if _PIPER_PROC is proc:
+            _PIPER_PROC = None
+            _PIPER_READY = False
+        for waiter in list(_PIPER_WAITERS.values()):
+            await waiter.put({"error": "Piper Worker beendet"})
+        _PIPER_WAITERS.clear()
+
+
+async def ensure_piper_worker():
+    global _PIPER_PROC, _PIPER_READER, _PIPER_READY
+    async with _PIPER_START_LOCK:
+        if _PIPER_PROC is not None and _PIPER_PROC.returncode is None:
+            return _PIPER_PROC
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        if PIPER_CUDA.is_dir():
+            env["PATH"] = str(PIPER_CUDA) + os.pathsep + env.get("PATH", "")
+        args = [str(ROOT / "venv" / "Scripts" / "python.exe"), "-u",
+                str(ROOT / "server" / "piper_worker.py"), "--model", str(voice_path())]
+        speaker = PIPER.get("speaker")
+        if speaker is not None and int(speaker) >= 0:
+            args += ["--speaker", str(int(speaker))]
+        log_path = ROOT / "logs" / "piper_worker.out"
+        log_path.parent.mkdir(exist_ok=True)
+        with open(log_path, "ab") as log:
+            proc = await asyncio.create_subprocess_exec(
+                *args, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                stderr=log, creationflags=CREATE_NO_WINDOW, env=env,
+                limit=32 * 1024 * 1024)
+        _PIPER_PROC = proc
+        _PIPER_READY = False
+        _PIPER_READER = asyncio.create_task(_piper_reader(proc))
+        return proc
+
+
+async def _prewarm_piper() -> None:
+    try:
+        await ensure_piper_worker()
+    except Exception as exc:  # noqa: BLE001
+        STATS["last_error"] = f"piper prewarm: {exc}"
+
+
 async def tts_stream(text: str) -> AsyncIterator[bytes]:
+    global _PIPER_NEXT_ID
     text = normalize_tts_text(text)
     if not text:
         return
-    # Piper 1.9.x decodes piped stdin with the Windows ANSI codepage (cp1252)
-    # unless Python's UTF-8 mode is enabled; without it German umlauts arrive as
-    # mojibake and are spoken wrong.
-    env = os.environ.copy()
-    env["PYTHONUTF8"] = "1"
-    env["PYTHONIOENCODING"] = "utf-8"
-    if PIPER_CUDA.is_dir():
-        # CUDA 12/13 runtime + cuDNN DLLs live inside the app; do not rely on a
-        # system CUDA Toolkit being on PATH.
-        env["PATH"] = str(PIPER_CUDA) + os.pathsep + env.get("PATH", "")
-    proc = await asyncio.create_subprocess_exec(
-        *piper_args(),
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE, creationflags=CREATE_NO_WINDOW,
-        env=env,
-    )
-    assert proc.stdin and proc.stdout and proc.stderr
-    stderr_task = asyncio.create_task(proc.stderr.read())
-
-    async def feed() -> None:
+    proc = await ensure_piper_worker()
+    waiter: asyncio.Queue = asyncio.Queue()
+    async with _PIPER_SEND_LOCK:
+        _PIPER_NEXT_ID += 1
+        req_id = _PIPER_NEXT_ID
+        _PIPER_WAITERS[req_id] = waiter
         try:
-            proc.stdin.write((text.strip() + "\n").encode("utf-8"))
+            proc.stdin.write((json.dumps({"id": req_id, "text": text},
+                                         ensure_ascii=False) + "\n").encode("utf-8"))
             await proc.stdin.drain()
-        except Exception:
-            pass
-        finally:
-            try:
-                proc.stdin.close()
-            except Exception:
-                pass
-
-    asyncio.create_task(feed())
+        except Exception as exc:  # noqa: BLE001
+            _PIPER_WAITERS.pop(req_id, None)
+            raise RuntimeError(f"Piper Worker nicht erreichbar: {exc}") from exc
+    done = False
     got_audio = 0
     try:
         while True:
-            chunk = await proc.stdout.read(calibrate_chunk())
-            if not chunk:
+            msg = await waiter.get()
+            if msg.get("error"):
+                raise RuntimeError(str(msg["error"]))
+            if msg.get("audio_b64"):
+                chunk = base64.b64decode(msg["audio_b64"])
+                if chunk:
+                    got_audio += len(chunk)
+                    yield chunk
+            if msg.get("done"):
+                done = True
                 break
-            got_audio += len(chunk)
-            yield chunk
-        try:
-            returncode = await asyncio.wait_for(proc.wait(), timeout=30)
-        except asyncio.TimeoutError as exc:
-            raise RuntimeError("Piper reagiert nicht mehr") from exc
-        stderr_bytes = await stderr_task
-        # onnxruntime / Piper warnings arrive with mixed NUL-padded text.
-        stderr_text = stderr_bytes.replace(b"\x00", b"").decode("utf-8", "replace")
-        stderr_text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", stderr_text).replace("\x00", "").strip()
-        if stderr_text:
-            safe = stderr_text[-1000:].encode("ascii", "backslashreplace").decode("ascii")
-            print(f"[piper] {safe}", flush=True)
-        detail = stderr_text[-500:] or "keine Fehlerausgabe"
-        if returncode not in (0, None):
-            raise RuntimeError(f"Piper exit {returncode}: {detail}")
         if not got_audio:
-            raise RuntimeError(f"Piper lieferte keinen Ton: {detail}")
+            raise RuntimeError("Piper lieferte keinen Ton")
     finally:
-        if not stderr_task.done():
-            stderr_task.cancel()
-            try:
-                await stderr_task
-            except BaseException:  # noqa: BLE001
-                pass
-        if proc.returncode is None:
-            try:
-                await asyncio.wait_for(proc.wait(), timeout=0.5)
-            except BaseException:
+        _PIPER_WAITERS.pop(req_id, None)
+        if not done:
+            async with _PIPER_SEND_LOCK:
                 try:
-                    proc.kill()
-                except ProcessLookupError:
-                    pass
-                try:
-                    await proc.wait()
-                except BaseException:  # noqa: BLE001
+                    if proc.stdin and proc.returncode is None:
+                        proc.stdin.write((json.dumps({"type": "cancel", "id": req_id}) + "\n").encode())
+                        await proc.stdin.drain()
+                except Exception:  # noqa: BLE001
                     pass
 
 
@@ -851,7 +931,8 @@ def progress_modes() -> dict[str, str]:
             "wad2lip": valid(node.get("wad2lip", node.get("wav2lip", "dots")))}
 
 
-async def lipsync(pcm: bytes, progress_cb=None) -> dict | None:
+async def lipsync(pcm: bytes, progress_cb=None,
+                  frame_start: int = 0, frame_count: int | None = None) -> dict | None:
     """Ask the GPU worker for lip-synced mouth frames for one sentence."""
     if not LIPSYNC_ON or not pcm:
         return None
@@ -881,9 +962,13 @@ async def lipsync(pcm: bytes, progress_cb=None) -> dict | None:
         # mouth photos. Keep the request alive instead.
         if progress_cb is not None:
             poll_task = asyncio.create_task(poll_progress())
+        payload = {"pcm_b64": base64.b64encode(pcm).decode("ascii"),
+                   "rate": RATE, "progress_id": progress_id}
+        if frame_count is not None:
+            payload["frame_start"] = max(0, int(frame_start))
+            payload["frame_count"] = max(1, int(frame_count))
         r = await http_client().post(f"{LIPSYNC_URL}/sync",
-                                     json={"pcm_b64": base64.b64encode(pcm).decode("ascii"),
-                                           "rate": RATE, "progress_id": progress_id},
+                                     json=payload,
                                      timeout=300)
         if r.status_code != 200:
             return None
@@ -903,8 +988,15 @@ async def lipsync(pcm: bytes, progress_cb=None) -> dict | None:
                 pass
 
 
+def _remember_turn(user_text: str, assistant: str) -> None:
+    CHAT_HISTORY.append({"role": "user", "content": user_text})
+    CHAT_HISTORY.append({"role": "assistant", "content": assistant})
+    del CHAT_HISTORY[:-MAX_HISTORY * 2]
+
+
 async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
-                   progress_cb=None, image: str | None = None) -> str:
+                   progress_cb=None, image: str | None = None,
+                   tts: bool = True, lip_sync: bool = True) -> str:
     """LLM -> one or more TTS utterances (each with lip sync) -> one segment each."""
     t0 = time.perf_counter()
     STATS.pop("first_segment_sent", None)
@@ -915,11 +1007,29 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
     def elapsed_ms() -> int:
         return int((time.perf_counter() - t0) * 1000)
 
+    if not tts:
+        # Video mode only needs the text; the video worker runs Piper itself
+        # once for the whole answer. Saving the turn is still required.
+        meta_text: dict = {}
+        pieces: list[str] = []
+        async for piece in llm_stream(user_text, extra_persona, image, meta=meta_text):
+            pieces.append(piece)
+        reply = "".join(pieces).strip()
+        if meta_text.get("finish_reason") == "length":
+            reply = complete_sentence_prefix(reply)
+        if reply:
+            _remember_turn(user_text, reply)
+            STATS["turns"] += 1
+        return reply
+
     buffer = ""
     reply_parts: list[str] = []
+    spoken_texts: list[str] = []
     tts_queue: asyncio.Queue[str | None] = asyncio.Queue()
+    segment_seq = 0
 
     async def tts_worker() -> None:
+        nonlocal segment_seq
         while True:
             sentence = await tts_queue.get()
             if sentence is None:
@@ -938,11 +1048,19 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                 raise RuntimeError("Piper lieferte keinen Ton")
             # faster playback, same pitch - the mouth is rendered from this signal
             pcm = bytearray(await stretch_audio(bytes(pcm)))
-            frames = await lipsync(bytes(pcm), progress_cb=progress_cb)
+            frame_count = 24
+            total_frames = 0
+            frames = await lipsync(bytes(pcm), progress_cb=progress_cb,
+                                   frame_start=0, frame_count=frame_count) if lip_sync else None
+            if frames:
+                total_frames = int(frames.get("total_frames") or len(frames.get("frames") or []))
             if frames and "first_frame_ms" not in timings:
                 timings["first_frame_ms"] = elapsed_ms()
+            segment_seq += 1
+            seg_id = segment_seq
             segment = {
                 "type": "segment",
+                "id": seg_id,
                 "text": sentence,
                 "audio_b64": base64.b64encode(bytes(pcm)).decode("ascii"),
                 "rate": RATE,
@@ -960,6 +1078,21 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
             if "first_audio_segment_ms" not in timings:
                 timings["first_audio_segment_ms"] = elapsed_ms()
             await send_json(segment)
+            spoken_texts.append(sentence)
+            sent_frames = len(frames.get("frames") or []) if frames else 0
+            while lip_sync and frames and sent_frames < total_frames:
+                more = await lipsync(bytes(pcm), progress_cb=progress_cb,
+                                     frame_start=sent_frames, frame_count=frame_count)
+                if not more or not more.get("frames"):
+                    break
+                new_frames = more.get("frames") or []
+                if not new_frames:
+                    break
+                await send_json({"type": "frames_more", "id": seg_id,
+                                 "frames": new_frames, "openness": more.get("openness")})
+                sent_frames += len(new_frames)
+                if frames.get("fps"):
+                    STATS["lipsync_frames"] = sent_frames
 
     worker = asyncio.create_task(tts_worker())
     pending = ""
@@ -981,11 +1114,31 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                     sentence = parts.pop(0).strip()
                     buffer = " ".join(parts)
                     if sentence:
-                        pending = (pending + " " + sentence).strip()
-                        if len(pending) >= GROUP_CHARS:
-                            await tts_queue.put(pending)
+                        if not STATS.get("first_segment_sent"):
+                            await tts_queue.put(sentence)
+                            STATS["first_segment_sent"] = True
                             pending = ""
+                        else:
+                            pending = (pending + " " + sentence).strip()
+                            if len(pending) >= GROUP_CHARS:
+                                await tts_queue.put(pending)
+                                pending = ""
                     parts = split_sentences(buffer)
+                if not STATS.get("first_segment_sent") and len(buffer) > 18:
+                    # First block: use a short clause or first-word boundary
+                    # immediately instead of waiting for GROUP_CHARS.
+                    space = buffer.rfind(" ", 12, 30)
+                    cut = space if space > 12 else -1
+                    if cut < 0:
+                        m = re.search(r"[,;:]\s+", buffer[12:])
+                        if m:
+                            cut = 12 + m.start() + 1
+                    if cut > 12:
+                        sentence = buffer[:cut].strip()
+                        buffer = buffer[cut:].strip()
+                        await tts_queue.put(sentence)
+                        STATS["first_segment_sent"] = True
+                        continue
                 if len(buffer) > GROUP_CHARS * 2 + 100:
                     # no sentence boundary for a long time: cut at a word boundary
                     cut = buffer.rfind(" ", GROUP_CHARS, GROUP_CHARS + 100)
@@ -1036,6 +1189,12 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
         await tts_queue.put(None)
         await worker
     except asyncio.CancelledError:
+        if user_text:
+            partial = " ".join(spoken_texts).strip()
+            if partial:
+                _remember_turn(user_text, partial + " [unterbrochen]")
+            else:
+                _remember_turn(user_text, "[unterbrochen – noch keine Antwort gesprochen]")
         worker.cancel()
         raise
     finally:
@@ -1050,9 +1209,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
     if timings:
         print("[timing] " + " ".join(f"{k}={v}" for k, v in timings.items()), flush=True)
     if reply:
-        CHAT_HISTORY.append({"role": "user", "content": user_text})
-        CHAT_HISTORY.append({"role": "assistant", "content": reply})
-        del CHAT_HISTORY[:-MAX_HISTORY * 2]
+        _remember_turn(user_text, reply)
         STATS["turns"] += 1
     return reply
 
@@ -1504,7 +1661,7 @@ async def video_worker(job_id: str, text: str) -> None:
             reply = await run_turn(text, collect, sink, extra_persona=(
                 "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
                 "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
-                "Sätzen und insgesamt unter 200 Zeichen."), image=vision_image)
+                "Sätzen und insgesamt unter 200 Zeichen."), image=vision_image, tts=False)
             # one single Piper run for the whole answer: the per-sentence fragments
             # are fine for streaming playback but produce uneven audio in a video
             pcm = bytearray()
@@ -1785,11 +1942,12 @@ async def _startup() -> None:
         asyncio.create_task(start_latentsync())
     if STT_PREWARM:
         asyncio.create_task(_prewarm_whisper_server())
+    asyncio.create_task(_prewarm_piper())
 
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    global _WHISPER_SERVER_PROC, _WHISPER_SERVER_READY
+    global _WHISPER_SERVER_PROC, _WHISPER_SERVER_READY, _PIPER_PROC
     proc = _WHISPER_SERVER_PROC
     _WHISPER_SERVER_PROC = None
     _WHISPER_SERVER_READY = False
@@ -1799,6 +1957,17 @@ async def _shutdown() -> None:
             await asyncio.wait_for(proc.wait(), 5)
         except Exception:
             proc.kill()
+    piper = _PIPER_PROC
+    _PIPER_PROC = None
+    if piper is not None and piper.returncode is None:
+        try:
+            piper.stdin.close()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await asyncio.wait_for(piper.wait(), 3)
+        except Exception:  # noqa: BLE001
+            piper.kill()
 
 
 @app.get("/api/videos")
@@ -1944,7 +2113,7 @@ async def api_chat(payload: dict) -> JSONResponse:
             if msg.get("type") == "segment":
                 segments.append(msg)
 
-        reply = await run_turn(text, collect, sink, image=image_data)
+        reply = await run_turn(text, collect, sink, image=image_data, lip_sync=False)
         pcm = bytearray(b"".join(base64.b64decode(s["audio_b64"]) for s in segments))
     except Exception as exc:  # noqa: BLE001
         STATS["last_error"] = f"chat: {exc}"
@@ -1962,11 +2131,31 @@ async def api_chat(payload: dict) -> JSONResponse:
 async def ws_endpoint(ws: WebSocket) -> None:
     await ws.accept()
     send_lock = asyncio.Lock()
-    state: dict = {"turn_id": 0, "task": None}
+    state: dict = {
+        "turn_id": 0, "task": None,
+        "audio": bytearray(), "audio_rate": 16000,
+        "audio_active": False, "audio_image": None,
+    }
 
     async def send_json(msg: dict) -> None:
+        binary_frames = None
+        if msg.get("type") in ("segment", "frames_more") and msg.get("frames"):
+            binary_frames = [base64.b64decode(frame) for frame in msg["frames"]]
+            msg = dict(msg)
+            msg["frames"] = []
+            msg["frames_binary"] = len(binary_frames)
         async with send_lock:
             await ws.send_text(json.dumps(msg, ensure_ascii=False))
+            if binary_frames:
+                meta = json.dumps({"type": msg.get("type"), "id": msg.get("id"),
+                                   "turn": msg.get("turn"), "count": len(binary_frames)},
+                                  ensure_ascii=False).encode("utf-8")
+                payload = bytearray(struct.pack(">I", len(meta)))
+                payload.extend(meta)
+                for frame in binary_frames:
+                    payload.extend(struct.pack(">I", len(frame)))
+                    payload.extend(frame)
+                await ws.send_bytes(bytes(payload))
 
     async def send_pcm(chunk: bytes) -> None:
         await send_json({"type": "audio", "rate": RATE,
@@ -1974,8 +2163,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
 
     async def cancel_turn() -> None:
         # invalidate all messages still produced by the previous turn and stop
-        # its LLM/TTS/lipsync work; the receive loop stays free for interrupt /
-        # new audio while a turn is running
+        # its LLM/TTS/lipsync work; the receive loop stays free while STT runs.
         state["turn_id"] += 1
         task = state["task"]
         state["task"] = None
@@ -2008,6 +2196,39 @@ async def ws_endpoint(ws: WebSocket) -> None:
             except Exception:  # noqa: BLE001
                 pass
 
+    async def process_audio_job(turn_id: int, get_text, image_raw: str | None) -> None:
+        try:
+            t0 = time.perf_counter()
+            user_text = await get_text()
+            if turn_id != state["turn_id"]:
+                return
+            STATS["stt_ms"] = int((time.perf_counter() - t0) * 1000)
+            if not user_text:
+                await send_json({"type": "done", "reply": "", "empty": True,
+                                 "turn": turn_id})
+                return
+            image = None
+            if image_raw and wants_vision(user_text):
+                try:
+                    image = _vision_image(image_raw)[0]
+                except Exception as exc:  # noqa: BLE001
+                    STATS["last_error"] = f"vision: {exc}"
+            await process_turn(turn_id, user_text, image)
+        except asyncio.CancelledError:
+            return
+        except Exception as exc:  # noqa: BLE001
+            STATS["last_error"] = f"stt: {exc}"
+            if turn_id == state["turn_id"]:
+                try:
+                    await send_json({"type": "error",
+                                     "message": f"Spracherkennung: {exc}",
+                                     "turn": turn_id})
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def launch_audio_job(turn_id: int, get_text, image_raw: str | None) -> None:
+        state["task"] = asyncio.create_task(process_audio_job(turn_id, get_text, image_raw))
+
     try:
         while True:
             raw = await ws.receive_text()
@@ -2023,18 +2244,83 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 await cancel_turn()
                 continue
 
-            image_data = None
-            if msg.get("image"):
+            if kind == "audio_start":
+                await cancel_turn()
                 try:
-                    image_data = _vision_image(msg.get("image"))[0]
+                    rate = int(msg.get("rate") or 16000)
+                except (TypeError, ValueError):
+                    rate = 16000
+                state["audio"] = bytearray()
+                state["audio_rate"] = max(4000, min(96000, rate))
+                state["audio_active"] = True
+                state["audio_image"] = None
+                asyncio.create_task(prewarm_http_connections())
+                continue
+
+            if kind == "audio_chunk":
+                if not state["audio_active"]:
+                    continue
+                try:
+                    data = base64.b64decode(msg.get("data") or "", validate=True)
                 except Exception as exc:  # noqa: BLE001
-                    STATS["last_error"] = f"vision: {exc}"
+                    state["audio"] = bytearray()
+                    state["audio_active"] = False
+                    STATS["last_error"] = f"ws audio chunk: {exc}"
+                    await send_json({"type": "error", "message": "Ungültige Audiodaten",
+                                     "turn": state["turn_id"]})
+                    continue
+                state["audio"].extend(data)
+                continue
+
+            if kind == "audio_cancel":
+                state["audio"] = bytearray()
+                state["audio_active"] = False
+                state["audio_image"] = None
+                continue
+
+            if kind == "audio_end":
+                if not state["audio_active"]:
+                    continue
+                state["audio_active"] = False
+                pcm = bytes(state["audio"])
+                state["audio"] = bytearray()
+                rate = state["audio_rate"]
+                image_raw = msg.get("image") or state.get("audio_image")
+                state["audio_image"] = None
+                if not pcm:
+                    await send_json({"type": "done", "reply": "", "empty": True,
+                                     "turn": state["turn_id"]})
+                    continue
+                turn_id = state["turn_id"]
+                wav = _wav_bytes_from_pcm16(pcm, rate)
+
+                async def get_wav_text(wav=wav):
+                    return await stt_from_bytes(wav, "audio/wav", "mic.wav")
+
+                launch_audio_job(turn_id, get_wav_text, image_raw)
+                continue
 
             if kind == "text":
                 user_text = msg.get("text").strip() if isinstance(msg.get("text"), str) else ""
-            elif kind == "audio":
+                if not user_text:
+                    await send_json({"type": "done", "reply": "", "empty": True,
+                                     "turn": state["turn_id"]})
+                    continue
+                image_data = None
+                if msg.get("image") and wants_vision(user_text):
+                    try:
+                        image_data = _vision_image(msg.get("image"))[0]
+                    except Exception as exc:  # noqa: BLE001
+                        STATS["last_error"] = f"vision: {exc}"
                 await cancel_turn()
-                t0 = time.perf_counter()
+                turn_id = state["turn_id"]
+                state["task"] = asyncio.create_task(process_turn(turn_id, user_text, image_data))
+                continue
+
+            if kind == "audio":
+                # Legacy one-blob message. Decode here, transcribe in a task so an
+                # interrupt still reaches the receive loop immediately.
+                await cancel_turn()
                 try:
                     data = base64.b64decode(msg.get("data") or "", validate=True)
                 except Exception as exc:  # noqa: BLE001
@@ -2042,30 +2328,16 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     await send_json({"type": "error", "message": "Ungültige Audiodaten",
                                      "turn": state["turn_id"]})
                     continue
-                try:
-                    user_text = await stt_from_bytes(
-                        data, msg.get("mime") or "audio/webm", msg.get("filename") or "audio.webm")
-                except Exception as exc:  # noqa: BLE001
-                    STATS["last_error"] = f"stt: {exc}"
-                    await send_json({"type": "error",
-                                     "message": f"Spracherkennung: {exc}",
-                                     "turn": state["turn_id"]})
-                    continue
-                STATS["stt_ms"] = int((time.perf_counter() - t0) * 1000)
-            else:
-                continue
+                mime = str(msg.get("mime") or "audio/webm")
+                filename = str(msg.get("filename") or "audio.webm")
+                image_raw = msg.get("image")
+                turn_id = state["turn_id"]
 
-            if not user_text:
-                await send_json({"type": "done", "reply": "", "empty": True,
-                                 "turn": state["turn_id"]})
-                continue
-            if image_data and not wants_vision(user_text):
-                image_data = None
+                async def get_blob_text(data=data, mime=mime, filename=filename):
+                    return await stt_from_bytes(data, mime, filename)
 
-            # a new utterance always supersedes the running answer
-            await cancel_turn()
-            turn_id = state["turn_id"]
-            state["task"] = asyncio.create_task(process_turn(turn_id, user_text, image_data))
+                launch_audio_job(turn_id, get_blob_text, image_raw)
+                continue
     except WebSocketDisconnect:
         pass
     except Exception as exc:  # noqa: BLE001
@@ -2076,9 +2348,12 @@ async def ws_endpoint(ws: WebSocket) -> None:
             pass
     finally:
         await cancel_turn()
+        state["audio"] = bytearray()
+        state["audio_active"] = False
 
 
 if __name__ == "__main__":
+
     import uvicorn
 
     srv = CFG["server"]

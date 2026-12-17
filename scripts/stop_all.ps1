@@ -5,6 +5,7 @@ $patterns = @(
     (Join-Path $root 'server\lipsync_worker.py'),
     (Join-Path $root 'server\sadtalker_worker.py'),
     (Join-Path $root 'server\latentsync_worker.py'),
+    (Join-Path $root 'server\piper_worker.py'),
     (Join-Path $root 'models\sadtalker\src\inference.py')
 )
 $procs = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" | Where-Object {

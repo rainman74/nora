@@ -603,17 +603,25 @@ def shift_mouth(patch: np.ndarray, dx: float, sx: float = 1.0,
     cy = (h / 2.0) if cy is None else float(cy)
     sx = max(0.2, float(sx))
     inv = 1.0 / sx
-    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
-    # full correction around the mouth, smooth falloff to zero at the patch rim
-    ax = np.abs(xs - cx)
-    ay = np.abs(ys - cy)
-    wx = np.clip((0.96 * w / 2.0 - ax) / (0.96 * w / 2.0 - 0.56 * w / 2.0), 0.0, 1.0)
-    wy = np.clip((0.90 * h / 2.0 - ay) / (0.90 * h / 2.0 - 0.32 * h / 2.0), 0.0, 1.0)
-    wx = wx * wx * (3.0 - 2.0 * wx)
-    wy = wy * wy * (3.0 - 2.0 * wy)
-    weight = wx * wy
+    key = (h, w, cx, cy)
+    geom = _SHIFT_GEOM_CACHE.get(key)
+    if geom is None:
+        ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+        # full correction around the mouth, smooth falloff to zero at the patch rim
+        ax = np.abs(xs - cx)
+        ay = np.abs(ys - cy)
+        wx = np.clip((0.96 * w / 2.0 - ax) / (0.96 * w / 2.0 - 0.56 * w / 2.0), 0.0, 1.0)
+        wy = np.clip((0.90 * h / 2.0 - ay) / (0.90 * h / 2.0 - 0.32 * h / 2.0), 0.0, 1.0)
+        wx = wx * wx * (3.0 - 2.0 * wx)
+        wy = wy * wy * (3.0 - 2.0 * wy)
+        geom = (ys, xs, wx * wy)
+        _SHIFT_GEOM_CACHE[key] = geom
+    ys, xs, weight = geom
     map_x = xs + ((inv - 1.0) * (xs - cx) - float(dx)) * weight
     return cv2.remap(patch, map_x, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+_SHIFT_GEOM_CACHE: dict = {}
 
 
 def _trt_providers(cache_dir: Path, fp16: bool = True) -> list:
@@ -982,12 +990,16 @@ def load() -> None:
 def resample(pcm: np.ndarray, src: int, dst: int = 16000) -> np.ndarray:
     if src == dst:
         return pcm
-    n = int(len(pcm) * dst / src)
-    idx = np.linspace(0, len(pcm) - 1, n)
-    return np.interp(idx, np.arange(len(pcm)), pcm).astype(np.float32)
+    if len(pcm) == 0:
+        return pcm.astype(np.float32)
+    import soxr
+    return np.asarray(
+        soxr.resample(np.asarray(pcm, dtype=np.float32), src, dst, quality="HQ"),
+        dtype=np.float32)
 
 
-def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict:
+def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None,
+         frame_start: int = 0, frame_count: int | None = None) -> dict:
     assert (W2L_SESSION is not None or MODEL is not None) and FACE is not None
     global PREV_PATCH
     PREV_PATCH = None  # never blend the first frame of a sentence with the last one
@@ -1011,10 +1023,14 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
             break
         chunks.append(mel[:, start:start + 16])
         i += 1
+    total_frames = want
+    if frame_count is not None:
+        chunks = chunks[max(0, int(frame_start)):max(0, int(frame_start)) + max(1, int(frame_count))]
     if not chunks:
         _set_progress(progress_id, 100)
         return {"fps": FPS, "box": list(BOX), "patch": list(PATCH), "size": SIZE,
-                "frames": [], "openness": []}
+                "frames": [], "openness": [], "total_frames": total_frames,
+                "frame_start": max(0, int(frame_start))}
     _set_progress(progress_id, 2)
 
     # crop rectangle inside the 96x96 face that maps to PATCH
@@ -1075,11 +1091,29 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
     # pass 1 (Wav2Lip) is done; the per-frame enhancer/HDTR pass is the other half
     _set_progress(progress_id, 50)
 
-    base = max(raw_open) if raw_open else 0.0
-    low = min(raw_open) if raw_open else 0.0
-    span = max(1.0, base - low)
-    norm = [round(min(1.0, max(0.0, (base - v) / span)), 3) for v in raw_open]
+    # Fixed calibration against the closed-mouth portrait instead of stretching
+    # every block to its own maximum. A barely opened mouth can therefore no
+    # longer be reported as "wide open" just because its block was quiet.
+    closed_ref = 128.0
+    if ORIG_PATCH is not None and ORIG_PATCH.size:
+        oh, ow = ORIG_PATCH.shape[:2]
+        inner0 = ORIG_PATCH[int(oh * 0.18):int(oh * 0.52),
+                            int(ow * 0.20):int(ow * 0.80)]
+        if inner0.size:
+            closed_ref = float(inner0.mean())
+    # Measured Wav2Lip inner-mouth levels for this portrait/voice: its closed
+    # output sits about 10 levels above the untouched portrait mean while a
+    # visibly open mouth is only about 3 levels below it. Fixed bounds keep a
+    # quiet block from being stretched to "wide open".
+    closed_level = closed_ref + 9.5
+    open_level = closed_ref - 3.0
+    span = max(1.0, closed_level - open_level)
+    norm = [round(min(1.0, max(0.0, (closed_level - v) / span)), 3) for v in raw_open]
 
+    orig_patch_resized = (cv2.resize(ORIG_PATCH, (pw, ph)).astype(np.float32)
+                          if ORIG_PATCH is not None else None)
+    orig_hf_resized = (cv2.resize(ORIG_HF, (pw, ph), interpolation=cv2.INTER_LANCZOS4)
+                       if ORIG_HF is not None else None)
     frames: list[str] = []
     frame_index = 0
     last_restored = None
@@ -1172,7 +1206,7 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
             # high frequencies are from the closed-mouth portrait and would
             # ghost the lip/teeth edges of an enhancer-sharpened mouth.
             if HF_DETAIL > 0.001 and ORIG_HF is not None and GPEN is None and HDTR_MODEL is None and HDTR_SESSION is None:
-                hf = cv2.resize(ORIG_HF, (out_w, out_h), interpolation=cv2.INTER_LANCZOS4)
+                hf = orig_hf_resized
                 small = np.clip(small.astype(np.float32) + HF_DETAIL * hf, 0, 255).astype(np.uint8)
             if TEETH:
                 small = enhance_teeth(small)
@@ -1180,7 +1214,7 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
             # exposure match tints its mouth region yellow-green, so it is
             # only used for the 96 px patches it was tuned for
             if EXPOSURE_MATCH > 0.001 and SIZE == 96:
-                ref = cv2.resize(ORIG_PATCH, (out_w, out_h)).astype(np.uint8)
+                ref = orig_patch_resized.astype(np.uint8)
                 matched = match_exposure(small, ref)
                 if EXPOSURE_MATCH >= 0.999:
                     small = matched
@@ -1190,7 +1224,7 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
             if ORIG_PATCH is not None and abs(OPEN_SCALE - 1.0) > 0.001:
                 # mouth openness: <1 damps toward the closed portrait mouth,
                 # >1 extrapolates away from it (opens further)
-                orig_u8 = cv2.resize(ORIG_PATCH, (out_w, out_h)).astype(np.float32)
+                orig_u8 = orig_patch_resized
                 small = np.clip(orig_u8 + (small.astype(np.float32) - orig_u8) * OPEN_SCALE,
                                 0, 255).astype(np.uint8)
             lip_mask = None
@@ -1223,7 +1257,8 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None) -> dict
 
     _set_progress(progress_id, 100)
     return {"fps": FPS, "box": list(BOX), "patch": list(PATCH), "size": SIZE,
-            "frames": frames, "openness": norm, "face_mode": FACE_MODE}
+            "frames": frames, "openness": norm, "face_mode": FACE_MODE,
+            "total_frames": total_frames, "frame_start": max(0, int(frame_start))}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1280,7 +1315,9 @@ class Handler(BaseHTTPRequestHandler):
             rate = int(payload.get("rate") or 22050)
             pcm = np.frombuffer(raw, dtype=np.int16)
             t0 = time.perf_counter()
-            result = sync(pcm, rate, payload.get("progress_id"))
+            result = sync(pcm, rate, payload.get("progress_id"),
+                          int(payload.get("frame_start") or 0),
+                          int(payload["frame_count"]) if payload.get("frame_count") else None)
             result["ms"] = int((time.perf_counter() - t0) * 1000)
             self._json(200, result)
         except Exception as exc:  # noqa: BLE001
