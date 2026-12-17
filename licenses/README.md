@@ -32,10 +32,12 @@
 | `server/whisper/whisper-server.exe`, `whisper.dll`, `ggml*.dll` | **whisper.cpp / ggml MIT** | `upstream/ggml-org-whisper.cpp/LICENSE` |
 | `server/whisper/cublas64_12.dll`, `cublasLt64_12.dll`, `cudart64_12.dll`, `nvrtc64_120_0.dll`, `nvrtc-builtins64_124.dll` | **NVIDIA CUDA Toolkit 12.4 EULA** (including Attachment A redistributables and Attachment B third-party notices) | `upstream/NVIDIA-CUDA-12.4/EULA.txt`, `upstream/NVIDIA-CUDA-12.4/README.txt` |
 
-### Not Included in the Repository, Installable for Video and Whisper
+### Not Included in the Repository, Installed or Fetched Separately
 
 | Component | License | Stored text |
 |---|---|---|
+| FFmpeg (`ffmpeg.exe` in `PATH`) | External prerequisite, not bundled or installed by Nora. The applicable license depends on the selected FFmpeg build (LGPL/GPL and optional components; check `ffmpeg -version`). | No bundled license text; verify the installed build. |
+| Piper 1.9.2 (`piper-tts==1.9.2`, piper1-gpl) | **GPL-3.0-or-later**; installed in `venv` by `install_env` | `python/piper-tts/licenses/COPYING`, `upstream/OHF-Voice-piper1-gpl/COPYING` |
 | SadTalker | **Apache 2.0** (Tencent; observe third-party components); HF model card vinthony additionally MIT | `upstream/OpenTalker-SadTalker/LICENSE`, `upstream/vinthony-SadTalker/README.md` |
 | LatentSync 1.5/1.6 | Code **Apache 2.0**; model card **OpenRAIL++** | `upstream/bytedance-LatentSync/LICENSE`, `upstream/ByteDance-LatentSync-1.5/CreativeML-OpenRAIL++-M.txt`, `upstream/ByteDance-LatentSync-1.5/README.md` |
 | Whisper models (installed separately) | OpenAI Whisper **MIT** (ggml conversion; whisper.cpp runtime is in the repository) | `upstream/openai-whisper/LICENSE` |
