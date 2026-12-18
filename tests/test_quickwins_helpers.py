@@ -14,9 +14,9 @@ if TEST_DIR.exists():
     shutil.rmtree(TEST_DIR)
 TEST_DIR.mkdir(parents=True)
 
-# V1: AVTR-1 gets its own less restrictive video prompt; SadTalker stays unchanged.
+# AVTR-1 gets its own video prompt; SadTalker stays unchanged.
 avtr_prompt = app._video_extra_persona("avtr1-win")
-assert "anderthalb" in avtr_prompt and "500 Zeichen" in avtr_prompt and "siebzehn" not in avtr_prompt
+assert "anderthalb" in avtr_prompt and "250 Zeichen" in avtr_prompt and "siebzehn" not in avtr_prompt
 assert app._video_extra_persona("avtr1") == avtr_prompt
 sadtalker_prompt = app._video_extra_persona("sadtalker")
 assert "siebzehn" in sadtalker_prompt and "200 Zeichen" in sadtalker_prompt

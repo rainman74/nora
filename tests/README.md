@@ -31,7 +31,7 @@ Run with the Nora venv; no running server is required:
 | `test_progress_modes.py` | server progress-mode parsing: `dots`, `percent`, `none`; invalid falls back to `dots` |
 | `test_history_memory.py` | separate history retention/prompt-window limits, >12-turn context, complete-pair trimming under the 64000-token budget |
 | `test_quickwins_helpers.py` | video prompt selection, latency p50/p95 summary, microphone buffer cap, video temp/MP4/job cleanup, Nora-owned `.env` path |
-| `test_whisper_models.py` | bundled Whisper bundle: main model, q5_0 fallback and Silero VAD present; candidate order main → fallback |
+| `test_whisper_models.py` | bundled Whisper bundle: q5_0 selected (12 threads, CUDA active), full model still present, Silero VAD present; candidate selection deduplicated |
 
 ## Browser tests
 
