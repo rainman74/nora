@@ -1,12 +1,12 @@
 # AVTR-1 Windows-Nativ-Plan (x64)
 
-**Status:** Planung – noch keine Windows-Migration umgesetzt. Die laufende, validierte AVTR-1-Variante bleibt bis zur Abnahme WSL2.
+**Status:** Phase 0 erledigt: `rainman74/avtr-1-win` ist öffentlich angelegt und mit `avtr-1-custom` (`main`, Commit `eb1e5a8`) gespiegelt; Arbeitskopie unter `server\avtr-1-win`. Die Windows-Migration selbst ist noch nicht umgesetzt. Die laufende, validierte AVTR-1-Variante bleibt bis zur Abnahme WSL2.
 
 **Ziel:** AVTR-1 auf **Windows x64 nativ** betreiben, mit einem eigenen Python-venv und ohne WSL2/Ubuntu/Pixi zur Laufzeit. In Nora entsteht dafür ein **eigenes Profil `avtr1-win`** (eigener Port, eigene Skripte, eigener Engine-Type). Das bestehende Profil `avtr1`, seine WSL-Bridge, seine Daten und sein Codepfad bleiben **vollständig unverändert**.
 
 **Verbindliche Vorgaben:**
 
-- `rainman74/avtr-1-win` wird **öffentlich** angelegt.
+- `rainman74/avtr-1-win` ist **öffentlich** angelegt: <https://github.com/rainman74/avtr-1-win>.
 - Der Windows-Port muss **ohne jeden Nora-Bezug** im Repository `avtr-1-win` funktionieren und dort eigenständig dokumentiert sein.
 - Nora-spezifische Bridge-, Pfad- und Startlogik bleibt ausschließlich in Nora.
 - Die Windows-Plugin-DLL und die native Warp-TensorRT-Engine sind Pflicht für maximale Geschwindigkeit.
@@ -36,7 +36,9 @@
 | `rainman74/avtr-1-win` | **Öffentliches**, eigenständiges Windows-x64-Repo. Enthält die AVTR-1-Windows-Portierung inklusive DLL-Plugin, Engine-Build-Skripte und eigener Windows-Anleitung; **keine Nora-Pfade, keine Nora-Bridge und keine Nora-Konfiguration**. |
 | `avaturn-live/avtr-1` | Original-Upstream; nur Referenz für spätere Upstream-Syncs, kein direkter Arbeits-Remote. |
 
-### Anlegen (Phase 0, nicht in dieser Planungsaufgabe ausgeführt)
+### Anlegen (Phase 0 – erledigt)
+
+**Erledigt:** Das öffentliche Repo `rainman74/avtr-1-win` wurde angelegt. Alle Refs von `avtr-1-custom` (Branch `main`, Commit `eb1e5a8`, keine weiteren Branches/Tags) wurden per Mirror-Push übernommen. Die Arbeitskopie liegt unter `server\avtr-1-win`; `origin` = `avtr-1-win`, `custom` = `avtr-1-custom`. Die übrigen Schritte dieses Abschnitts sind die Leitlinie für die nun folgende Migration.
 
 1. Leeres **öffentliches** GitHub-Repo `rainman74/avtr-1-win` anlegen.
 2. Inhalt von `avtr-1-custom` (`main`) als initialen Stand übernehmen, nicht den lokalen WSL-Arbeitsbaum mit `.pixi`, `.tools`, `.cache` kopieren.

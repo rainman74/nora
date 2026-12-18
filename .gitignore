@@ -5,6 +5,7 @@ models/sadtalker/
 models/whisper/
 models/avtr-1/
 server/avtr-1/
+server/avtr-1-win/
 
 # Certificates / keys
 .env*
