@@ -12,6 +12,15 @@ scripts\1st_install_all.cmd avtr1
 
 Ohne `avtr1` bleibt `1st_install_all.cmd` unverändert. Die Hilfe gibt es mit `scripts\1st_install_all.cmd --help` bzw. `-h`.
 
+**Nativer Windows-Pfad `avtr1-win` (getrennt vom WSL-Profil `avtr1`):**
+`scripts\1st_install_all.cmd avtr1-win` bzw.
+`scripts\install_avtr1_win.cmd` aktualisiert `server\avtr-1-win`, nutzt das
+vorhandene gemeinsame Nora-`venv` und validiert das **AMPERE_PLUS**-Bundle.
+Es ist kein WSL und kein HuggingFace-Token nötig; Modelle, Engines und
+Plugin-DLL kommen per Git LFS aus `rainman74/avtr-1-win`. Der bestehende
+`avtr1`-WSL-Pfad bleibt unverändert. `--dry-run` und `--help` werden
+unterstützt.
+
 ---
 
 ## 1. Ziel und Ablage

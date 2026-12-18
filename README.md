@@ -51,6 +51,16 @@ existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
 `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
 automatically when installed.
 
+**Optional native AVTR-1 Windows runtime (`avtr1-win`):** run
+`scripts\1st_install_all.cmd avtr1-win` (or
+`scripts\install_avtr1_win.cmd` directly). This updates
+`server\avtr-1-win`, uses the **shared Nora `venv`**, installs the AVTR-1
+helper packages additively, and validates the **AMPERE_PLUS** engine bundle.
+It needs no WSL and no HuggingFace token; its models, engines and native
+plugin arrive with the public repository via Git LFS. The existing `avtr1`
+WSL profile/installer remains untouched. `--dry-run` and `--help` are
+available on both installer entry points.
+
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
 `scripts\install_env.ps1`) restores missing CPython 3.12.15 runtime, the shared

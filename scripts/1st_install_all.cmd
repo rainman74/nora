@@ -4,6 +4,7 @@ setlocal EnableExtensions
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 set "DRY_RUN=0"
 set "INSTALL_AVTR=0"
+set "INSTALL_AVTR_WIN=0"
 if /I "%~1"=="--help" goto :usage
 if /I "%~1"=="-h" goto :usage
 if /I "%~2"=="--help" goto :usage
@@ -14,6 +15,10 @@ if /I "%~1"=="avtr1" set "INSTALL_AVTR=1"
 if /I "%~1"=="avtr-1" set "INSTALL_AVTR=1"
 if /I "%~2"=="avtr1" set "INSTALL_AVTR=1"
 if /I "%~2"=="avtr-1" set "INSTALL_AVTR=1"
+if /I "%~1"=="avtr1-win" set "INSTALL_AVTR_WIN=1"
+if /I "%~1"=="avtr-1-win" set "INSTALL_AVTR_WIN=1"
+if /I "%~2"=="avtr1-win" set "INSTALL_AVTR_WIN=1"
+if /I "%~2"=="avtr-1-win" set "INSTALL_AVTR_WIN=1"
 if /I "%~2"=="--dry-run" set "DRY_RUN=1"
 if /I "%~2"=="-n" set "DRY_RUN=1"
 
@@ -59,6 +64,11 @@ if "%INSTALL_AVTR%"=="1" (
   call "%~dp0install_avtr1_wsl.cmd"
   if errorlevel 1 goto :fail
 )
+if "%INSTALL_AVTR_WIN%"=="1" (
+  echo [Nora] Optional: native AVTR-1 Windows runtime installieren...
+  call "%~dp0install_avtr1_win.cmd"
+  if errorlevel 1 goto :fail
+)
 
 goto :checks
 
@@ -69,6 +79,7 @@ echo [dry-run] 3/6 Models, source trees and TensorRT caches: scripts\install_mod
 echo [dry-run] 4/6 Import the local CA: scripts\trust_ca.cmd
 echo [dry-run] 5/6 LAN firewall rules: scripts\open_firewall.cmd
 if "%INSTALL_AVTR%"=="1" echo [dry-run] Optional: scripts\install_avtr1_wsl.cmd (WSL2/Ubuntu, AVTR-1)
+if "%INSTALL_AVTR_WIN%"=="1" echo [dry-run] Optional: scripts\install_avtr1_win.cmd (native Windows, AVTR-1-win AMPERE_PLUS)
 echo [dry-run] 6/6 Read-only checks and the start command
 
 :checks
@@ -92,10 +103,11 @@ echo [Nora] First installation aborted with error %ERRORLEVEL%.
 exit /b %ERRORLEVEL%
 
 :usage
-echo Usage: scripts\1st_install_all.cmd [options] [avtr1]
+echo Usage: scripts\1st_install_all.cmd [options] [avtr1 ^| avtr1-win]
 echo.
 echo   (no argument)     normal local Nora first installation
 echo   avtr1             additionally install the optional AVTR-1 WSL2 runtime
+echo   avtr1-win         additionally prepare the native Windows AVTR-1 runtime
 echo   --dry-run, -n     print the steps and change nothing
 echo   --help, -h        show this help
 echo.
@@ -105,4 +117,9 @@ echo   - NVIDIA GPU passthrough into WSL
 echo   - HuggingFace account access to avaturn-live/avtr-1 and HF_TOKEN
 echo   - no WSL2/Ubuntu installation is performed by this installer
 echo   - see AVTR1_INSTALL.md for the complete validated guide
+echo.
+echo Optional native AVTR-1-win prerequisites:
+echo   - Windows x64 with NVIDIA GPU, Git LFS and the shared Nora venv
+echo   - uses the AMPERE_PLUS engine bundle; no WSL2 or HuggingFace token required
+echo   - see AVTR1_INSTALL.md for details
 exit /b 0

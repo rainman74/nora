@@ -173,7 +173,7 @@ function Ensure-Venv {
         }
         Write-Host '[Nora] Creating venv ...'
         Invoke-Native $uv @('venv', '--python', $runtimeExe, $venvDir)
-        Write-Host '[Nora] Installing 133 packages from scripts\requirements\venv.txt ...'
+        Write-Host '[Nora] Installing 137 packages from scripts\requirements\venv.txt ...'
         Invoke-Native $uv @('pip', 'install', '--python', $venvPy, '--no-deps', '--prerelease=allow',
             '--index-strategy', 'unsafe-best-match', '--index-url', 'https://pypi.org/simple',
             '--extra-index-url', 'https://download.pytorch.org/whl/cu121', '-r', $requirements)

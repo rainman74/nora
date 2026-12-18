@@ -83,6 +83,12 @@ try {
     Check ($dry.Text -match 'DRY RUN complete') 'avtr1 dry-run completion message missing'
     Check ($dry.Text -match 'install_avtr1_wsl\.cmd') 'avtr1 dry-run did not show optional step'
 
+    $dryWin = Invoke-MockInstaller 'avtr1-win --dry-run'
+    $lines.Add('=== dry-run avtr1-win ==='); $lines.Add($dryWin.Text); $lines.Add("exit=$($dryWin.ExitCode)")
+    Check ($dryWin.ExitCode -eq 0) 'avtr1-win dry-run exit code was not 0'
+    Check ($dryWin.Text -match 'DRY RUN complete') 'avtr1-win dry-run completion message missing'
+    Check ($dryWin.Text -match 'install_avtr1_win\.cmd') 'avtr1-win dry-run did not show native optional step'
+
     $plainDry = Invoke-MockInstaller '--dry-run'
     $lines.Add('=== dry-run without avtr1 ==='); $lines.Add($plainDry.Text); $lines.Add("exit=$($plainDry.ExitCode)")
     Check ($plainDry.ExitCode -eq 0) 'plain dry-run exit code was not 0'
