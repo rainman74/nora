@@ -8,7 +8,7 @@
     "avatar_name": "Nora",
     "avatar_blur": 0.3,
     "crossfade": true,
-    "crossfade_duration": 750,
+    "crossfade_duration": 500,
     "android_voice_interrupt": true,
     "android_echo_delay_ms": 300,
     "android_echo_warmup_ms": 600,

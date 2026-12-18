@@ -518,7 +518,7 @@ for single-user access.
 | `ui.captions`, `ui.object_fit` | Subtitles; `cover`/`contain` for display |
 | `ui.video_freeze` | `true` freezes the canvas while waiting for a video; `false` keeps the avatar moving (currently `false`; ini change requires a server restart) |
 | `ui.crossfade` | `true` fades between canvas and video at video start and end; `false` = immediate hard switch |
-| `ui.crossfade_duration` | Crossfade duration in milliseconds (currently `750`); `0` = immediate hard switch even with `ui.crossfade: true` |
+| `ui.crossfade_duration` | Crossfade duration in milliseconds (currently `500`); `0` = immediate hard switch even with `ui.crossfade: true` |
 | `ui.avatar_name` | Display name of the avatar (window title, header, log labels and setup page); currently `Nora` |
 | `ui.prewarm_mic` | Warm up the desktop microphone so the first words are not lost right after clicking (default `true`; the browser shows its microphone icon, but nothing is recorded; `false` = no pre-warm) |
 | `vision.max_side`, `vision.jpeg_quality` | Webcam image: longest edge (1024 px) and JPEG quality (0.8) for the LLM request |
@@ -595,7 +595,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=282`) — change both together, otherwise the browser
+  `web\index.html` (`?v=283`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -612,4 +612,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 282** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 283** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
