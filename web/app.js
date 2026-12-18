@@ -24,7 +24,7 @@
   let ANDROID_ECHO_DELAY_MS = 300;
   let ANDROID_ECHO_WARMUP_MS = 600;
   let ANDROID_ECHO_SAMPLES = 14;
-  let ANDROID_VOICE_INTERRUPT = false;
+  let ANDROID_VOICE_INTERRUPT = true;
   let PREWARM_MIC = true;
   let MIC_PROMISE = null;
   let VISION_MAX_SIDE = 1024;
@@ -1271,7 +1271,12 @@
     if (active && active._txStarted) sendAudioBlock(samples);
     if (IS_ANDROID && STATE.speaking) {
       try {
-        if (ANDROID_VOICE_INTERRUPT) {
+        // Video playback uses the video element, not the WebAudio analyser
+        // that calibrates the Android echo gate. Without this guard the
+        // delayed TTS level looks like silence and Nora interrupts herself
+        // on her own video audio in an endless loop. Live mode keeps the
+        // existing automatic voice barge-in.
+        if (ANDROID_VOICE_INTERRUPT && !STATE.videoMode) {
           maybeStartInterruptCandidate(rms, now);
           if (androidInterrupt(rms, now)) interruptSpeech();
         }

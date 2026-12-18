@@ -1,4 +1,4 @@
-"""Regression test: Android must not interrupt itself on its own TTS echo."""
+"""Regression test: Android must not self-interrupt in Video mode; Live keeps voice barge-in armed."""
 from playwright.sync_api import sync_playwright
 
 ANDROID_UA = (
@@ -32,6 +32,7 @@ with sync_playwright() as p:
       const T=window.__noraTest, S=T.STATE;
       S.alwaysOn=true; S.speaking=true; S.micStream={}; S.micCtx={sampleRate:16000}; S.micRate=16000;
       S.micRing=[]; S.micRingSamples=0; S.recorder=null; S.speechStarted=0; S.visionOn=false;
+      S.videoMode=true;
       S.androidEcho=null; S.androidEchoSamples=[]; S.androidLoudSince=0; S.androidTtsSince=0;
       const sent=[]; S.ws.send=(x)=>sent.push(JSON.parse(x));
       for (let i=0; i<10; i++) {
@@ -39,13 +40,20 @@ with sync_playwright() as p:
         const a=new Float32Array(1024).fill(0.3);
         T.handleMicBlock(a, 0.3);
       }
-      return {speaking:S.speaking, sent:sent.map(m=>m.type), recorder:!!S.recorder};
+      const videoResult={speaking:S.speaking, sent:sent.map(m=>m.type), recorder:!!S.recorder};
+      // Live mode must still arm the normal Android barge-in candidate.
+      S.videoMode=false; S.speaking=true; S.recorder=null; S.speechStarted=0;
+      S.androidEcho=null; S.androidEchoSamples=[]; S.androidLoudSince=0; S.androidTtsSince=0;
+      const liveBlock=new Float32Array(1024).fill(0.3);
+      T.handleMicBlock(liveBlock, 0.3);
+      return {videoResult, liveCandidate:!!(S.recorder&&S.recorder._candidate)};
     }""")
     print('Android echo simulation:', result)
-    assert result['speaking'] is True, result
-    assert result['sent'] == [], result
-    assert result['recorder'] is False, result
-    print('Android did not self-interrupt on echo-like input')
+    assert result['videoResult']['speaking'] is True, result
+    assert result['videoResult']['sent'] == [], result
+    assert result['videoResult']['recorder'] is False, result
+    assert result['liveCandidate'] is True, result
+    print('Android did not self-interrupt on echo-like input in Video mode; Live voice candidate stays armed')
     print('console/page errors:', errors[:5])
     assert not errors, errors
     browser.close()

@@ -5,8 +5,6 @@ All scripts in this directory resolve the Nora installation root **relative to t
 - Python: `Path(__file__).resolve().parents[1]`
 - WSL shell: `$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)`
 
-There are **no hard-coded absolute `D:\Apps\...` paths**. The same `tests` directory can therefore be used from a normal Nora checkout or from a separate test copy (for example `..\nora-test\tests`).
-
 Temporary files and logs produced by these tests stay under `tests\.tmp`, `tests\*.log`, or the installation's `videos` directory.
 
 ## Unit tests
@@ -44,7 +42,7 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 | `test_barge.py` | AudioWorklet/PC barge-in candidate, 150 ms sustained loud block produces `interrupt`, `audio_start`, `audio_chunk`; no console errors |
 | `test_interrupted_ui.py` | Interrupted answer text is shown in the chat log (`Nora (unterbrochen): …`) |
 | `test_fade_browser.py` | Audio fade/stop and avatar state on interruption (legacy browser check; run with current server) |
-| `test_android_no_self_interrupt.py` | Android user-agent: echo-like mic blocks must not interrupt/record while `android_voice_interrupt` is disabled |
+| `test_android_no_self_interrupt.py` | Android user-agent: in Video mode echo-like mic blocks must not interrupt/record; switching to Live mode still arms the Android voice barge-in candidate |
 
 The old Cluster-5 browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the synthetic gaze layer that was removed in Build 268.
 
