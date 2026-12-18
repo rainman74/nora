@@ -1551,6 +1551,10 @@
       }
       STATE.lastVoice = now;
       if (!STATE.recorder && !STATE.speaking) beginRecording(false);
+      if (STATE.recorder) {
+        STATE.recorder._voicedSamples =
+          (STATE.recorder._voicedSamples || 0) + samples.length;
+      }
       if (STATE.speaking) {
         maybeStartInterruptCandidate(rms, now);
         if (!STATE.bargeLoudSince) {
@@ -1590,6 +1594,7 @@
       _candidate: !!candidate,
       _discard: false,
       _txStarted: false,
+      _voicedSamples: 0,
       blocks: STATE.micRing.slice(),
       startAt: now
     };
@@ -1606,6 +1611,15 @@
     if (window.noraAvatar) window.noraAvatar.setListening(false);
     if (rec._candidate || rec._discard) {
       if (rec._txStarted) send({ type: "audio_cancel" });
+      return;
+    }
+    // Ignore a lone click/pop or brief tail. Real speech needs at least
+    // 200 ms of blocks above the voice gate before it may reach Whisper; this
+    // prevents silence from becoming "Vielen Dank."/"Hohoho.".
+    const minVoiced = Math.round((STATE.micRate || 16000) * 0.20);
+    if ((rec._voicedSamples || 0) < minVoiced) {
+      if (rec._txStarted) send({ type: "audio_cancel" });
+      STATE.visionFrameAtSpeech = null;
       return;
     }
     // Use the frame from the END of the utterance. A user often raises or turns

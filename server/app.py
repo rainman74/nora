@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 317
+BUILD = 318
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -747,6 +747,9 @@ async def stt_local(data: bytes, mime: str, filename: str) -> str:
 
 async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
     global _STT_GROQ_SKIP_UNTIL
+    metrics = _wav_voice_metrics(data)
+    if metrics is not None:
+        STATS["last_stt_audio"] = metrics
     if _wav_has_speech(data) is False:
         STATS["stt_skipped_silence"] = int(STATS.get("stt_skipped_silence") or 0) + 1
         return ""
@@ -754,11 +757,11 @@ async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
         local_ready = Path(WHISPER_SERVER_EXE).exists() and bool(_whisper_model_candidates())
         if local_ready and time.time() < _STT_GROQ_SKIP_UNTIL:
             try:
-                return _stt_guard(await stt_local(data, mime, filename))
+                return _stt_accept(await stt_local(data, mime, filename), data)
             except Exception as exc:  # noqa: BLE001
                 STATS["last_error"] = f"stt local (Groq cooldown): {exc}"
         try:
-            return _stt_guard(await stt_groq(data, mime, filename))
+            return _stt_accept(await stt_groq(data, mime, filename), data)
         except Exception as exc:  # noqa: BLE001
             # Groq rate limit / quota / network: fall back to local whisper.cpp
             STATS["last_error"] = f"stt groq: {exc}"
@@ -770,17 +773,17 @@ async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
             if local_ready:
                 _STT_GROQ_SKIP_UNTIL = time.time() + _STT_GROQ_COOLDOWN_S
                 try:
-                    return _stt_guard(await stt_local(data, mime, filename))
+                    return _stt_accept(await stt_local(data, mime, filename), data)
                 except Exception as exc2:  # noqa: BLE001
                     STATS["last_error"] = f"stt groq: {exc}; stt local: {exc2}"
                     raise
             raise
     try:
-        return _stt_guard(await stt_local(data, mime, filename))
+        return _stt_accept(await stt_local(data, mime, filename), data)
     except Exception as exc:  # noqa: BLE001
         STATS["last_error"] = f"stt local: {exc}"
         if GROQ_KEY:
-            return _stt_guard(await stt_groq(data, mime, filename))
+            return _stt_accept(await stt_groq(data, mime, filename), data)
         raise
 
 
@@ -811,7 +814,7 @@ def _transcript_from_payload(payload: dict) -> str:
             logprob = float(seg.get("avg_logprob") or 0.0)
         except (TypeError, ValueError):
             no_speech, logprob = 0.0, 0.0
-        if no_speech >= 0.60 or logprob < -1.0:
+        if no_speech >= 0.50 or logprob < -0.8:
             continue
         kept.append(piece)
     return re.sub(r"\s+", " ", " ".join(kept)).strip()
@@ -827,12 +830,8 @@ def _wav_bytes_from_pcm16(pcm: bytes, rate: int) -> bytes:
     return out.getvalue()
 
 
-def _wav_has_speech(data: bytes) -> bool | None:
-    """Return False for silent/too-short PCM16 WAV, None if not inspectable.
-
-    Whisper/Groq frequently hallucinate "Vielen Dank." from silence. Check PCM
-    energy before sending a WAV to any STT provider.
-    """
+def _wav_voice_metrics(data: bytes) -> dict | None:
+    """Measure raw and 50-ms-frame speech evidence in a PCM16 WAV."""
     try:
         if not data.startswith(b"RIFF") or data[8:12] != b"WAVE":
             return None
@@ -843,11 +842,26 @@ def _wav_has_speech(data: bytes) -> bool | None:
             channels = wav.getnchannels()
             frames = wav.readframes(wav.getnframes())
         duration = len(frames) / (2 * max(1, channels) * max(1, rate))
-        if duration < 0.20 or len(frames) < 4:
-            return False
-        return audioop.rms(frames, 2) >= 250 and audioop.max(frames, 2) >= 900
+        if len(frames) < 4:
+            return None
+        frame_bytes = max(2, int(rate * 0.05) * 2 * max(1, channels))
+        voiced_ms = 0
+        for offset in range(0, len(frames) - frame_bytes + 1, frame_bytes):
+            if audioop.rms(frames[offset:offset + frame_bytes], 2) >= 400:
+                voiced_ms += 50
+        return {"duration": round(duration, 3), "raw_rms": audioop.rms(frames, 2),
+                "peak": audioop.max(frames, 2), "voiced_ms": voiced_ms}
     except Exception:  # noqa: BLE001
         return None
+
+
+def _wav_has_speech(data: bytes) -> bool | None:
+    """Return False for silent/too-short PCM16 WAV, None if not inspectable."""
+    metrics = _wav_voice_metrics(data)
+    if metrics is None:
+        return None
+    return (metrics["duration"] >= 0.20 and metrics["raw_rms"] >= 250
+            and metrics["peak"] >= 900 and metrics["voiced_ms"] >= 100)
 
 
 def _stt_guard(text: str) -> str:
@@ -869,6 +883,30 @@ def _stt_guard(text: str) -> str:
     if not STT_GUARD or not markers:
         return text
     return " ".join(markers)
+
+
+_STT_SILENCE_PHRASES = frozenset({
+    "vielen dank", "vielen dank für ihre aufmerksamkeit", "vielen dank fürs zuschauen",
+    "vielen dank fürs zuhören", "danke", "danke schön", "danke sehr",
+    "bis zum nächsten mal", "bis bald", "auf wiedersehen", "tschüss",
+    "hohoho", "ho ho ho", "frohe weihnachten", "merry christmas",
+    "untertitel der amara org community", "untertitel im auftrag des zdf",
+    "copyright wdr 2020",
+})
+
+
+def _stt_accept(text: str, audio: bytes) -> str:
+    """Reject low-evidence known Whisper silence hallucinations."""
+    text = _stt_guard(text)
+    if not text:
+        return text
+    normalized = re.sub(r"[^a-zäöüß0-9]+", " ", text.lower()).strip()
+    if normalized in _STT_SILENCE_PHRASES:
+        metrics = _wav_voice_metrics(audio) or {}
+        if int(metrics.get("voiced_ms") or 0) < 400:
+            STATS["stt_skipped_hallucination"] = int(STATS.get("stt_skipped_hallucination") or 0) + 1
+            return ""
+    return text
 
 
 def _estimate_tokens(text: str) -> int:

@@ -149,6 +149,16 @@ operation and configuration, and `licenses/README.md` for licensing.
   Groq/Whisper, preventing "Vielen Dank." hallucinations. Video replies are now
   always logged/prefixed as `Nora:` (never `Nora (Video):`), regardless of the
   video setting.
+- **Stronger no-speech guard (Build 318):** the client now requires at least
+  200 ms of voiced blocks above the gate before sending/ending a turn; short
+  transients/clicks are discarded locally. The server measures 50-ms-frame
+  energy (`_wav_voice_metrics`: duration, raw RMS, peak, voiced_ms), requires
+  voiced frames, and JSON transcripts from Groq now drop segments with
+  `no_speech_prob >= 0.50` or `avg_logprob < -0.8` (was 0.60/-1.0). Known
+  Whisper silence phrases ("Vielen Dank.", "Hohoho.", "Bis zum nächsten Mal.",
+  etc.) are dropped when the clip has under 400 ms voiced evidence. Audio
+  metrics are exposed as `stats.last_stt_audio`; skipped counts as
+  `stt_skipped_silence` / `stt_skipped_hallucination`.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -351,8 +361,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 317** (`server\app.py`, `web\index.html`), tag
-  `build-317`; build changes bump both files.
+- Current build: **Build 318** (`server\app.py`, `web\index.html`), tag
+  `build-318`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
