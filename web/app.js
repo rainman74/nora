@@ -106,7 +106,7 @@
     videoMode: false,
     videoPlaying: false,
     videoFreeze: false,
-    progress: { video: "dots", wad2lip: "dots" },
+    progress: { video: "dots", wav2lip: "dots" },
     thinkingMode: "dots",
     thinkingPercent: 0,
     replyText: "",
@@ -201,10 +201,14 @@
         if (j.vision.jpeg_quality) VISION_JPEG_QUALITY = Number(j.vision.jpeg_quality) || VISION_JPEG_QUALITY;
         if (j.vision.mirror !== undefined) VISION_MIRROR = !!j.vision.mirror;
       }
-      if (j.progress) STATE.progress = {
-        video: (j.progress.video === "percent" || j.progress.video === "none") ? j.progress.video : "dots",
-        wad2lip: (j.progress.wad2lip === "percent" || j.progress.wad2lip === "none") ? j.progress.wad2lip : "dots"
-      };
+      if (j.progress) {
+        const legacyWav2Lip = j.progress.wad2lip;
+        const liveWav2Lip = j.progress.wav2lip !== undefined ? j.progress.wav2lip : legacyWav2Lip;
+        STATE.progress = {
+          video: (j.progress.video === "percent" || j.progress.video === "none") ? j.progress.video : "dots",
+          wav2lip: (liveWav2Lip === "percent" || liveWav2Lip === "none") ? liveWav2Lip : "dots"
+        };
+      }
       STATE.videoFreeze = !!j.video_freeze;
       if (j.object_fit) {
         els.canvas.style.objectFit = j.object_fit;
@@ -689,7 +693,7 @@
         log(msg.text, "Du:");
         caption("", true);
         STATE.thinkingPercent = 0;
-        showThinking(true, progressMode("wad2lip"));
+        showThinking(true, progressMode("wav2lip"));
         setDot("busy");
       } else if (msg.type === "progress") {
         if (els.thinking.classList.contains("on") && STATE.thinkingMode === "percent") {

@@ -445,6 +445,10 @@ transition.
 | `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; starts via `scripts\start_wsl.cmd` only when native AVTR-1 is not installed |
 | `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts via `start_all.cmd` or `scripts\start_avtr1_win.cmd` |
 
+For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore only remuxes the result (copy streams, add faststart) instead of scaling and encoding it again. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
+
+After every video job Nora removes its WAV, reference image and intermediate render files, but keeps the final MP4. Finished MP4s are retained as the newest 20 or for 7 days, whichever keeps more; older files are removed. Video job records and bridge progress entries are cleaned after one hour (and capped in count); active jobs are never removed.
+
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`
 do not exist there. Instead `checkpoint` (directory), `reference` (source
 image), `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size` and
@@ -562,7 +566,7 @@ for single-user access.
 | `ui.avatar_blur` | Slight blur of **static avatar images** (base, blink, mouth states) at 1024 px; Wav2Lip mouth frames remain unchanged (ini 0.3; 0 = off) |
 | `lipsync.profiles.wav2lip.mouth_width` / `wav2lip-hq.mouth_width` | Horizontal mouth scale (`wav2lip` 0.93, `wav2lip-hq` 0.88); base mouth width 154 px, measured 153–154 px; overridable per enhancer |
 | `lipsync.profiles.wav2lip.lip_match` / `wav2lip-hq.lip_match` | 0–1: matches the **lip color/texture** of the Wav2Lip patch to the base (Lab mean/spread of the lips, target = base with `ui.avatar_blur`); teeth, skin and mouth movement stay unchanged. Default 0, active 1.0; needs HDTR landmarks; overridable per enhancer |
-| `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to the `.env` with API keys |
+| `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to Nora's own `.env` with the required API keys (`GROQ_API_KEY`, `DEEPSEEK_API_KEY`); relative paths resolve from `scripts\` |
 | `llm.history` | Conversation memory: `store_turns` (kept turns, 300), `recent_turns` (maximum complete question/answer pairs sent, 300), `max_context_tokens` (conservative total prompt budget including system, current question and output reserve; 64000). Older turns are dropped in complete pairs when the token budget is reached; images are not kept in history |
 | `lipsync.profile`, `lipsync.profiles` | Model profiles: `architecture`, `model` (ONNX), `a_alpha` (256 only; patched into an ONNX copy if needed), optional `checkpoint` |
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
@@ -578,7 +582,7 @@ for single-user access.
 | `ui.prewarm_mic` | Warm up the desktop microphone so the first words are not lost right after clicking (default `true`; the browser shows its microphone icon, but nothing is recorded; `false` = no pre-warm) |
 | `vision.max_side`, `vision.jpeg_quality` | Webcam image: longest edge (1024 px) and JPEG quality (0.8) for the LLM request |
 | `vision.max_bytes`, `vision.mirror` | Maximum server-side image size (4,000,000 bytes) and optional mirroring (default `false`) |
-| `progress.video`, `progress.wad2lip` | Progress indicator while waiting/rendering: `dots` (three animated dots, default), `percent` (percentage, with server progress updates for video and live Wav2Lip) or `none` (hide the indicator completely; status captions are unaffected). Applies to video mode and live Wav2Lip; `progress` is a top-level block |
+| `progress.video`, `progress.wav2lip` | Progress indicator while waiting/rendering: `dots` (three animated dots, default), `percent` (percentage, with server progress updates for video and live Wav2Lip) or `none` (hide the indicator completely; status captions are unaffected). Applies to video mode and live Wav2Lip; `progress` is a top-level block. The legacy spelling `progress.wad2lip` is still accepted when reading |
 | `ui.android_voice_interrupt` | Automatic voice interruption on Android in Live mode (default `true`; in Video mode disabled because the video audio bypasses the WebAudio echo calibration; tap the mic in Video mode to interrupt and start a fresh take) |
 | `ui.android_echo_delay_ms`, `android_echo_warmup_ms` | Delay of the TTS level for echo matching (300 ms) and warm-up before enabling voice interruption (600 ms) |
 | `ui.android_interrupt_margin`, `android_interrupt_min`, `android_interrupt_sustain_ms` | Android voice interruption: factor above measured echo (1.35), minimum RMS (0.07), duration above threshold (150 ms) |
@@ -586,6 +590,10 @@ for single-user access.
 | `server.host`, `server.port`, `server.tls.*`, `lipsync.url` | Network (HTTP 8765, TLS 8443, worker 8790) |
 | `server.tls.external_domain` | Public hostname used for the setup-page links and certificate SAN |
 | `server.tls.lan_ip` | LAN IP for new server certificates; empty = auto-detect default-route IPv4 |
+
+**Secrets:** Nora reads only its own `.env` (configured with `llm.secrets_file`; relative paths resolve from `scripts\`). Put only the required keys there: `GROQ_API_KEY` and the key selected by `llm.key_env` (`DEEPSEEK_API_KEY`). The file is ignored by Git; there is no automatic fallback to another application's `.env`.
+
+**Runtime notes:** One WebSocket microphone recording is capped at 60 seconds; exceeding it stops the recording with a visible error. `/api/health` reports `latency` with median and p95 values over the last 100 finished turns (per timing field). Video output is explained under [Video mode](#video-mode).
 
 Notes:
 

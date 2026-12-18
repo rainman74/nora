@@ -17,7 +17,7 @@
     "android_interrupt_threshold": 0.14
   },
   "llm": {
-    "secrets_file": "%APPPATH%/Hermes/data/.env",
+    "secrets_file": "../.env",
     "base_url": "https://api.deepseek.com",
     "key_env": "DEEPSEEK_API_KEY",
     "model": "deepseek-flash",
@@ -73,7 +73,7 @@
     "whisper_model": "../models/whisper/whisper-large-v3-turbo",
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
-    "vad_silence_ms": 750,
+    "vad_silence_ms": 500,
     "guard": true,
     "whisper_fallback_model": "large-v3-turbo-q5_0"
   },
@@ -363,7 +363,7 @@
   },
   "progress": {
     "video": "none",
-    "wad2lip": "none"
+    "wav2lip": "none"
   },
   "vision": {
     "max_side": 1024,

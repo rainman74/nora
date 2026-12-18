@@ -13,7 +13,8 @@ TEST_DIR.mkdir(parents=True, exist_ok=True)
 import app
 
 
-async def test_f4():
+async def test_concurrent_sadtalker_start_single_spawn():
+    """Finding F4: concurrent SadTalker starts share one spawn."""
     orig = (app.sadtalker_healthy, app.asyncio.sleep, app.subprocess.Popen,
             app._START_LOCK, app._SADTALKER_PROC)
     calls = []
@@ -63,7 +64,8 @@ async def test_f4():
          app._START_LOCK, app._SADTALKER_PROC) = orig
 
 
-def test_f8():
+def test_invalid_lipsync_config_raises():
+    """Finding F8: invalid lipsync configuration raises a visible error."""
     import lipsync_worker
 
     original_root = lipsync_worker.ROOT
@@ -83,7 +85,8 @@ def test_f8():
         lipsync_worker.ROOT = original_root
 
 
-def test_f10():
+def test_wav2lip_alpha_patch_only_own_constant():
+    """Finding F10: alpha patch touches only the intended ONNX constant."""
     import onnx
     from onnx import TensorProto, helper, numpy_helper
     import wav2lip_alpha
@@ -134,8 +137,8 @@ def test_f10():
     print("installer uses the shared alpha helper")
 
 
-async def test_f15():
-    """persistent-worker error path: startup/worker failure must surface."""
+async def test_piper_worker_failure_is_reported():
+    """Finding F15: persistent-worker failure must surface, not be swallowed."""
     original = app.ensure_piper_worker
 
     async def boom():
@@ -157,8 +160,8 @@ async def test_f15():
         app.ensure_piper_worker = original
 
 
-asyncio.run(test_f4())
-test_f8()
-test_f10()
-asyncio.run(test_f15())
+asyncio.run(test_concurrent_sadtalker_start_single_spawn())
+test_invalid_lipsync_config_raises()
+test_wav2lip_alpha_patch_only_own_constant()
+asyncio.run(test_piper_worker_failure_is_reported())
 print("server runtime helper tests passed")

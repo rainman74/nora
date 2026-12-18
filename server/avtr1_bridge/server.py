@@ -77,6 +77,8 @@ _RENDER_LOCK = threading.Lock()
 _STATE: dict = {"pipeline": None, "loader": None, "out_size": None, "avatars": {}}
 _PROGRESS: dict[str, dict] = {}
 _PROGRESS_LOCK = threading.Lock()
+_PROGRESS_TTL_S = 3600.0
+_PROGRESS_MAX = 200
 
 
 class GenerateRequest(BaseModel):
@@ -107,6 +109,19 @@ def _to_windows_path(path: Path) -> str:
     return s
 
 
+def _prune_progress_locked(now: float | None = None) -> None:
+    """Drop old bridge progress entries; active renders refresh 'updated' (V5)."""
+    current = time.time() if now is None else now
+    cutoff = current - _PROGRESS_TTL_S
+    for key, item in list(_PROGRESS.items()):
+        if float(item.get("updated") or 0) < cutoff:
+            _PROGRESS.pop(key, None)
+    if len(_PROGRESS) > _PROGRESS_MAX:
+        oldest = sorted(_PROGRESS, key=lambda key: float(_PROGRESS[key].get("updated") or 0))
+        for key in oldest[:len(_PROGRESS) - _PROGRESS_MAX]:
+            _PROGRESS.pop(key, None)
+
+
 def _set_progress(job_id: str, value: int, stage: str) -> None:
     with _PROGRESS_LOCK:
         old = _PROGRESS.get(job_id, {})
@@ -116,6 +131,7 @@ def _set_progress(job_id: str, value: int, stage: str) -> None:
             "error": old.get("error"),
             "updated": time.time(),
         }
+        _prune_progress_locked()
 
 
 def _build_loader(out_h: int, out_w: int) -> AvatarLoader:
@@ -337,6 +353,7 @@ async def avatars() -> dict:
 @app.get("/progress")
 async def progress(id: str = Query(...)) -> dict:
     with _PROGRESS_LOCK:
+        _prune_progress_locked()
         item = dict(_PROGRESS.get(id, {"progress": 0, "stage": "unknown"}))
     item.pop("updated", None)
     return item

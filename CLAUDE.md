@@ -42,9 +42,10 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **Video transitions:** `ui.crossfade: true`, `ui.crossfade_duration: 1000` ms
   (fade canvas → video at start and video → canvas at end).
 - **Avatar appearance:** `ui.avatar_blur: 0.3`.
-- **Progress:** `progress.video: none`, `progress.wad2lip: none` (no
+- **Progress:** `progress.video: none`, `progress.wav2lip: none` (no
   dots/percent indicator). Supported values: `dots`, `percent`, `none`;
-  `progress` is a top-level config block.
+  `progress` is a top-level config block; legacy `progress.wad2lip` is read
+  as a compatibility alias.
 - **Android echo guard:** `ui.android_voice_interrupt: true` is active in Live
   mode. While the `<video>` element is playing in Video mode, Android ignores
   the microphone; tapping the mic interrupts and starts a fresh take.
@@ -96,6 +97,34 @@ operation and configuration, and `licenses/README.md` for licensing.
   `web/nora-setup.zip`, `*.lnk` and `logs/` are local and not in Git.
 - `sitecustomize.py` installs numpy/torchvision compatibility aliases and adds
   `venv\cuda` to PATH/DLL search paths. Piper is started with `--cuda`.
+
+## QuickWins (Build 295)
+
+- **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
+  audio second, up to three short sentences/500 chars); SadTalker keeps its
+  longer-render guidance. AVTR-1 bridge output (H.264/AAC, native viewport) is
+  only remuxed with faststart when enhancer is `none`; no second scale/encode.
+- **Video lifecycle:** after each job WAV/reference/intermediates are removed;
+  final MP4 retention keeps the newest 20 or 7 days, whichever keeps more.
+  `VIDEO_JOBS` and AVTR bridge `_PROGRESS` entries expire after one hour and are
+  capped; active jobs stay. `VIDEO_TASKS` holds a strong task reference until
+  completion (V6).
+- **Live path:** `stt.vad_silence_ms` is 500; a WebSocket microphone recording is
+  capped at 60 seconds with a visible error. `/api/health` exposes `latency`
+  (median/p95 per timing field over the latest 100 turns).
+- **TTS numbers:** normalization now covers German money (`12,50 €` → „zwölf Euro
+  fünfzig“), thousands dots, negative values (`minus fünf`), common fractions,
+  multipliers (`zweimal`), years (`neunzehnhundertneunundneunzig`), `m²` and
+  phone-number groups; existing markdown/date/time/unit behavior remains covered.
+- **Secrets:** Nora reads only its own `.env` (`llm.secrets_file: ../.env`);
+  it currently contains only `GROQ_API_KEY` and `DEEPSEEK_API_KEY` copied from
+  Hermes. No Hermes fallback exists; `.env` stays untracked.
+- **Canonical progress key:** `progress.wav2lip`; `progress.wad2lip` is still
+  accepted as a read-only compatibility alias. API and frontend emit/use
+  `wav2lip`.
+- **Tests:** `tests\test_quickwins_helpers.py` covers prompts, latency summary,
+  buffer limit, retention/cleanup and `.env` path; finding-number test names
+  were replaced with descriptive names.
 
 ## Models and assets
 
@@ -202,8 +231,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 294** (`server\app.py`, `web\index.html`), tag
-  `build-294`; build changes bump both files.
+- Current build: **Build 295** (`server\app.py`, `web\index.html`), tag
+  `build-295`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

@@ -1,7 +1,7 @@
 """Nora - local realtime voice avatar server.
 
 Self-contained: reads its config from ../config/nora.json, its secrets from the
-existing Hermes .env (read-only), and writes nothing outside %APPPATH%/nora.
+Nora-owned .env (read-only), and writes nothing outside %APPPATH%/nora.
 
 Endpoints:
   GET  /               web client
@@ -26,6 +26,7 @@ import sys
 import time
 import uuid
 import wave
+from collections import deque
 from html import escape as _html_escape
 from pathlib import Path
 from typing import AsyncIterator
@@ -146,7 +147,7 @@ def _german_cardinal(n: int) -> str:
         prefix = "ein" if hundreds == 1 else _GERMAN_ONES[hundreds]
         return prefix + "hundert" + (_german_under100(rest) if rest else "")
     thousands, rest = divmod(n, 1000)
-    prefix = "ein" if thousands == 1 else _german_under100(thousands)
+    prefix = "ein" if thousands == 1 else _german_cardinal(thousands)
     return prefix + "tausend" + (_german_cardinal(rest) if rest else "")
 
 
@@ -213,9 +214,63 @@ def normalize_tts_text(text: str) -> str:
     text = _MONTH_DATE_RE.sub(date_phrase, text)
     text = _NUM_DATE_RE.sub(numeric_date, text)
     text = _TIME_RE.sub(time_phrase, text)
+
+    def _count_word(value: int) -> str:
+        return "ein" if value == 1 else _german_cardinal(value)
+
+    def euro_phrase(match: re.Match) -> str:
+        whole = int(match.group(1))
+        cents = int((match.group(2) + "0")[:2]) if len(match.group(2)) == 1 else int(match.group(2))
+        if whole == 0:
+            return _count_word(cents) + " Cent"
+        result = _count_word(whole) + " Euro"
+        return result + (" " + _german_cardinal(cents) if cents else "")
+
+    text = re.sub(r"(\d+),(\d{1,2})\s*€", euro_phrase, text)
+
+    def phone_phrase(match: re.Match) -> str:
+        groups = re.findall(r"\d+", match.group(0))
+        return ", ".join(" ".join(_GERMAN_ONES[int(d)] for d in group) for group in groups)
+
+    text = re.sub(r"(?<![\w])0\d+(?:[ \-/]\d+)+(?!\d)", phone_phrase, text)
+
+    def fraction_phrase(match: re.Match) -> str:
+        numerator, denominator = int(match.group(1)), int(match.group(2))
+        names = {2: "Halb", 3: "Drittel", 4: "Viertel", 5: "Fünftel", 6: "Sechstel",
+                 7: "Siebtel", 8: "Achtel", 9: "Neuntel", 10: "Zehntel"}
+        if numerator <= 0 or denominator not in names:
+            return match.group(0)
+        noun = names[denominator]
+        return "ein " + noun if numerator == 1 else _german_cardinal(numerator) + " " + noun
+
+    text = re.sub(r"(?<![\d/])(\d+)\s*/\s*(\d+)(?![\d/])", fraction_phrase, text)
+
+    def times_phrase(match: re.Match) -> str:
+        value = int(match.group(1))
+        return "einmal" if value == 1 else _german_cardinal(value) + "mal"
+
+    text = re.sub(r"(?<![\w])(\d+)\s*[xX×](?!\w)", times_phrase, text)
+
+    def year_phrase(match: re.Match) -> str:
+        value = int(match.group(0))
+        if 1100 <= value <= 1999:
+            century, rest = divmod(value, 100)
+            return _german_under100(century) + "hundert" + (_german_under100(rest) if rest else "")
+        return match.group(0)
+
+    text = re.sub(r"\b1[1-9]\d{2}\b", year_phrase, text)
+    text = re.sub(r"(?<![\w])[-−](?=\d)", "minus ", text)
+
+    def thousands_phrase(match: re.Match) -> str:
+        value = int(match.group(0).replace(".", ""))
+        return _german_cardinal(value) if value <= 999999 else match.group(0)
+
+    text = re.sub(r"(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.,]\d)", thousands_phrase, text)
+
     for pattern, replacement in (
         (r"(?<=\d)\s*°\s*C\b", " Grad Celsius"), (r"(?<=\d)\s*km/h\b", " Kilometer pro Stunde"),
         (r"(?<=\d)\s*%", " Prozent"), (r"(?<=\d)\s*€", " Euro"),
+        (r"(?<=\d)\s*m²", " Quadratmeter"),
         (r"(?<=\d)\s*km\b", " Kilometer"), (r"(?<=\d)\s*cm\b", " Zentimeter"),
         (r"(?<=\d)\s*mm\b", " Millimeter"), (r"(?<=\d)\s*kg\b", " Kilogramm"),
         (r"(?<=\d)\s*mg\b", " Milligramm"), (r"(?<=\d)\s*ml\b", " Milliliter"),
@@ -228,13 +283,13 @@ def normalize_tts_text(text: str) -> str:
         return _german_cardinal(int(whole)) + " Komma " + " ".join(
             _GERMAN_ONES[int(d)] for d in frac)
 
-    text = re.sub(r"(?<!\d)(\d{1,4}),(\d+)\b", decimal_phrase, text)
+    text = re.sub(r"(?<!\d)(\d{1,6}),(\d+)\b", decimal_phrase, text)
 
     def number_phrase(match: re.Match) -> str:
         value = int(match.group(0))
-        return _german_cardinal(value) if value <= 9999 else match.group(0)
+        return _german_cardinal(value) if value <= 999999 else match.group(0)
 
-    text = re.sub(r"(?<![\d.,])\d{1,4}(?!\d|[.,]\d)", number_phrase, text)
+    text = re.sub(r"(?<![\d.,])\d{1,6}(?!\d|[.,]\d)", number_phrase, text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -361,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 294
+BUILD = 295
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -401,6 +456,38 @@ TURN_TIMING_KEYS = (
     "llm_first_token_ms", "llm_ms", "tts_first_chunk_ms", "tts_ms",
     "first_frame_ms", "first_audio_segment_ms",
 )
+TURN_LATENCY_SAMPLES: deque[dict[str, int]] = deque(maxlen=100)
+AUDIO_BUFFER_MAX_SECONDS = 60
+
+
+def _audio_buffer_limit_bytes(rate: int) -> int:
+    """Hard upper bound for one browser microphone recording (N5)."""
+    return int(rate) * 2 * AUDIO_BUFFER_MAX_SECONDS
+
+
+def _latency_percentile(values: list[float], percentile: float) -> int | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = max(0, min(len(ordered) - 1, int(round((percentile / 100.0) * (len(ordered) - 1)))))
+    return int(round(ordered[index]))
+
+
+def latency_summary() -> dict:
+    """Recent per-turn timing samples for /api/health (L-3)."""
+    medians: dict[str, int] = {}
+    p95: dict[str, int] = {}
+    for key in TURN_TIMING_KEYS:
+        values = [int(s[key]) for s in TURN_LATENCY_SAMPLES if key in s]
+        if values:
+            medians[key] = _latency_percentile(values, 50) or 0
+            p95[key] = _latency_percentile(values, 95) or 0
+    return {
+        "samples": len(TURN_LATENCY_SAMPLES),
+        "window": TURN_LATENCY_SAMPLES.maxlen,
+        "median_ms": medians,
+        "p95_ms": p95,
+    }
 
 PERSONA = (CFG.get("llm") or {}).get("persona") or CFG.get("persona") or ""
 CHAT_HISTORY: list[dict[str, str]] = []
@@ -1022,7 +1109,7 @@ def progress_modes() -> dict[str, str]:
         return text if text in ("dots", "percent", "none") else "dots"
 
     return {"video": valid(node.get("video", "dots")),
-            "wad2lip": valid(node.get("wad2lip", node.get("wav2lip", "dots")))}
+            "wav2lip": valid(node.get("wav2lip", node.get("wad2lip", "dots")))}
 
 
 async def lipsync(pcm: bytes, progress_cb=None,
@@ -1301,6 +1388,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
 
     STATS.update(timings)
     if timings:
+        TURN_LATENCY_SAMPLES.append(dict(timings))
         print("[timing] " + " ".join(f"{k}={v}" for k, v in timings.items()), flush=True)
     if reply:
         _remember_turn(user_text, reply)
@@ -1384,11 +1472,108 @@ async def ca_file() -> FileResponse:
 
 
 VIDEO_JOBS: dict[str, dict] = {}
+VIDEO_TASKS: dict[str, asyncio.Task] = {}
 VIDEO_LOCK = asyncio.Lock()
 VIDEO_DIR = ROOT / "videos"
 VIDEO_DIR.mkdir(parents=True, exist_ok=True)
 _VIDEO_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.mp4$")
 SADTALKER_SRC = ROOT / "models" / "sadtalker" / "src"
+VIDEO_JOB_TTL_S = 3600.0
+VIDEO_JOB_MAX = 200
+VIDEO_KEEP_MP4 = 20
+VIDEO_KEEP_DAYS = 7.0
+
+
+def _prune_video_jobs() -> None:
+    """Keep only recent finished video jobs (V5); active jobs are untouched."""
+    now = time.time()
+    for job_id, job in list(VIDEO_JOBS.items()):
+        if job.get("status") in ("done", "error"):
+            age = now - float(job.get("finished") or job.get("created") or now)
+            if age > VIDEO_JOB_TTL_S:
+                VIDEO_JOBS.pop(job_id, None)
+                VIDEO_TASKS.pop(job_id, None)
+    if len(VIDEO_JOBS) > VIDEO_JOB_MAX:
+        finished = sorted(
+            ((jid, job) for jid, job in VIDEO_JOBS.items()
+             if job.get("status") in ("done", "error")),
+            key=lambda item: float(item[1].get("finished") or item[1].get("created") or 0))
+        for job_id, _job in finished[:max(0, len(VIDEO_JOBS) - VIDEO_JOB_MAX)]:
+            VIDEO_JOBS.pop(job_id, None)
+            VIDEO_TASKS.pop(job_id, None)
+
+
+def _cleanup_video_job_temps(job_id: str) -> None:
+    """Delete intermediate files of one finished/aborted video job (V4)."""
+    for path in list(VIDEO_DIR.glob(f"{job_id}_*")):
+        try:
+            if path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        (VIDEO_DIR / f"{job_id}.wav").unlink(missing_ok=True)
+        outdir = VIDEO_DIR / job_id
+        if outdir.is_dir():
+            shutil.rmtree(outdir, ignore_errors=True)
+    except OSError:
+        pass
+
+
+def _prune_video_files() -> None:
+    """Keep the newest 20 MP4s and anything younger than 7 days (V4)."""
+    now = time.time()
+    cutoff = now - VIDEO_KEEP_DAYS * 86400
+    try:
+        mp4s = sorted(VIDEO_DIR.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return
+    for index, path in enumerate(mp4s):
+        try:
+            if index >= VIDEO_KEEP_MP4 and path.stat().st_mtime < cutoff:
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    active = {jid for jid, job in VIDEO_JOBS.items()
+              if job.get("status") not in ("done", "error")}
+    for path in list(VIDEO_DIR.iterdir()):
+        try:
+            if path.name in active or path.stat().st_mtime >= cutoff:
+                continue
+            if path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+            elif (path.suffix.lower() in (".wav", ".png")
+                  or path.name.endswith(("_raw.mp4", "_gpen.mp4", "_gfpgan.mp4", "_latentsync.mp4"))):
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+async def _remux_faststart(source: Path, target: Path) -> bool:
+    """Remux an AVTR-1 H.264/AAC file for web playback without re-encoding (V2)."""
+    if source.resolve() == target.resolve():
+        return target.exists() and target.stat().st_size >= 10000
+    target.unlink(missing_ok=True)
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            FFMPEG, "-v", "error", "-y", "-i", str(source),
+            "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
+            "-movflags", "+faststart", str(target),
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
+        await proc.wait()
+    except Exception:  # noqa: BLE001
+        pass
+    if target.exists() and target.stat().st_size >= 10000:
+        return True
+    # Last-resort byte copy also avoids a second encode if ffmpeg is unavailable.
+    try:
+        shutil.copyfile(source, target)
+    except OSError:
+        return False
+    return target.exists() and target.stat().st_size >= 10000
 
 # --- cached SadTalker service (models stay loaded while the browser is open) ---
 SADTALKER_URL = "http://127.0.0.1:8792"
@@ -1821,6 +2006,19 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
             pass
 
 
+def _video_extra_persona(engine: str) -> str:
+    """Profile-specific answer-length guidance for video mode (V1)."""
+    if engine in ("avtr1", "avtr1-win"):
+        return (
+            "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
+            "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
+            "drei kurzen Sätzen und insgesamt unter 500 Zeichen.")
+    return (
+        "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
+        "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
+        "Sätzen und insgesamt unter 200 Zeichen.")
+
+
 async def video_worker(job_id: str, text: str) -> None:
     job = VIDEO_JOBS[job_id]
     reference_path = Path(job["reference"]) if job.get("reference") else None
@@ -1848,10 +2046,10 @@ async def video_worker(job_id: str, text: str) -> None:
             async def sink(_chunk: bytes) -> None:
                 return None
 
-            reply = await run_turn(text, collect, sink, extra_persona=(
-                "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
-                "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
-                "Sätzen und insgesamt unter 200 Zeichen."), image=vision_image, tts=False)
+            _eng_name, _eng_prof = video_engine()
+            engine = str(_eng_prof.get("type") or _eng_name).lower()
+            reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
+                                   image=vision_image, tts=False)
             # one single Piper run for the whole answer: the per-sentence fragments
             # are fine for streaming playback but produce uneven audio in a video
             pcm = bytearray()
@@ -1881,8 +2079,6 @@ async def video_worker(job_id: str, text: str) -> None:
             if str(_enh_prof.get("type") or _enh_name).lower() == "gfpgan":
                 ensure_gfpgan_weights(_enh_prof.get("model"))
             candidate: Path | None = None
-            _eng_name, _eng_prof = video_engine()
-            engine = str(_eng_prof.get("type") or _eng_name).lower()
             progress_task = None
             if engine == "latentsync":
                 candidate = await render_latentsync(job_id, wav_path, outdir, _eng_prof)
@@ -1943,12 +2139,22 @@ async def video_worker(job_id: str, text: str) -> None:
             if candidate is None or not candidate.exists():
                 raise RuntimeError(f"{engine} did not create a video")
             target = VIDEO_DIR / f"{job_id}.mp4"
-            raw = VIDEO_DIR / f"{job_id}_raw.mp4"
-            raw.write_bytes(candidate.read_bytes())
-            job["progress"] = max(int(job.get("progress", 80)), 85)
             enh_name, enh_prof = video_enhancer()
             enhancer = str(enh_prof.get("type") or enh_name)
             enh_l = enhancer.lower()
+            if engine in ("avtr1", "avtr1-win") and enh_l == "none":
+                # AVTR-1 already delivers H.264/AAC at the requested native size.
+                # Do not scale/transcode again: only add faststart for the browser.
+                if not await _remux_faststart(candidate, target):
+                    raise RuntimeError("AVTR-1 video could not be remuxed")
+                job["progress"] = 100
+                job["status"] = "done"
+                job["video"] = f"/video/{job_id}.mp4"
+                job["seconds"] = round(time.perf_counter() - t0, 1)
+                return
+            raw = VIDEO_DIR / f"{job_id}_raw.mp4"
+            raw.write_bytes(candidate.read_bytes())
+            job["progress"] = max(int(job.get("progress", 80)), 85)
             if (enh_l.startswith("gpen") or enh_l.startswith("gfpgan-rt")
                     or enh_l.startswith("restoreformer") or enh_l.startswith("codeformer")):
                 # the render ran without an enhancer; restore the face ourselves
@@ -2022,10 +2228,14 @@ async def video_worker(job_id: str, text: str) -> None:
                 # give the GPU a moment to release the SadTalker/GPEN memory
                 await asyncio.sleep(2)
                 start_lipsync_worker()
+            job["finished"] = time.time()
             vision_path = job.pop("vision_image", None)
             job.pop("vision_image_mime", None)
             if vision_path:
                 Path(vision_path).unlink(missing_ok=True)
+            _cleanup_video_job_temps(job_id)
+            _prune_video_jobs()
+            _prune_video_files()
 
 
 def _reference_png(raw: bytes) -> tuple[int, int] | None:
@@ -2079,6 +2289,8 @@ def _base_face_box() -> list[int] | None:
 
 @app.post("/api/video")
 async def api_video(payload: dict) -> JSONResponse:
+    _prune_video_jobs()
+    _prune_video_files()
     text = (payload.get("text") or "").strip()
     if not text:
         return JSONResponse({"error": "empty text"}, status_code=400)
@@ -2113,7 +2325,15 @@ async def api_video(payload: dict) -> JSONResponse:
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": f"image: {exc}"}, status_code=400)
     VIDEO_JOBS[job_id] = job
-    asyncio.create_task(video_worker(job_id, text))
+    task = asyncio.create_task(video_worker(job_id, text))
+    # V6: keep a strong reference until the worker is done (and clean it up).
+    VIDEO_TASKS[job_id] = task
+
+    def _forget_done(done_task: asyncio.Task, jid: str = job_id) -> None:
+        if VIDEO_TASKS.get(jid) is done_task:
+            VIDEO_TASKS.pop(jid, None)
+
+    task.add_done_callback(_forget_done)
     return JSONResponse({"job": job_id})
 
 
@@ -2278,6 +2498,7 @@ async def health() -> JSONResponse:
     "android_interrupt_min": float((CFG.get("ui") or {}).get("android_interrupt_min", 0.07)),
     "android_interrupt_sustain_ms": int((CFG.get("ui") or {}).get("android_interrupt_sustain_ms", 150)),
     "android_interrupt_threshold": float((CFG.get("ui") or {}).get("android_interrupt_threshold", 0.14)),
+        "latency": latency_summary(),
         "stats": STATS,
         "history": len(CHAT_HISTORY),
     })
@@ -2389,7 +2610,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
             await send_turn({"type": "user_text", "text": user_text})
             async def send_progress(value: int) -> None:
                 await send_turn({"type": "progress", "value": value})
-            progress_cb = send_progress if progress_modes()["wad2lip"] == "percent" else None
+            progress_cb = send_progress if progress_modes()["wav2lip"] == "percent" else None
             reply = await run_turn(user_text, send_turn, send_pcm, progress_cb=progress_cb,
                                    image=image)
             await send_turn({"type": "done", "reply": reply, "stats": STATS})
@@ -2458,6 +2679,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     rate = 16000
                 state["audio"] = bytearray()
                 state["audio_rate"] = max(4000, min(96000, rate))
+                state["audio_limit"] = _audio_buffer_limit_bytes(state["audio_rate"])
                 state["audio_active"] = True
                 state["audio_image"] = None
                 asyncio.create_task(prewarm_http_connections())
@@ -2473,6 +2695,14 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     state["audio_active"] = False
                     STATS["last_error"] = f"ws audio chunk: {exc}"
                     await send_json({"type": "error", "message": "Ungültige Audiodaten",
+                                     "turn": state["turn_id"]})
+                    continue
+                if len(state["audio"]) + len(data) > state.get("audio_limit", _audio_buffer_limit_bytes(16000)):
+                    state["audio"] = bytearray()
+                    state["audio_active"] = False
+                    STATS["last_error"] = "ws audio buffer limit exceeded"
+                    await send_json({"type": "error",
+                                     "message": f"Aufnahme zu lang (maximal {AUDIO_BUFFER_MAX_SECONDS} Sekunden).",
                                      "turn": state["turn_id"]})
                     continue
                 state["audio"].extend(data)

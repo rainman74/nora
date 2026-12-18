@@ -24,6 +24,21 @@ assert app.normalize_tts_text("Am 17.12.2026 kostet es 12 €.") == (
 print("numeric date and euro okay")
 
 for phrase, wanted in [
+    ("12,50 €", "zwölf Euro fünfzig"),
+    ("1.234 Leuten", "eintausendzweihundertvierunddreißig Leuten"),
+    ("100.000 Euro", "einhunderttausend Euro"),
+    ("-5 °C", "minus fünf Grad Celsius"),
+    ("1/3", "ein Drittel"),
+    ("2x", "zweimal"),
+    ("1999", "neunzehnhundertneunundneunzig"),
+    ("2005", "zweitausendfünf"),
+    ("5 m²", "fünf Quadratmeter"),
+    ("0512 123456", "null fünf eins zwei, eins zwei drei vier fünf sechs"),
+]:
+    assert app.normalize_tts_text(phrase) == wanted, (phrase, app.normalize_tts_text(phrase))
+print("extended money/thousands/minus/fraction/multiplier/year/area/phone normalization okay")
+
+for phrase, wanted in [
     ("Wie sehe ich aus?", True), ("Was ist das hier?", True),
     ("Schau mal, was ich anhabe.", True), ("Erzähl mir etwas.", False),
     ("[MUSIK]", False),
