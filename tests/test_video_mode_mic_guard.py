@@ -34,10 +34,22 @@ with sync_playwright() as p:
         T.handleMicBlock(new Float32Array(1024).fill(0.3), 0.3);
       }
       const echoResult={recorder:!!S.recorder, sent:sent.map(m=>m.type), ring:S.micRingSamples};
+      // Simulate a fresh camera frame after the tap; captureVisionFrame() uses
+      // the real hidden video + a canvas, so stub only its output path.
+      const v=document.getElementById('visionVideo');
+      Object.defineProperty(v,'videoWidth',{value:640, configurable:true});
+      Object.defineProperty(v,'videoHeight',{value:480, configurable:true});
+      const origDraw=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(){};
+      HTMLCanvasElement.prototype.toDataURL=function(){return 'data:image/jpeg;base64,FRESHFRAME';};
+      S.visionOn=true; S.visionStream={}; S.visionFrameAtSpeech=null;
       const interrupted=await T.interruptVideoForMic();
+      T.handleMicBlock(new Float32Array(1024).fill(0.3), 0.3);
       const afterTap={interrupted, videoPlaying:S.videoPlaying, recorder:!!S.recorder,
                       micStarted:!!(S.recorder && !S.recorder._candidate), sent:sent.map(m=>m.type)};
-      return {echoResult, afterTap};
+      const afterSpeech={visionFrame:S.visionFrameAtSpeech, speechStarted:!!S.speechStarted};
+      CanvasRenderingContext2D.prototype.drawImage=origDraw;
+      return {echoResult, afterTap, afterSpeech};
     }""")
     print('desktop video mic guard:', result)
     assert result['echoResult'] == {'recorder': False, 'sent': [], 'ring': 0}, result
@@ -45,6 +57,7 @@ with sync_playwright() as p:
     assert result['afterTap']['interrupted'] is True, result
     assert result['afterTap']['micStarted'] is True, result
     assert result['afterTap']['recorder'] is True, result
+    assert result['afterSpeech']['visionFrame'] == 'data:image/jpeg;base64,FRESHFRAME', result
     assert 'interrupt' in result['afterTap']['sent'], result
     assert not errors, errors
     print('desktop video echo is ignored; mic tap interrupts and starts a clean take')

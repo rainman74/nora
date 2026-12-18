@@ -304,7 +304,7 @@ platforms** the microphone is ignored while the video element is playing, so
 even speaker bleed containing the video's final words cannot become a user
 turn. In Video mode **tapping the microphone** stops the video immediately,
 waits 180 ms for the speaker tail to decay, clears the pre-roll and starts a
-fresh listening take. In Live mode automatic Android voice interruption is calibrated against the **delayed TTS signal**
+fresh listening take; if Vision is on, the current camera frame is captured on the first spoken block of that take. In Live mode automatic Android voice interruption is calibrated against the **delayed TTS signal**
 (`ui.android_echo_delay_ms`, default 300 ms) and enabled only after a warm-up
 phase (`ui.android_echo_warmup_ms`, 600 ms). The echo component is learned as
 the upper quartile of measurements plus a 20% safety margin; interruption only

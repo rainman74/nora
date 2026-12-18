@@ -856,6 +856,7 @@
     STATE.lastVoice = 0;
     STATE.micRing = [];
     STATE.micRingSamples = 0;
+    STATE.visionFrameAtSpeech = null;
     if (videoCleanupTimer) {
       clearTimeout(videoCleanupTimer);
       videoCleanupTimer = 0;
@@ -893,6 +894,7 @@
       STATE.micRingSamples = 0;
       STATE.speechStarted = 0;
       STATE.lastVoice = 0;
+      STATE.visionFrameAtSpeech = null;
       const cleanup = () => {
         if (els.video.classList.contains("on")) return;
         els.video.removeAttribute("src");
@@ -1350,7 +1352,13 @@
       if (!STATE.speechStarted) {
         STATE.speechStarted = now;
         if (window.noraAvatar) window.noraAvatar.setListening(true);
-        if (STATE.visionOn) STATE.visionFrameAtSpeech = captureVisionFrame();
+      }
+      // Also capture for a take already started by a mic tap (video interrupt):
+      // beginRecording() sets speechStarted before the first spoken frame, so
+      // tying capture only to !speechStarted would send no/current image and the
+      // LLM would fall back to old descriptions from chat history.
+      if (STATE.visionOn && !STATE.visionFrameAtSpeech) {
+        STATE.visionFrameAtSpeech = captureVisionFrame();
       }
       STATE.lastVoice = now;
       if (!STATE.recorder && !STATE.speaking) beginRecording(false);
@@ -1443,6 +1451,7 @@
     STATE.speechStarted = 0;
     els.mic.classList.remove("rec");
     if (window.noraAvatar) window.noraAvatar.setListening(false);
+    STATE.visionFrameAtSpeech = null;
     if (rec._txStarted) send({ type: "audio_cancel" });
   }
 
@@ -1454,6 +1463,7 @@
     STATE.micRingSamples = 0;
     STATE.speechStarted = 0;
     STATE.lastVoice = 0;
+    STATE.visionFrameAtSpeech = null;
     log("Video unterbrochen.", "Info:");
     if (!micWasOn) return false;
     // Let the speaker's buffered tail decay after pausing the video, then start
