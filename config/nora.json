@@ -70,7 +70,7 @@
     "fallback_profile": "whisper",
     "prewarm": false,
     "whisper_server_port": 8796,
-    "whisper_use_gpu": false,
+    "whisper_use_gpu": true,
     "whisper_threads": 12,
     "whisper_model": "large-v3-turbo-q5_0",
     "vad": true,

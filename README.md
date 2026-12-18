@@ -174,10 +174,10 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 uses the top-level `stt.whisper_model` selection (default
 `large-v3-turbo-q5_0`, `ggml-large-v3-turbo-q5_0.bin`); the full
 `whisper-large-v3-turbo` remains available via `whisper_models`. If the selected
-server startup/load fails, `stt.whisper_fallback_model` is tried. The default
-local fallback defaults to CPU-only (`stt.whisper_use_gpu: false`,
-`stt.whisper_threads: 12`) so it does not compete with the loaded AVTR pipeline.
-Set `whisper_use_gpu: true` to use CUDA; restart Nora to apply a change. If the bundled
+server startup/load fails, `stt.whisper_fallback_model` is tried. The local q5
+fallback currently runs on CUDA (`stt.whisper_use_gpu: true`);
+`stt.whisper_threads: 12` applies only when GPU is off. Restart Nora to apply
+a change. If the bundled
 `server\whisper`, both bundled models or the VAD file are missing, the local
 fallback cannot start, even if the rest of the Nora server is running. Health
 reports the active local model (`stt_local_model`), the fallback name and
@@ -561,7 +561,7 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (default `false`; starts it only on the first local STT fallback) |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
-| `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (`false` default: CPU-only). Restart Nora after changing this. |
+| `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (currently `true`; set `false` for CPU-only). Restart Nora after changing this. |
 | `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `12`) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |

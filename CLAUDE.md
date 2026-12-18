@@ -27,12 +27,11 @@ operation and configuration, and `licenses/README.md` for licensing.
   own video job: stale video poll loops are invalidated by a turn sequence.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: false` (default; local Whisper starts on demand), `stt.vad: true`,
-  `stt.guard: true`; local fallback starts CPU-only by default
-  (`stt.whisper_use_gpu: false`, `whisper_threads: 12`) so it never competes with
-  the loaded AVTR pipeline for VRAM/GPU; set `whisper_use_gpu: true` to restore
-  CUDA. Local fallback
+  `stt.guard: true`; local fallback uses q5 with CUDA
+  (`stt.whisper_use_gpu: true`, `whisper_threads: 12`). Set
+  `whisper_use_gpu: false` for CPU-only. Local fallback
   configured via `stt.whisper_server_port: 8796`,
-  `stt.whisper_model: "large-v3-turbo-q5_0"` (the fast quantized CPU fallback
+  `stt.whisper_model: "large-v3-turbo-q5_0"` (the fast quantized fallback
   `../models/whisper/ggml-large-v3-turbo-q5_0.bin`; the full model remains
   available as `large-v3-turbo` under `whisper_models`) and
   `stt.whisper_fallback_model: "large-v3-turbo-q5_0"`; VAD model
@@ -175,11 +174,18 @@ operation and configuration, and `licenses/README.md` for licensing.
   ~715 ms/chunk (73 s job). `whisper_use_gpu: true` restores the old GPU path.
 - **Q5 Whisper model (Build 321):** the top-level `stt.whisper_model` now
   selects `large-v3-turbo-q5_0` (`ggml-large-v3-turbo-q5_0.bin`, 574 MB)
-  instead of the 1.6 GB full model, so CPU-only fallback is faster. Groq
+  instead of the 1.6 GB full model. Groq
   429 cooldown is 300 s: the first 429 switches to Whisper for five minutes;
   after expiry Groq is tried again, and another 429 starts a fresh 300-s
   Whisper period. The cooldown lives in server memory and resets on a server
   restart.
+- **Q5 on CUDA (Build 324):** `stt.whisper_use_gpu` is now `true`, so the
+  q5_0 fallback runs on CUDA instead of CPU. Measured with a 2-s sample: q5 CPU
+  with 12 threads took 20.9-23.4 s and on the same audio produced wrong output
+  including `!!!...`; q5 CUDA returned stable text in 0.17-0.52 s. The real PC
+  turn showed the same CPU failure (17.6 s correct "Gut, danke.", then 21.5 s
+  exclamation garbage after Groq 429). AVTR + q5 fit in 10 GB VRAM. Set
+  `whisper_use_gpu: false` to return to CPU-only; restart required.
 - **Reply-cap revert (Build 322):** the Build-321 hard `answer_max_chars: 150` / `max_tokens: 90` AVTR cap was removed again because it was added without explicit approval. AVTR again has only the global `llm.max_tokens: 220` and the 2-sentence / 250-character prompt guidance; no AVTR-specific hard cap is configured.
 - **Junction-safe roots (Build 323):** `server/app.py`, `avtr1_bridge/server.py`,
   `lipsync_worker.py` and `sadtalker_worker.py` derive `ROOT` from
@@ -391,8 +397,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 323** (`server\app.py`, `web\index.html`), tag
-  `build-323`; build changes bump both files.
+- Current build: **Build 324** (`server\app.py`, `web\index.html`), tag
+  `build-324`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
