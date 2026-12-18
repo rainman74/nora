@@ -34,4 +34,8 @@ foreach ($port in 8765, 8443, 8790, 8792, 8794, 8796) {
     }
 }
 Remove-Item (Join-Path $root 'logs\sadtalker.pid') -ErrorAction SilentlyContinue
+$wslStop = Join-Path $PSScriptRoot 'stop_wsl.ps1'
+if (Test-Path $wslStop) {
+    try { & $wslStop } catch { Write-Warning "[Nora] AVTR-1 WSL stop: $_" }
+}
 Write-Host '[Nora] stopped.'

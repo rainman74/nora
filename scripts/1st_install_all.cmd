@@ -3,8 +3,13 @@ setlocal EnableExtensions
 
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 set "DRY_RUN=0"
+set "INSTALL_AVTR=0"
 if /I "%~1"=="--dry-run" set "DRY_RUN=1"
 if /I "%~1"=="-n" set "DRY_RUN=1"
+if /I "%~1"=="avtr-1" set "INSTALL_AVTR=1"
+if /I "%~2"=="avtr-1" set "INSTALL_AVTR=1"
+if /I "%~2"=="--dry-run" set "DRY_RUN=1"
+if /I "%~2"=="-n" set "DRY_RUN=1"
 
 if "%DRY_RUN%"=="1" (
   echo [Nora] DRY RUN - no installer, certificate import or firewall change will run.
@@ -43,6 +48,12 @@ echo [Nora] 5/6 Firewall rules: open_firewall.cmd...
 call "%~dp0open_firewall.cmd"
 if errorlevel 1 goto :fail
 
+if "%INSTALL_AVTR%"=="1" (
+  echo [Nora] Optional: AVTR-1 in WSL2 Ubuntu installieren...
+  call "%~dp0install_avtr1_wsl.cmd"
+  if errorlevel 1 goto :fail
+)
+
 goto :checks
 
 :dry_steps
@@ -51,6 +62,7 @@ echo [dry-run] 2/6 Runtime, CUDA DLLs and certificates: scripts\install_env.cmd
 echo [dry-run] 3/6 Models, source trees and TensorRT caches: scripts\install_models.cmd
 echo [dry-run] 4/6 Import the local CA: scripts\trust_ca.cmd
 echo [dry-run] 5/6 LAN firewall rules: scripts\open_firewall.cmd
+if "%INSTALL_AVTR%"=="1" echo [dry-run] Optional: scripts\install_avtr1_wsl.cmd (WSL2/Ubuntu, AVTR-1)
 echo [dry-run] 6/6 Read-only checks and the start command
 
 :checks

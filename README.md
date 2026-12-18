@@ -14,6 +14,8 @@ The main documents are this **README** (operation, configuration, layout) and
 ```
 scripts\start_all.cmd        # worker + server, without console windows
 scripts\stop_all.cmd         # hard stop: stop everything
+scripts\start_wsl.cmd        # optional AVTR-1 bridge in WSL2 (only for the avtr1 video profile)
+scripts\stop_wsl.cmd         # stop only the AVTR-1 WSL bridge
 ```
 
 First installation:
@@ -21,6 +23,7 @@ First installation:
 ```
 scripts\1st_install_all.cmd
 scripts\1st_install_all.cmd --dry-run   # print all steps, change nothing
+scripts\1st_install_all.cmd avtr-1      # optional: also install the AVTR-1 WSL2 runtime
 ```
 
 The first-install script runs, in order: Git LFS install/pull, `install_env.cmd`
@@ -28,6 +31,12 @@ The first-install script runs, in order: Git LFS install/pull, `install_env.cmd`
 trees and TensorRT caches), `trust_ca.cmd` and `open_firewall.cmd`. It finishes
 with read-only checks and reports missing LFS files if needed.
 See the prerequisites below before running it.
+
+**Optional AVTR-1 video profile:** requires **WSL2 with Ubuntu 24.04.x LTS**
+(validated on Ubuntu 24.04.3 LTS). Installation of WSL2/Ubuntu itself is not
+described here. The optional installer path is
+`scripts\1st_install_all.cmd avtr-1`; the bridge is started and stopped with
+`scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`.
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -386,6 +395,7 @@ transition.
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
 | `latentsync` | 1 s reference clip + audio | persistent service 8794; LatentSync 1.5 (256 px, 15 steps, guidance 1.0, DeepCache off); weights local in `models\latentsync` |
+| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; bridge 8798; native viewport resolution, real-time-capable AVTR-1 renderer; needs `scripts\start_wsl.cmd` |
 
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`
 do not exist there. Instead `checkpoint` (directory), `reference` (source
@@ -434,6 +444,19 @@ keeps it; `scripts\latentsync_video.py` remains as a one-shot fallback. Then
 (PyTorch GFPGANer), `none` = raw. Both renderers run without their own
 enhancer. During rendering the lip-sync worker is stopped and restarted
 afterwards (GPU). Video jobs are in `videos\`.
+
+**AVTR-1 (`avtr1`):** Runs in WSL2 and is called through the local bridge on
+port 8798 (`D:\Apps\nora\server\avtr1_bridge`, sources/venv/caches under
+`server\avtr-1`, models under `models\avtr-1`). It uses the **current browser
+canvas reference for every job**, renders at that reference's native
+resolution and therefore stays aligned with PC and phone viewports. Opaque
+RGBA reference PNGs have their alpha channel dropped so the original canvas
+background is kept; genuinely transparent references use the configured
+`background`. Like SadTalker/LatentSync it is activated with the existing
+Video button; while video mode is active Wav2Lip/HDTR stays off, and the
+second click on the Video button turns video mode off again. The AVTR-1 bridge
+is not auto-started by `start_all.cmd`: call `scripts\start_wsl.cmd` when
+using this profile (`scripts\stop_wsl.cmd` stops it; `stop_all.cmd` also stops it).
 
 ## LAN / Internet access / certificates
 
@@ -571,7 +594,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=273`) — change both together, otherwise the browser
+  `web\index.html` (`?v=274`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -588,4 +611,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 273** (17.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 274** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

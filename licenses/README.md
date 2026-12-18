@@ -55,3 +55,24 @@
 - Python package license files are stored under `python/<distribution>/`; each directory also contains `LICENSE-INFO.txt` with version, license metadata and source information. Where a distribution ships no license-like file, the upstream license text is stored under `upstream/`.
 - Notable dependencies include `piper-tts` **GPL-3.0-or-later** (`python/piper-tts/licenses/COPYING` and `upstream/OHF-Voice-piper1-gpl/COPYING`), PyTorch/TorchVision **BSD 3-Clause**, ONNX Runtime **MIT**, OpenCV **Apache 2.0**, TensorRT **proprietary** (NVIDIA SLA), FastAPI **MIT**, and Playwright **Apache 2.0**.
 - CPython: `runtime/LICENSE.txt`.
+
+## Optional AVTR-1 WSL Video Profile
+
+- **AVTR-1** (`server/avtr-1` and `models/avtr-1`, installed locally outside the
+  Nora Git repository): repository scripts/tooling and weights use the
+  **AVTR-1 Community License** (commercial use restricted by the upstream
+  thresholds); the renderer is **PolyForm Noncommercial License 1.0.0** and the
+  streamer is also PolyForm Noncommercial. See
+  `upstream/avaturn-live-avtr-1/LICENSE.md`, `LICENSE-MODEL.md`,
+  `LICENSE-RENDERER.md`, `LICENSE-STREAMER.md`, `PATENTS.md` and
+  `THIRD-PARTY-NOTICES.md`.
+- **InsightFace/SCRFD** detector and landmark models used by AVTR-1 are
+  non-commercial research models; see `upstream/deepinsight-insightface/README.md`.
+- **pixi** (Linux package/environment manager used only for the WSL AVTR-1
+  installation) is **BSD 3-Clause**; its license is stored in
+  `upstream/pixi/LICENSE`. Runtime license exceptions shipped with the pixi
+  environment are mirrored in `upstream/pixi/env-share-licenses/`.
+- The local WSL/AVTR-1 directories (`server/avtr-1`, `models/avtr-1`) and its
+  Linux environments/caches are deliberately excluded from Nora's Git
+  repository by `.gitignore`; these license notices and files are the tracked
+  reference copies.

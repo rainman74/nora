@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 273
+BUILD = 274
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1654,6 +1654,77 @@ async def _encode_final_video(raw: Path, target: Path, width: int = 900, height:
     return False
 
 
+async def _poll_avtr1_progress(job: dict, url: str, bridge_job_id: str) -> None:
+    """Map the AVTR bridge's 0–100 % progress onto Nora's 20–80 % render band."""
+    while True:
+        try:
+            resp = await http_client().get(f"{url}/progress",
+                                           params={"id": bridge_job_id}, timeout=2)
+            if resp.status_code == 200:
+                data = resp.json()
+                value = max(0, min(100, int(data.get("progress") or 0)))
+                mapped = 20 + int(value * 0.6)
+                if mapped > int(job.get("progress") or 20):
+                    job["progress"] = mapped
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(0.4)
+
+
+async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
+                       profile: dict, reference_path: Path | None,
+                       job: dict) -> Path:
+    """Render one Nora video job through the AVTR-1 bridge in WSL2.
+
+    The bridge receives the current browser canvas reference, so every device
+    viewport is rendered with its own image and native resolution.  The
+    pre-existing video-mode / Wav2Lip lifecycle is managed by video_worker and
+    is intentionally not changed here.
+    """
+    if reference_path is None or not Path(reference_path).is_file():
+        raise RuntimeError("AVTR-1 needs the current browser reference image")
+    url = str(profile.get("url") or "http://127.0.0.1:8798").rstrip("/")
+    bridge_job_id = f"{job_id}_avtr1"
+    out_path = outdir / "avtr1.mp4"
+    payload = {
+        "job_id": bridge_job_id,
+        "wav": str(wav_path),
+        "out": str(out_path),
+        "reference": str(reference_path),
+        "background": str(profile.get("background") or "plain_white"),
+    }
+    progress_task = asyncio.create_task(
+        _poll_avtr1_progress(job, url, bridge_job_id))
+    try:
+        try:
+            resp = await http_client().post(
+                f"{url}/generate", json=payload,
+                timeout=float(profile.get("timeout_s") or 300))
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"AVTR-1 bridge not reachable at {url}: {exc}") from exc
+        if resp.status_code != 200:
+            detail = resp.text[-600:]
+            raise RuntimeError(f"AVTR-1 bridge error {resp.status_code}: {detail}")
+        try:
+            data = resp.json()
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError("AVTR-1 bridge returned invalid JSON") from exc
+        if not data.get("ok"):
+            raise RuntimeError(f"AVTR-1 bridge: {data.get('error') or data.get('detail')}")
+        candidate = Path(data.get("video") or out_path)
+        if not candidate.is_file():
+            raise RuntimeError("AVTR-1 bridge did not create a video")
+        return candidate
+    finally:
+        progress_task.cancel()
+        try:
+            await progress_task
+        except BaseException:  # noqa: BLE001
+            pass
+
+
 async def video_worker(job_id: str, text: str) -> None:
     job = VIDEO_JOBS[job_id]
     reference_path = Path(job["reference"]) if job.get("reference") else None
@@ -1719,6 +1790,9 @@ async def video_worker(job_id: str, text: str) -> None:
             progress_task = None
             if engine == "latentsync":
                 candidate = await render_latentsync(job_id, wav_path, outdir, _eng_prof)
+            elif engine == "avtr1":
+                candidate = await render_avtr1(
+                    job_id, wav_path, outdir, _eng_prof, reference_path, job)
             else:
                 # SadTalker has no HTTP progress callback; its tqdm bars go to
                 # logs/sadtalker.out. Read only the part written after this job
@@ -1731,7 +1805,7 @@ async def video_worker(job_id: str, text: str) -> None:
                 progress_task = asyncio.create_task(
                     _video_progress_ticker(job, st_log, st_start))
             try:
-                if engine != "latentsync" and (await sadtalker_healthy() or await start_sadtalker()):
+                if engine == "sadtalker" and (await sadtalker_healthy() or await start_sadtalker()):
                     try:
                         request = {"wav": str(wav_path), "outdir": str(outdir)}
                         if reference_path is not None:
@@ -1744,7 +1818,7 @@ async def video_worker(job_id: str, text: str) -> None:
                             candidate = Path(data["video"])
                     except Exception:  # noqa: BLE001
                         candidate = None
-                if engine != "latentsync" and (candidate is None or not candidate.exists()):
+                if engine == "sadtalker" and (candidate is None or not candidate.exists()):
                     proc = _SADTALKER_PROC
                     if proc is not None and proc.poll() is None:
                         raise RuntimeError("SadTalker startet noch; bitte später erneut versuchen")
@@ -1766,7 +1840,7 @@ async def video_worker(job_id: str, text: str) -> None:
                         pass
             job["progress"] = max(int(job.get("progress", 20)), 80)
             if candidate is None or not candidate.exists():
-                raise RuntimeError("SadTalker did not create a video")
+                raise RuntimeError(f"{engine} did not create a video")
             target = VIDEO_DIR / f"{job_id}.mp4"
             raw = VIDEO_DIR / f"{job_id}_raw.mp4"
             raw.write_bytes(candidate.read_bytes())
