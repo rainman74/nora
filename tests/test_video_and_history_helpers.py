@@ -18,7 +18,7 @@ async def run_text_only():
         reply = await app.run_turn("Frage", lambda m: asyncio.sleep(0), None, tts=False)
         assert reply == "Nur Text."
         assert app.CHAT_HISTORY[-1]["content"] == "Nur Text."
-        print("T3 text-only video turn passes")
+        print("text-only video turn passes")
     finally:
         app.llm_stream = saved
         app.CHAT_HISTORY.clear()
@@ -44,7 +44,7 @@ async def run_first_block():
     try:
         await app.run_turn("Frage", lambda m: asyncio.sleep(0), None)
         assert calls and calls[0] == "Kurzer Satz.", calls
-        print("T15 first sentence is sent without waiting for group_chars")
+        print("first sentence is sent without waiting for group_chars")
     finally:
         app.llm_stream, app.tts_stream, app.stretch_audio, app.lipsync = saved
         app.CHAT_HISTORY.clear()
@@ -79,7 +79,7 @@ async def run_cancelled_history():
             pass
         assert any("Meine Frage" == h["content"] for h in app.CHAT_HISTORY)
         assert any("[unterbrochen]" in h["content"] for h in app.CHAT_HISTORY if h["role"] == "assistant"), app.CHAT_HISTORY
-        print("F3 cancelled turn keeps question and spoken text with marker")
+        print("cancelled turn keeps question and spoken text with marker")
     finally:
         app.llm_stream, app.tts_stream, app.stretch_audio, app.lipsync = saved
         app.CHAT_HISTORY.clear()
@@ -111,4 +111,4 @@ out = lipsync_worker.resample(tone, sr, 16000)
 print("soxr alias rms", round(float(np.sqrt(np.mean(out ** 2))), 4))
 assert len(out) == int(len(tone) * 16000 / sr) and float(np.sqrt(np.mean(out ** 2))) < 0.05
 print("§5 soxr resampling passes")
-print("cluster34 unit tests passed")
+print("video/history helper tests passed")

@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-import avtr1_p0_warm_test as warm
+import avtr1_warm_test as warm
 from avtr1_renderer.pipeline import Pipeline
 
 REF = Path(os.environ.get('NORA_TEST_REFERENCE', str(HERE / 'assets' / 'avtr1_ref_900x636.png')))
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=str(HERE)) as td:
 load_s = time.perf_counter() - t0
 avatar = registry['ref900']
 print(f'LOAD_S={load_s:.2f} source={tuple(avatar.source.shape)}', flush=True)
-out = ROOT / 'videos' / 'avtr1_p0_ref900_direct.mp4'
+out = ROOT / 'videos' / 'avtr1_ref900_direct.mp4'
 result = warm.render(pipeline, avatar, out)
 print('RENDER_RESULT', result, flush=True)
 print(f'TOTAL_S={time.perf_counter() - t0:.2f}', flush=True)

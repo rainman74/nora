@@ -9,8 +9,8 @@ export HF_HOME="$TARGET/.cache/huggingface"
 export PATH="$PIXI_HOME/bin:$PATH"
 export AVTR1_LOCAL_STORAGE="$ROOT/models/avtr-1"
 cd "$TARGET"
-OUT="${NORA_TEST_VIDEO_OUT:-$ROOT/videos/avtr1_p0_maria.mp4}"
-GPU_LOG="$SCRIPT_DIR/avtr1_p0_gpu.log"
+OUT="${NORA_TEST_VIDEO_OUT:-$ROOT/videos/avtr1_maria.mp4}"
+GPU_LOG="$SCRIPT_DIR/avtr1_gpu.log"
 AUDIO="${NORA_TEST_AUDIO:-}"
 if [ -z "$AUDIO" ]; then AUDIO="$(find "$ROOT/videos" -maxdepth 1 -name "*.wav" -print -quit 2>/dev/null || true)"; fi
 if [ -z "$AUDIO" ]; then AUDIO="$TARGET/example/speaker_1.ogg"; fi
@@ -19,7 +19,7 @@ if [ -z "$AUDIO" ]; then AUDIO="$TARGET/example/speaker_1.ogg"; fi
 MON=$!
 cleanup() { kill "$MON" 2>/dev/null || true; }
 trap cleanup EXIT
-echo "P0 offline test start $(date -Iseconds)"
+echo "AVTR-1 offline render test start $(date -Iseconds)"
 set +e
 /usr/bin/time -f 'ELAPSED=%e MAXRSS_KB=%M' "$PIXI_HOME/bin/pixi" run generate_offline --speech "$AUDIO" --avatar maria --bg plain_white --out "$OUT"
 RC=$?

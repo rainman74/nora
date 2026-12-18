@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 sys.path.insert(0, str(ROOT / "scripts"))
-TEST_DIR = Path(__file__).resolve().parent / ".tmp" / "cluster2-tests"
+TEST_DIR = Path(__file__).resolve().parent / ".tmp" / "runtime-helper-tests"
 TEST_DIR.mkdir(parents=True, exist_ok=True)
 
 import app
@@ -47,7 +47,7 @@ async def test_f4():
         result = await asyncio.gather(*(app.start_sadtalker() for _ in range(3)))
         assert result == [True, True, True], result
         assert len(calls) == 1, len(calls)
-        print("F4 concurrent start: one spawn, all callers true")
+        print("concurrent start: one spawn, all callers true")
 
         calls[0].returncode = 1
 
@@ -57,7 +57,7 @@ async def test_f4():
         app.sadtalker_healthy = healthy_after_restart
         assert await app.start_sadtalker() is True
         assert len(calls) == 2, len(calls)
-        print("F4 dead process: next start respawns once")
+        print("dead process: next start respawns once")
     finally:
         (app.sadtalker_healthy, app.asyncio.sleep, app.subprocess.Popen,
          app._START_LOCK, app._SADTALKER_PROC) = orig
@@ -76,9 +76,9 @@ def test_f8():
             lipsync_worker.load()
         except RuntimeError as exc:
             assert "lipsync configuration invalid" in str(exc), exc
-            print("F8 invalid config raises visible error")
+            print("invalid config raises visible error")
         else:
-            raise AssertionError("F8 invalid config was swallowed")
+            raise AssertionError("invalid config was swallowed")
     finally:
         lipsync_worker.ROOT = original_root
 
@@ -95,7 +95,7 @@ def test_f10():
     old = wav2lip_alpha.patch_alpha(src, 1.5, dst)
     assert abs(old - 2.0) < 1e-6 and abs(wav2lip_alpha.alpha_constant(dst) - 1.5) < 1e-6
     assert abs(wav2lip_alpha.alpha_constant(src) - 2.0) < 1e-6
-    print("F10 real model copy: only alpha patched, original untouched")
+    print("real model copy: only alpha patched, original untouched")
 
     const_other = helper.make_node(
         "Constant", [], ["other"],
@@ -127,15 +127,15 @@ def test_f10():
             vals[node.name] = float(numpy_helper.to_array(node.attribute[0].t).flatten()[0])
     assert vals["/model/Constant"] == 3.5, vals
     assert vals["other_constant"] == 7.0, vals
-    print("F10 multi-constant synthetic model: only our alpha changed")
+    print("multi-constant synthetic model: only our alpha changed")
 
     import install_models
     assert install_models.alpha_constant(dst) == 1.5
-    print("F10 installer uses the shared alpha helper")
+    print("installer uses the shared alpha helper")
 
 
 async def test_f15():
-    """F15 persistent-worker error path: startup/worker failure must surface."""
+    """persistent-worker error path: startup/worker failure must surface."""
     original = app.ensure_piper_worker
 
     async def boom():
@@ -150,9 +150,9 @@ async def test_f15():
             await collect()
         except RuntimeError as exc:
             assert "Piper Worker test failure" in str(exc), exc
-            print("F15 persistent Piper worker failure is reported")
+            print("persistent Piper worker failure is reported")
         else:
-            raise AssertionError("F15 Piper worker error was swallowed")
+            raise AssertionError("Piper worker error was swallowed")
     finally:
         app.ensure_piper_worker = original
 
@@ -161,4 +161,4 @@ asyncio.run(test_f4())
 test_f8()
 test_f10()
 asyncio.run(test_f15())
-print("cluster2 unit tests passed")
+print("server runtime helper tests passed")

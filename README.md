@@ -46,8 +46,8 @@ scripts\1st_install_all.cmd avtr1
 This runs the normal first installation and then the optional AVTR-1 WSL2
 runtime setup (clone, pixi environment, model download, TensorRT engines;
 existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
-`-h`) for the usage. The full validated instructions are in
-[AVTR1_INSTALL.md](AVTR1_INSTALL.md); the bridge is started and stopped with
+`-h`) for the usage. The full validated instructions are in the
+[AVTR-1 installation guide](AVTR1_INSTALL.md); the bridge is started and stopped with
 `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
 automatically when installed.
 

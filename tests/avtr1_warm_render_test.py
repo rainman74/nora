@@ -108,11 +108,11 @@ def main():
     load_s = time.perf_counter() - t0
     print(f'LOAD_S={load_s:.2f} avatars={sorted(registry)}', flush=True)
     jobs = [
-        ('maria', ROOT / 'videos' / 'avtr1_p0_maria_warm1.mp4'),
-        ('maria', ROOT / 'videos' / 'avtr1_p0_maria_warm2.mp4'),
+        ('maria', ROOT / 'videos' / 'avtr1_maria_warm1.mp4'),
+        ('maria', ROOT / 'videos' / 'avtr1_maria_warm2.mp4'),
     ]
     if 'nora' in registry:
-        jobs.append(('nora', ROOT / 'videos' / 'avtr1_p0_nora_custom.mp4'))
+        jobs.append(('nora', ROOT / 'videos' / 'avtr1_nora_custom.mp4'))
     for i, (name, out) in enumerate(jobs, 1):
         if name not in registry:
             print(f'JOB{i} avatar={name} MISSING', flush=True)
