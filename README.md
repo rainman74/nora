@@ -51,27 +51,6 @@ existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
 `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
 automatically when installed.
 
-**Native Windows x64 variant in preparation:** the public repository
-[rainman74/avtr-1-win](https://github.com/rainman74/avtr-1-win) is the
-standalone Windows port of AVTR-1 and currently mirrors
-[rainman74/avtr-1-custom](https://github.com/rainman74/avtr-1-custom)
-(`main`, `eb1e5a8`). The Windows migration is **not yet complete**.
-
-- **Standalone `avtr-1-win` target (independent of Nora):** the native Windows
-  plugin DLL and native Warp TensorRT engine are mandatory. All seven
-  TensorRT engines are built for Windows and are also delivered in the public
-  `avtr-1-win` repository (large engine files via Git LFS). The repository
-  gets its own standalone Windows guide and contains no Nora profile, Nora
-  bridge, Nora venv or other Nora-specific setup.
-- **Nora integration only (not part of `avtr-1-win`):** Nora will get a
-  separate profile `avtr1-win` with its own port 8799 and scripts; the
-  existing `avtr1` profile, WSL bridge and files stay unchanged. For Nora's
-  runtime, the shared Nora venv is preferred; a separate `venv-avtr1-win` is
-  only a documented fallback. These venv rules do not apply to the standalone
-  `avtr-1-win` repository.
-
-The migration plan is kept outside this repository.
-
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
 `scripts\install_env.ps1`) restores missing CPython 3.12.15 runtime, the shared
