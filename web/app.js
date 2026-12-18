@@ -1003,6 +1003,48 @@
     return false;
   }
 
+  async function openDesktopMicrophone(baseAudio) {
+    const badMic = /(phone|handy|telefon|android|iphone|ipad|ios|link to windows|phone link|your phone|samsung|galaxy|pixel|oneplus|xiaomi|huawei|honor|motorola|\bs\d{2}\b|nvidia broadcast|broadcast|virtual|virtuell|obs|manycam|droidcam|iriun|epoccam|camscanner|continuity|steam streaming|voicemeeter|vb-audio|virtual cable)/i;
+    const listInputs = async () => {
+      try {
+        return (await navigator.mediaDevices.enumerateDevices())
+          .filter((d) => d.kind === "audioinput" && d.deviceId);
+      } catch (_) { return []; }
+    };
+    const usable = (devices) => devices.filter((d) => d.label && !badMic.test(d.label));
+    const openExact = (device) => navigator.mediaDevices.getUserMedia({
+      audio: { ...baseAudio, deviceId: { exact: device.deviceId } },
+      video: false,
+    });
+    let lastError = null;
+    for (const device of usable(await listInputs())) {
+      try { return await openExact(device); }
+      catch (error) { lastError = error; }
+    }
+    // Before mic permission labels are empty. Open the default once, inspect
+    // the actual label, and replace a virtual/phone default with a physical PC
+    // microphone (the default here is often the silent NVIDIA Broadcast mic).
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudio, video: false });
+      const actual = (stream.getAudioTracks()[0] || {}).label || "";
+      if (!badMic.test(actual)) return stream;
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      const candidates = usable(await listInputs());
+      for (const device of candidates) {
+        try { return await openExact(device); }
+        catch (error) { lastError = error; }
+      }
+      const noPhysical = new Error("Kein physisches PC-Mikrofon gefunden. Bitte in Windows das LifeCam-/PC-Mikrofon als Standardmikrofon wählen.");
+      noPhysical.name = "NoPhysicalMicrophoneError";
+      throw noPhysical;
+    } catch (error) {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      throw error || lastError || new Error("Mikrofon konnte nicht gestartet werden.");
+    }
+  }
+
   async function openMicStream() {
     if (STATE.micStream) return STATE.micStream;
     if (MIC_PROMISE) return MIC_PROMISE;
@@ -1010,8 +1052,7 @@
       let stream = null;
       let mctx = null;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: IS_ANDROID
+        const baseAudio = IS_ANDROID
             // Chrome on Android switches to "call" audio mode (MODE_IN_COMMUNICATION)
             // as soon as any input processing is enabled. The hardware volume keys
             // then control the call volume and the media stream stays at a fixed,
@@ -1020,8 +1061,10 @@
             ? { echoCancellation: false, noiseSuppression: false,
                 autoGainControl: false, channelCount: 1 }
             : { echoCancellation: true, noiseSuppression: true,
-                autoGainControl: true, channelCount: 1 }
-        });
+                autoGainControl: true, channelCount: 1 };
+        stream = IS_ANDROID
+          ? await navigator.mediaDevices.getUserMedia({ audio: baseAudio, video: false })
+          : await openDesktopMicrophone(baseAudio);
         STATE.micStream = stream;
         try {
           mctx = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 16000});

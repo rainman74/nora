@@ -134,6 +134,15 @@ operation and configuration, and `licenses/README.md` for licensing.
   latched off. The mic block handler also self-heals if the video is already
   ended/paused. While a video is actively playing, speech is still ignored by
   design; tap the mic to interrupt, or wait for the video to end.
+- **Desktop microphone selection (Build 316):** `openMicStream()` now enumerates
+  audio inputs and prefers a physical PC microphone, filtering out phone and
+  virtual devices such as **NVIDIA Broadcast**, OBS or virtual cables. This
+  matters because the Windows default microphone can be the silent NVIDIA
+  Broadcast virtual microphone while Broadcast is stopped (verified: LifeCam
+  mic RMS 146 vs Broadcast RMS 0 during silence). If labels are unavailable
+  before permission, the default stream's actual track label is inspected and
+  replaced with a physical device when needed. Android keeps its existing
+  processing-off behavior.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -336,8 +345,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 315** (`server\app.py`, `web\index.html`), tag
-  `build-315`; build changes bump both files.
+- Current build: **Build 316** (`server\app.py`, `web\index.html`), tag
+  `build-316`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
