@@ -1432,6 +1432,7 @@
     setTip(els.mute, STATE.muted ? "Audio an" : "Audio aus");
     if (STATE.muted) stopPlayback();
     renderMetrics();
+    log(STATE.muted ? "Audio aus." : "Audio ein.", "Info:");
   });
 
   els.videoBtn.addEventListener("click", () => {
@@ -1449,11 +1450,13 @@
     if (STATE.visionStarting) return;
     if (STATE.visionOn) {
       stopVision();
+      log("Vision aus.", "Info:");
       return;
     }
     STATE.visionStarting = true;
     try {
       await startVision();
+      log("Vision ein.", "Info:");
     } catch (e) {
       stopVision();
       log(e && e.message ? e.message : "Kamera nicht verfügbar.", "Kamera:");
