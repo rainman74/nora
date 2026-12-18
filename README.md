@@ -522,7 +522,7 @@ for single-user access.
 
 ## Vision
 
-With the eye toggle on, Nora captures a fresh webcam frame at speech onset (or when text is sent) and attaches it to the turn. There is no keyword list deciding whether the image is sent: the prompt tells the LLM to use the attached image only when the question refers to it, and never to invent details. With Vision off, no frame is captured or sent.
+With the eye toggle on, Nora captures a fresh webcam frame and attaches it to the turn: for speech it refreshes the frame at the **end of the utterance** (so an object raised while speaking is included; the speech-onset frame is only a fallback), and for text it captures when the message is sent. There is no keyword list deciding whether the image is sent: the prompt tells the LLM to use the attached image only when the question refers to it, and never to invent details. With Vision off, no frame is captured or sent.
 
 ## Configuration (`config\nora.json`)
 

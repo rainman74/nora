@@ -1428,6 +1428,13 @@
       if (rec._txStarted) send({ type: "audio_cancel" });
       return;
     }
+    // Use the frame from the END of the utterance. A user often raises or turns
+    // the object while starting to speak; the first voiced block can still show
+    // a closed/empty hand, while the latest frame shows what they mean.
+    if (STATE.visionOn) {
+      const latest = captureVisionFrame();
+      if (latest) STATE.visionFrameAtSpeech = latest;
+    }
     const image = STATE.visionFrameAtSpeech;
     STATE.visionFrameAtSpeech = null;
     if (STATE.videoMode) {
