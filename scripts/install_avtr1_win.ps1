@@ -8,7 +8,7 @@ Prepares the native Windows AVTR-1 runtime for Nora:
   - updates the public avtr-1-win repository and its Git LFS bundle
   - ensures the AVTR-1 helper packages exist in the shared Nora venv
   - installs the AVTR-1 Windows package in editable mode
-  - validates the AMPERE_PLUS engine bundle and loads the native pipeline
+  - validates the sm86 standard engine bundle and loads the native pipeline
 
 Options:
   --dry-run, -n     show the steps and change nothing
@@ -39,7 +39,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $target = Join-Path $root 'server\avtr-1-win'
 $sharedPython = Join-Path $root 'venv\Scripts\python.exe'
 $repoUrl = 'https://github.com/rainman74/avtr-1-win.git'
-$engineRoot = Join-Path $target 'artifacts-ampere-plus\main'
+$engineRoot = Join-Path $target 'artifacts\main'
 $engines = @(
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\decoder_b5_fp32.engine'),
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\warp_network_b5_fp16.engine'),
@@ -56,7 +56,7 @@ $sharedFiles = @(
 
 Write-Host "[AVTR-1-win] Nora root: $root"
 Write-Host "[AVTR-1-win] Repo:      $target"
-Write-Host '[AVTR-1-win] Engine bundle: AMPERE_PLUS (artifacts-ampere-plus\main)'
+Write-Host '[AVTR-1-win] Engine bundle: sm86 (artifacts\main)'
 if ($dryRun) { Write-Host '[AVTR-1-win] DRY RUN - no files, packages, or repositories will change.' }
 
 $git = Get-Command git.exe -ErrorAction SilentlyContinue
@@ -171,9 +171,9 @@ if (Test-Path -LiteralPath $target) {
 }
 
 if ($dryRun) {
-    Write-Host "[dry-run] verify $($engines.Count) AMPERE_PLUS engine files and the shared model/plugin files"
+    Write-Host "[dry-run] verify $($engines.Count) sm86 engine files and the shared model/plugin files"
     Write-Host "[dry-run] install AVTR-1 Windows package editable into the shared venv"
-    Write-Host '[dry-run] load Pipeline.from_artifacts with AVTR1_ENGINE_BUNDLE=ampere-plus'
+    Write-Host '[dry-run] load Pipeline.from_artifacts with AVTR1_ENGINE_BUNDLE=sm86'
     Write-Host '[AVTR-1-win] DRY RUN complete - nothing was installed or changed.'
     exit 0
 }
@@ -198,8 +198,9 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-# Use the AMPERE_PLUS bundle explicitly for the native Nora integration.
-$env:AVTR1_ENGINE_BUNDLE = 'ampere-plus'
+# Use the native sm86 bundle on the RTX 3080; AMPERE_PLUS remains optional
+# for RTX 40/50 installations.
+$env:AVTR1_ENGINE_BUNDLE = 'sm86'
 Remove-Item Env:AVTR1_ENGINE_DIR -ErrorAction SilentlyContinue
 Remove-Item Env:AVTR1_LOCAL_STORAGE -ErrorAction SilentlyContinue
 $pushed = $false
@@ -215,5 +216,5 @@ try {
     if ($pushed) { Pop-Location }
 }
 
-Write-Host '[AVTR-1-win] Installation complete. Engine bundle: AMPERE_PLUS.'
+Write-Host '[AVTR-1-win] Installation complete. Engine bundle: sm86.'
 Write-Host '[AVTR-1-win] Existing avtr1 WSL installation was not changed.'

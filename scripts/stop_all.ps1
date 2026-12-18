@@ -38,4 +38,8 @@ $wslStop = Join-Path $PSScriptRoot 'stop_wsl.ps1'
 if (Test-Path $wslStop) {
     try { & $wslStop } catch { Write-Warning "[Nora] AVTR-1 WSL stop: $_" }
 }
+$nativeStop = Join-Path $PSScriptRoot 'stop_avtr1_win.ps1'
+if (Test-Path $nativeStop) {
+    try { & $nativeStop } catch { Write-Warning "[Nora] AVTR-1 native stop: $_" }
+}
 Write-Host '[Nora] stopped.'

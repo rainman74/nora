@@ -16,6 +16,8 @@ scripts\start_all.cmd        # worker + server, without console windows
 scripts\stop_all.cmd         # hard stop: stop everything
 scripts\start_wsl.cmd        # optional AVTR-1 bridge in WSL2 (only for the avtr1 video profile)
 scripts\stop_wsl.cmd         # stop only the AVTR-1 WSL bridge
+scripts\start_avtr1_win.cmd  # native AVTR-1 bridge for avtr1-win (sm86 default on RTX 30)
+scripts\stop_avtr1_win.cmd   # stop only the native AVTR-1 bridge
 ```
 
 First installation:
@@ -55,11 +57,15 @@ automatically when installed.
 `scripts\1st_install_all.cmd avtr1-win` (or
 `scripts\install_avtr1_win.cmd` directly). This updates
 `server\avtr-1-win`, uses the **shared Nora `venv`**, installs the AVTR-1
-helper packages additively, and validates the **AMPERE_PLUS** engine bundle.
+helper packages additively, and validates the native **sm86** engine bundle
+(`AMPERE_PLUS` remains available as an optional bundle for RTX 40/50).
 It needs no WSL and no HuggingFace token; its models, engines and native
 plugin arrive with the public repository via Git LFS. The existing `avtr1`
 WSL profile/installer remains untouched. `--dry-run` and `--help` are
-available on both installer entry points.
+available on both installer entry points. When the native checkout is installed,
+`start_all.cmd` starts only the native bridge; the WSL bridge is used only when
+the native AVTR-1 installation is absent. The native bridge defaults to the
+RTX-30 `sm86` bundle; `AMPERE_PLUS` remains an optional RTX-40/50 bundle.
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -625,7 +631,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=291`) — change both together, otherwise the browser
+  `web\index.html` (`?v=292`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -642,4 +648,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 291** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 292** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

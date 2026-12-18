@@ -311,7 +311,7 @@
       }
     },
     "engine": {
-      "profile": "avtr1",
+      "profile": "avtr1-win",
       "profiles": {
         "sadtalker": {
           "type": "sadtalker",
@@ -339,6 +339,13 @@
           "type": "avtr1",
           "url": "http://127.0.0.1:8798",
           "wsl_distro": "Ubuntu",
+          "background": "plain_white",
+          "timeout_s": 300,
+          "prewarm": false
+        },
+        "avtr1-win": {
+          "type": "avtr1-win",
+          "url": "http://127.0.0.1:8799",
           "background": "plain_white",
           "timeout_s": 300,
           "prewarm": false

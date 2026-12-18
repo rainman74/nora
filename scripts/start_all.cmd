@@ -18,6 +18,17 @@ if exist "%PYW%" (
 )
 echo [Nora] Starting worker (8790) and server (8765/8443)...
 set "BRIDGE_RC=0"
+set "AVTR1_WIN_RC=0"
+if not exist "%NORA_ROOT%\server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine" goto :try_avtr1_wsl
+:start_avtr1_win
+if not exist "%NORA_ROOT%\venv\Scripts\python.exe" goto :no_avtr1
+if not exist "%NORA_ROOT%\server\avtr1_bridge\server.py" goto :no_avtr1
+echo [Nora] Starting native AVTR-1 bridge (8799)...
+call "%~dp0start_avtr1_win.cmd"
+set "AVTR1_WIN_RC=%ERRORLEVEL%"
+if not "%AVTR1_WIN_RC%"=="0" echo [Nora] WARNING: native AVTR-1 bridge did not start (exit %AVTR1_WIN_RC%).
+goto :after_avtr1
+:try_avtr1_wsl
 if not exist "%NORA_ROOT%\server\avtr-1\.tools\bin\pixi" goto :no_avtr1
 if not exist "%NORA_ROOT%\server\avtr1_bridge\server.py" goto :no_avtr1
 echo [Nora] Starting AVTR-1 bridge in WSL2 (8798)...
@@ -26,9 +37,10 @@ set "BRIDGE_RC=%ERRORLEVEL%"
 if not "%BRIDGE_RC%"=="0" echo [Nora] WARNING: AVTR-1 WSL bridge did not start (exit %BRIDGE_RC%).
 goto :after_avtr1
 :no_avtr1
-echo [Nora] AVTR-1 not installed - skipping WSL bridge.
+echo [Nora] AVTR-1 not installed - skipping bridge.
 :after_avtr1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0wait_ready.ps1"
 if errorlevel 1 exit /b %ERRORLEVEL%
 if not "%BRIDGE_RC%"=="0" exit /b %BRIDGE_RC%
+if not "%AVTR1_WIN_RC%"=="0" exit /b %AVTR1_WIN_RC%
 endlocal

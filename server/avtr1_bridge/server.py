@@ -15,6 +15,7 @@ import gc
 import hashlib
 import os
 import re
+import sys
 import threading
 import time
 import uuid
@@ -31,10 +32,33 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[2]
-os.environ.setdefault("AVTR1_LOCAL_STORAGE", str(ROOT / "models" / "avtr-1"))
-# Caches are part of the AVTR runtime tree under the Nora folder, not ~/.cache.
-os.environ.setdefault("XDG_CACHE_HOME", str(ROOT / "server" / "avtr-1" / ".cache"))
-os.environ.setdefault("HF_HOME", str(ROOT / "server" / "avtr-1" / ".cache" / "huggingface"))
+if os.name == "nt":
+    AVTR1_REPO = ROOT / "server" / "avtr-1-win"
+    os.environ.setdefault("AVTR1_LOCAL_STORAGE", str(AVTR1_REPO / "artifacts"))
+    os.environ.setdefault("AVTR1_ENGINE_BUNDLE", "sm86")
+    os.environ.setdefault("XDG_CACHE_HOME", str(AVTR1_REPO / ".cache"))
+    os.environ.setdefault("HF_HOME", str(AVTR1_REPO / ".cache" / "huggingface"))
+    # Make the shared venv's TensorRT/CUDA-13/cuDNN DLLs discoverable before
+    # onnxruntime-gpu creates its CUDA execution provider.
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    try:
+        import nora_paths  # noqa: PLC0415
+        nora_paths.enable_tensorrt()
+        # onnxruntime-gpu 1.32 probes the plugin-EP registry before using the
+        # built-in CUDAExecutionProvider and logs a spurious "No registered
+        # plugin EP device" warning on Windows. Sessions still report CUDA as
+        # their active provider; keep the bridge log focused on real errors.
+        import onnxruntime as ort  # noqa: PLC0415
+        ort.set_default_logger_severity(3)  # ERROR only
+    except Exception:
+        pass
+else:
+    os.environ.setdefault("AVTR1_LOCAL_STORAGE", str(ROOT / "models" / "avtr-1"))
+    # Caches are part of the AVTR runtime tree under the Nora folder, not ~/.cache.
+    os.environ.setdefault("XDG_CACHE_HOME", str(ROOT / "server" / "avtr-1" / ".cache"))
+    os.environ.setdefault("HF_HOME", str(ROOT / "server" / "avtr-1" / ".cache" / "huggingface"))
 
 from avtr1_renderer.avatar_loader import AvatarLoader  # noqa: E402
 from avtr1_renderer.pipeline import Pipeline  # noqa: E402
@@ -42,7 +66,10 @@ from avtr1_renderer.types import Chunk, RenderOptions  # noqa: E402
 
 SAMPLE_RATE = 16_000
 FPS = 25
-CACHE_DIR = Path(os.environ.get("AVTR1_BRIDGE_CACHE", str(ROOT / "server" / "avtr-1" / ".cache" / "bridge")))
+CACHE_DIR = Path(os.environ.get(
+    "AVTR1_BRIDGE_CACHE",
+    str(ROOT / "server" / ("avtr-1-win" if os.name == "nt" else "avtr-1") / ".cache" / "bridge"),
+))
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Nora AVTR-1 bridge")
@@ -62,6 +89,8 @@ class GenerateRequest(BaseModel):
 
 def _to_wsl_path(value: str) -> Path:
     """"D:\\Apps\\..." and "/mnt/d/..." are both accepted from Windows."""
+    if os.name == "nt":
+        return Path(value)
     if value.startswith("/"):
         return Path(value)
     m = re.match(r"^([A-Za-z]):[\\/](.*)$", value)
@@ -327,5 +356,5 @@ if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host="0.0.0.0",
-                port=int(os.environ.get("AVTR1_BRIDGE_PORT", "8798")),
+                port=int(os.environ.get("AVTR1_BRIDGE_PORT", "8799" if os.name == "nt" else "8798")),
                 log_level="info")

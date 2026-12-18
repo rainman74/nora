@@ -22,6 +22,12 @@ if (Test-Bridge) {
     exit 0
 }
 
+$nativeMarker = Join-Path $root 'server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine'
+if (Test-Path -LiteralPath $nativeMarker) {
+    Write-Host '[AVTR-1] Native AVTR-1 is installed - WSL bridge will not be started (use scripts\start_avtr1_win.cmd).'
+    exit 0
+}
+
 try {
     if ($root.Length -lt 3 -or $root.Substring(1,1) -ne ':') { throw "Nora path is not on a Windows drive: $root" }
     $drive = $root.Substring(0,1).ToLowerInvariant()

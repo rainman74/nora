@@ -79,7 +79,7 @@ echo [dry-run] 3/6 Models, source trees and TensorRT caches: scripts\install_mod
 echo [dry-run] 4/6 Import the local CA: scripts\trust_ca.cmd
 echo [dry-run] 5/6 LAN firewall rules: scripts\open_firewall.cmd
 if "%INSTALL_AVTR%"=="1" echo [dry-run] Optional: scripts\install_avtr1_wsl.cmd (WSL2/Ubuntu, AVTR-1)
-if "%INSTALL_AVTR_WIN%"=="1" echo [dry-run] Optional: scripts\install_avtr1_win.cmd (native Windows, AVTR-1-win AMPERE_PLUS)
+if "%INSTALL_AVTR_WIN%"=="1" echo [dry-run] Optional: scripts\install_avtr1_win.cmd (native Windows, AVTR-1-win sm86)
 echo [dry-run] 6/6 Read-only checks and the start command
 
 :checks
@@ -120,6 +120,6 @@ echo   - see AVTR1_INSTALL.md for the complete validated guide
 echo.
 echo Optional native AVTR-1-win prerequisites:
 echo   - Windows x64 with NVIDIA GPU, Git LFS and the shared Nora venv
-echo   - uses the AMPERE_PLUS engine bundle; no WSL2 or HuggingFace token required
+echo   - uses the sm86 engine bundle by default; AMPERE_PLUS is optional for RTX 40/50
 echo   - see AVTR1_INSTALL.md for details
 exit /b 0

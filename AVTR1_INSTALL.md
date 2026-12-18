@@ -15,7 +15,8 @@ Ohne `avtr1` bleibt `1st_install_all.cmd` unverändert. Die Hilfe gibt es mit `s
 **Nativer Windows-Pfad `avtr1-win` (getrennt vom WSL-Profil `avtr1`):**
 `scripts\1st_install_all.cmd avtr1-win` bzw.
 `scripts\install_avtr1_win.cmd` aktualisiert `server\avtr-1-win`, nutzt das
-vorhandene gemeinsame Nora-`venv` und validiert das **AMPERE_PLUS**-Bundle.
+vorhandene gemeinsame Nora-`venv` und validiert das native **sm86**-Bundle
+(`AMPERE_PLUS` bleibt als optionales Bundle für RTX 40/50 verfügbar).
 Es ist kein WSL und kein HuggingFace-Token nötig; Modelle, Engines und
 Plugin-DLL kommen per Git LFS aus `rainman74/avtr-1-win`. Der bestehende
 `avtr1`-WSL-Pfad bleibt unverändert. `--dry-run` und `--help` werden

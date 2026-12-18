@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 291
+BUILD = 292
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1741,7 +1741,9 @@ async def _poll_avtr1_progress(job: dict, url: str, bridge_job_id: str) -> None:
 
 async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
                        profile: dict, reference_path: Path | None,
-                       job: dict) -> Path:
+                       job: dict, *, out_name: str = "avtr1.mp4",
+                       job_suffix: str = "avtr1",
+                       default_url: str = "http://127.0.0.1:8798") -> Path:
     """Render one Nora video job through the AVTR-1 bridge in WSL2.
 
     The bridge receives the current browser canvas reference, so every device
@@ -1751,9 +1753,9 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
     """
     if reference_path is None or not Path(reference_path).is_file():
         raise RuntimeError("AVTR-1 needs the current browser reference image")
-    url = str(profile.get("url") or "http://127.0.0.1:8798").rstrip("/")
-    bridge_job_id = f"{job_id}_avtr1"
-    out_path = outdir / "avtr1.mp4"
+    url = str(profile.get("url") or default_url).rstrip("/")
+    bridge_job_id = f"{job_id}_{job_suffix}"
+    out_path = outdir / out_name
     payload = {
         "job_id": bridge_job_id,
         "wav": str(wav_path),
@@ -1859,6 +1861,11 @@ async def video_worker(job_id: str, text: str) -> None:
             elif engine == "avtr1":
                 candidate = await render_avtr1(
                     job_id, wav_path, outdir, _eng_prof, reference_path, job)
+            elif engine == "avtr1-win":
+                candidate = await render_avtr1(
+                    job_id, wav_path, outdir, _eng_prof, reference_path, job,
+                    out_name="avtr1-win.mp4", job_suffix="avtr1_win",
+                    default_url="http://127.0.0.1:8799")
             else:
                 # SadTalker has no HTTP progress callback; its tqdm bars go to
                 # logs/sadtalker.out. Read only the part written after this job
