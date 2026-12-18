@@ -62,6 +62,7 @@ html, body {
 }
 
 .name { font-size: 17px; letter-spacing: 0.3px; font-weight: 600; }
+.brand .name[data-tip] { position: relative; cursor: help; }
 .tag {
   font-size: 11px; color: var(--dim); text-transform: uppercase;
   letter-spacing: 1.1px; border: 1px solid var(--line);
@@ -159,10 +160,10 @@ a.tag:hover { color: var(--text); border-color: var(--dim); }
 
 /* consistent tooltips instead of the browser's unreliable native title delay */
 .controls button { position: relative; }
+.brand .name[data-tip]::after,
 .controls button[data-tip]::after {
   content: attr(data-tip);
-  position: absolute; left: 50%; bottom: calc(100% + 10px);
-  transform: translate(-50%, 4px);
+  position: absolute;
   padding: 6px 9px; border-radius: 8px;
   background: #12141c; border: 1px solid var(--line);
   color: var(--text); font-size: 12px; line-height: 1.1;
@@ -172,13 +173,28 @@ a.tag:hover { color: var(--text); border-color: var(--dim); }
   z-index: 60;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
+.controls button[data-tip]::after {
+  left: 50%; bottom: calc(100% + 10px);
+  transform: translate(-50%, 4px);
+}
+.brand .name[data-tip]::after {
+  left: 0; top: calc(100% + 10px);
+  transform: translate(0, -4px);
+  text-align: left;
+}
 @media (hover: hover) and (pointer: fine) {
   .controls button[data-tip]:hover::after {
     opacity: 1; visibility: visible; transform: translate(-50%, 0);
   }
+  .brand .name[data-tip]:hover::after {
+    opacity: 1; visibility: visible; transform: translate(0, 0);
+  }
 }
 .controls button[data-tip]:focus-visible::after {
   opacity: 1; visibility: visible; transform: translate(-50%, 0);
+}
+.brand .name[data-tip]:focus-visible::after {
+  opacity: 1; visibility: visible; transform: translate(0, 0);
 }
 
 .mic {

@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 292
+BUILD = 293
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -438,9 +438,9 @@ STT_VAD_MODEL = str(resolve_path(STT_NODE.get("vad_model") or
 STT_GUARD = bool(STT_NODE.get("guard", False))
 
 
-def _whisper_model_path(profile: dict) -> str:
+def _whisper_model_path(profile: dict, override: str | None = None) -> str:
     models = profile.get("whisper_models") or {}
-    choice = profile.get("whisper_model")
+    choice = override if override else profile.get("whisper_model")
     if isinstance(models, dict) and choice in models:
         choice = models[choice]
     return str(resolve_path(choice or "../models/whisper/ggml-small-q5_1.bin"))
@@ -452,12 +452,21 @@ WHISPER_SERVER_EXE = str(resolve_path(
 WHISPER_SERVER_PORT = int(STT_NODE.get("whisper_server_port") or 8796)
 WHISPER_SERVER_URL = f"http://127.0.0.1:{WHISPER_SERVER_PORT}"
 STT_PREWARM = bool(STT_NODE.get("prewarm", True))
-WHISPER_MODEL = _whisper_model_path(STT_LOCAL)
+WHISPER_MODEL = _whisper_model_path(STT_LOCAL, STT_NODE.get("whisper_model"))
 STT_LOCAL_MODEL_NAME = Path(WHISPER_MODEL).stem
 STT_LANGUAGE = str(STT.get("language") or CFG["stt"].get("language") or "de")
 STT_LOCAL_LANGUAGE = str(STT_LOCAL.get("language") or STT_LANGUAGE or "de")
 _STT_GROQ_SKIP_UNTIL = 0.0
 _STT_GROQ_COOLDOWN_S = 300.0
+
+
+def _active_stt_name() -> str:
+    """Configured STT profile, or local fallback while Groq is cooling down."""
+    if (STT_BACKEND == "groq" and _STT_GROQ_SKIP_UNTIL
+            and time.time() < _STT_GROQ_SKIP_UNTIL):
+        return STT_LOCAL_NAME
+    return STT_NAME
+
 
 _WHISPER_SERVER_PROC: asyncio.subprocess.Process | None = None
 _WHISPER_SERVER_READY = False
@@ -1287,13 +1296,11 @@ SETUP_HTML = """<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <title>__AVATAR_NAME__ - Zertifikat installieren</title>
 <style>body{font-family:system-ui,sans-serif;background:#0a0b10;color:#e9ecf5;margin:0;padding:56px 24px 24px;line-height:1.6}
 .build{position:fixed;top:16px;right:20px;font-size:12px;color:#8d93a8;font-variant-numeric:tabular-nums}
-.engine-info{position:fixed;top:34px;right:20px;font-size:11px;color:#8d93a8;font-variant-numeric:tabular-nums;white-space:nowrap}
 .back{position:fixed;top:16px;left:20px;font-size:12px;color:#8d93a8;text-decoration:underline;font-variant-numeric:tabular-nums}
 h1{font-size:20px}h2{font-size:15px;margin-top:26px;color:#aab3cc}a.button{display:inline-block;margin:14px 0;padding:14px 22px;
 border-radius:12px;background:#7aa2ff;color:#0a0b10;text-decoration:none;font-weight:600}code{background:#171b26;padding:2px 6px;border-radius:5px}
 ol{padding-left:20px}li{margin-bottom:8px}</style></head><body>
 <div class="build">Build __BUILD__</div>
-<div class="engine-info" id="engineInfo"></div>
 <a class="back" href="/">Zur&uuml;ck zu __AVATAR_NAME__</a>
 <h1>__AVATAR_NAME__ auf diesem Ger&auml;t freischalten</h1>
 <p>Ein Browser gibt Mikrofon und Webcam nur auf einer sicheren Verbindung frei. Daf&uuml;r braucht dieses
@@ -1326,14 +1333,6 @@ Sicherheit, Zertifikatsverwaltung, CA-Zertifikate, Eintrag l&ouml;schen.</li></o
 <li>Damit ist auch das Zertifikatsvertrauen (Allgemein, Info, Zertifikatsvertrauen) entfernt.</li></ol>
 <p style="color:#8d93a8;font-size:13px">Ohne Zertifikat funktioniert die Seite &uuml;ber http weiter,
 nur Mikrofon und Webcam bleiben gesperrt.</p>
-<script>
-fetch('/api/health').then(function(r){return r.json();}).then(function(j){
-  var el=document.getElementById('engineInfo');
-  if(!el) return;
-  var parts=[j.voice, j.rate!=null ? j.rate+' Hz' : '', 'stt '+(j.stt||'?'), j.lipsync||'?', j.enhancer||'?'];
-  el.textContent=parts.filter(Boolean).join(' · ');
-}).catch(function(){});
-</script>
 </body></html>"""
 
 
@@ -2213,7 +2212,7 @@ async def health() -> JSONResponse:
         "llm": CFG["llm"]["model"],
         "groq_key": bool(GROQ_KEY),
         "llm_key": bool(LLM_KEY),
-        "stt": STT_NAME,
+        "stt": _active_stt_name(),
         "stt_backend": STT_BACKEND,
         "stt_local_model": STT_LOCAL_MODEL_NAME,
         "stt_prewarm": STT_PREWARM,

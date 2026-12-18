@@ -1,11 +1,21 @@
-# Models: only these three stay local; the other model folders are
-# tracked through Git LFS (see .gitattributes).
+# Models: latent-sync and SadTalker stay local; Whisper fallback model + VAD
+# and the AVTR-1 bundles are tracked through Git LFS (see .gitattributes).
 models/latentsync/
 models/sadtalker/
-models/whisper/
-models/avtr-1/
-server/avtr-1/
-server/avtr-1-win/
+models/whisper/*
+!models/whisper/whisper-large-v3-turbo
+!models/whisper/ggml-silero-v6.2.0.bin
+
+# AVTR-1 sources, models and native bundle are part of the online repo.
+# Only generated local runtimes/caches and nested Git metadata stay local.
+server/avtr-1/.cache/
+server/avtr-1/.pixi/
+server/avtr-1/.tools/
+server/avtr-1/.wsl-home/
+server/avtr-1/.git/
+server/avtr-1-win/.cache/
+server/avtr-1-win/.git/
+server/avtr-1-win/tests/.tmp/
 
 # Certificates / keys
 .env*

@@ -23,14 +23,12 @@ if ! command -v git >/dev/null 2>&1; then echo "[AVTR-1] git fehlt in WSL"; exit
 if ! command -v nvidia-smi >/dev/null 2>&1; then echo "[AVTR-1] nvidia-smi fehlt - GPU-Passthrough pruefen"; exit 2; fi
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
-if [ ! -d "$TARGET/.git" ]; then
-  if [ "$DRY_RUN" = "1" ]; then
-    echo "[dry-run] git clone https://github.com/avaturn-live/avtr-1.git $TARGET"
-    exit 0
-  fi
-  mkdir -p "$(dirname "$TARGET")"
-  git clone https://github.com/avaturn-live/avtr-1.git "$TARGET"
+if [ ! -f "$TARGET/src/avtr1_renderer/pipeline.py" ]; then
+  echo "[AVTR-1] Bundled source missing: $TARGET/src/avtr1_renderer/pipeline.py" >&2
+  echo "[AVTR-1] Run git lfs pull in the Nora checkout so server/avtr-1 is materialized." >&2
+  exit 1
 fi
+echo "[AVTR-1] using repository-bundled source in $TARGET"
 mkdir -p "$NORA_ROOT/logs" "$STORAGE" "$TARGET/.tools/bin" "$TARGET/.cache/bridge"
 
 if [ ! -x "$TARGET/.tools/bin/pixi" ]; then
@@ -49,19 +47,18 @@ echo "[AVTR-1] pixi:     $($PIXI --version)"
 cd "$TARGET"
 if [ "$DRY_RUN" = "1" ]; then
   echo "[dry-run] pixi install in $TARGET"
-  echo "[dry-run] pixi run python scripts/download_artifacts.py (needs HF_TOKEN + granted access)"
+  echo "[dry-run] validate repository-bundled models in $STORAGE"
   echo "[dry-run] pixi run build-trt-engines (only if engines are missing)"
   exit 0
 fi
 "$PIXI" install
 
-if [ -z "${HF_TOKEN:-}" ]; then
-  echo "[AVTR-1] HF_TOKEN fehlt. Auf HuggingFace muss der Zugriff auf avaturn-live/avtr-1 freigegeben sein." >&2
-  echo "[AVTR-1] Token als Windows-Umgebungsvariable HF_TOKEN setzen und Installer wiederholen." >&2
-  exit 2
+if [ ! -s "$STORAGE/main/avtr1_normalizer.safetensors" ]; then
+  echo "[AVTR-1] Bundled models missing: $STORAGE/main/avtr1_normalizer.safetensors" >&2
+  echo "[AVTR-1] Run git lfs pull in the Nora checkout so models/avtr-1 is materialized." >&2
+  exit 1
 fi
-# Direct downloader: the pixi task 'download' would start the interactive hf-login task.
-"$PIXI" run python scripts/download_artifacts.py
+echo "[AVTR-1] using repository-bundled models in $STORAGE - skipping HuggingFace download"
 
 ROOT_MAIN="$STORAGE/main"
 ENGINES=(

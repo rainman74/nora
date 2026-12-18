@@ -45,6 +45,7 @@
     dot: document.getElementById("statusDot"),
     metrics: document.getElementById("metrics"),
     stats: document.getElementById("stats"),
+    name: document.getElementById("avatarName"),
     mic: document.getElementById("micBtn"),
     mute: document.getElementById("muteBtn"),
     videoBtn: document.getElementById("videoBtn"),
@@ -143,6 +144,7 @@
 
   function metrics(text) {
     if (els.metrics) els.metrics.textContent = text;
+    if (els.name) setTip(els.name, text, avatarName());
   }
 
   function stat(text) {
@@ -1538,10 +1540,10 @@
   setInterval(() => {
     if (!document.hidden) fetch("/api/video/ping").catch(() => {});
   }, 20000);
-  // The worker may still be loading when the page opens right after a restart.
-  // Refresh a transient "offline" status instead of leaving it stale forever.
+  // Refresh transient worker/provider state. This also updates the avatar-name
+  // tooltip when STT falls back from Groq to local Whisper (or recovers).
   setInterval(() => {
-    if (!document.hidden && lastHealth && lastHealth.lipsync === "offline") health();
+    if (!document.hidden) health();
   }, 4000);
   window.addEventListener("pagehide", () => {
     stopVision();

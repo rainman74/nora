@@ -9,3 +9,8 @@ models/voices/** filter=lfs diff=lfs merge=lfs -text
 models/wav2lip/** filter=lfs diff=lfs merge=lfs -text
 server/whisper/*.dll filter=lfs diff=lfs merge=lfs -text
 server/whisper/*.exe filter=lfs diff=lfs merge=lfs -text
+models/avtr-1/** filter=lfs diff=lfs merge=lfs -text
+models/whisper/whisper-large-v3-turbo filter=lfs diff=lfs merge=lfs -text
+models/whisper/ggml-silero-v6.2.0.bin filter=lfs diff=lfs merge=lfs -text
+server/avtr-1-win/artifacts/** filter=lfs diff=lfs merge=lfs -text
+server/avtr-1-win/artifacts-ampere-plus/** filter=lfs diff=lfs merge=lfs -text

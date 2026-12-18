@@ -8,7 +8,7 @@
     "avatar_name": "Nora",
     "avatar_blur": 0.3,
     "crossfade": true,
-    "crossfade_duration": 500,
+    "crossfade_duration": 1000,
     "android_voice_interrupt": true,
     "android_echo_delay_ms": 300,
     "android_echo_warmup_ms": 600,
@@ -62,7 +62,7 @@
           "large-v3-q5_0": "../models/whisper/ggml-large-v3-q5_0.bin",
           "large-v3-turbo-q5_0": "../models/whisper/ggml-large-v3-turbo-q5_0.bin",
           "large-v3-turbo-q8_0": "../models/whisper/ggml-large-v3-turbo-q8_0.bin",
-          "large-v3-turbo": "../models/whisper/ggml-large-v3-turbo.bin",
+          "large-v3-turbo": "../models/whisper/whisper-large-v3-turbo",
           "large-v3": "../models/whisper/ggml-large-v3.bin",
           "medium-q5_0": "../models/whisper/ggml-medium-q5_0.bin",
           "medium-q8_0": "../models/whisper/ggml-medium-q8_0.bin",
@@ -82,12 +82,13 @@
         "language": "de"
       }
     },
-    "vad_silence_ms": 750,
     "fallback_profile": "whisper",
     "prewarm": true,
     "whisper_server_port": 8796,
+    "whisper_model": "../models/whisper/whisper-large-v3-turbo",
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
+    "vad_silence_ms": 750,
     "guard": true
   },
   "tts": {

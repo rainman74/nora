@@ -5,7 +5,7 @@ function Show-Usage {
 Usage: scripts\install_avtr1_win.ps1 [options]
 
 Prepares the native Windows AVTR-1 runtime for Nora:
-  - updates the public avtr-1-win repository and its Git LFS bundle
+  - uses the AVTR-1-win source, model and engine bundle shipped in this Nora repo
   - ensures the AVTR-1 helper packages exist in the shared Nora venv
   - installs the AVTR-1 Windows package in editable mode
   - validates the sm86 standard engine bundle and loads the native pipeline
@@ -38,7 +38,6 @@ foreach ($arg in $args) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $target = Join-Path $root 'server\avtr-1-win'
 $sharedPython = Join-Path $root 'venv\Scripts\python.exe'
-$repoUrl = 'https://github.com/rainman74/avtr-1-win.git'
 $engineRoot = Join-Path $target 'artifacts\main'
 $engines = @(
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\decoder_b5_fp32.engine'),
@@ -130,44 +129,19 @@ if ($missingModules) {
     Write-Host '[AVTR-1-win] Helper packages already present in shared venv.'
 }
 
-# Clone or fast-forward the public standalone repo.  Refuse to overwrite local
-# modifications; the installer is intentionally non-destructive.
-if (Test-Path -LiteralPath $target) {
-    if (-not (Test-Path -LiteralPath (Join-Path $target '.git'))) {
-        Write-Host "[AVTR-1-win] Target exists but is not a git checkout: $target"
-        exit 1
-    }
-    $dirty = (& git.exe -C $target status --porcelain) -join "`n"
-    if ($dirty.Trim() -and -not $dryRun) {
-        Write-Host "[AVTR-1-win] Target checkout has local changes; refusing to update: $target"
-        exit 1
-    }
+# The source and full offline bundle are part of Nora's Git repository/LFS.
+# Do not clone or mutate a nested standalone checkout here.
+$sourceMarker = Join-Path $target 'src\avtr1_renderer\pipeline.py'
+if (-not (Test-Path -LiteralPath $sourceMarker)) {
     if ($dryRun) {
-        Write-Host "[dry-run] git -C `"$target`" fetch origin main; merge --ff-only origin/main; git lfs pull"
+        Write-Host "[dry-run] AVTR-1-win bundle missing at $target; would need git lfs pull in the Nora checkout"
     } else {
-        & git.exe -C $target lfs install --local
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & git.exe -C $target fetch origin main
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & git.exe -C $target merge --ff-only origin/main
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host '[AVTR-1-win] Could not fast-forward the checkout. Resolve local/remote history first.'
-            exit 1
-        }
-        & git.exe -C $target lfs pull
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Host "[AVTR-1-win] Bundled AVTR-1-win source missing: $sourceMarker"
+        Write-Host "[AVTR-1-win] Run git lfs pull in the Nora checkout (and make sure server/avtr-1-win is present)."
+        exit 1
     }
 } else {
-    if ($dryRun) {
-        Write-Host "[dry-run] git clone $repoUrl `"$target`"; git -C `"$target`" lfs pull"
-    } else {
-        & git.exe clone $repoUrl $target
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & git.exe -C $target lfs install --local
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & git.exe -C $target lfs pull
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
+    Write-Host "[AVTR-1-win] Using repository-bundled AVTR-1-win source and artifacts."
 }
 
 if ($dryRun) {
@@ -180,14 +154,19 @@ if ($dryRun) {
 
 $missingFiles = @()
 foreach ($path in @($engines) + @($sharedFiles)) {
-    if (-not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -le 0) {
+    $isMissing = -not (Test-Path -LiteralPath $path) -or (Get-Item -LiteralPath $path).Length -le 0
+    if (-not $isMissing -and (Get-Item -LiteralPath $path).Length -le 1024) {
+        $head = & $sharedPython -c "from pathlib import Path; print(Path(r'$path').read_bytes()[:48].decode('ascii','ignore'), end='')" 2>$null
+        if (([string]$head).Trim().StartsWith('version https://git-lfs.github.com/spec/v1')) { $isMissing = $true }
+    }
+    if ($isMissing) {
         $missingFiles += $path
     }
 }
 if ($missingFiles.Count -gt 0) {
     Write-Host '[AVTR-1-win] Missing or empty runtime files:'
     $missingFiles | ForEach-Object { Write-Host "  $_" }
-    Write-Host '[AVTR-1-win] Run git lfs pull in the target checkout.'
+    Write-Host '[AVTR-1-win] Run git lfs pull in the Nora checkout.'
     exit 1
 }
 
