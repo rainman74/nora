@@ -143,6 +143,12 @@ operation and configuration, and `licenses/README.md` for licensing.
   before permission, the default stream's actual track label is inspected and
   replaced with a physical device when needed. Android keeps its existing
   processing-off behavior.
+- **Silent STT guard + label (Build 317):** WAV input in `stt_from_bytes` is
+  inspected before any provider call; PCM16 files without voice energy
+  (RMS < 250 or peak < 900) or shorter than 0.2 s return `""` without calling
+  Groq/Whisper, preventing "Vielen Dank." hallucinations. Video replies are now
+  always logged/prefixed as `Nora:` (never `Nora (Video):`), regardless of the
+  video setting.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -345,8 +351,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 316** (`server\app.py`, `web\index.html`), tag
-  `build-316`; build changes bump both files.
+- Current build: **Build 317** (`server\app.py`, `web\index.html`), tag
+  `build-317`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

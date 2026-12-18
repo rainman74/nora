@@ -14,6 +14,7 @@ Endpoints:
 from __future__ import annotations
 
 import asyncio
+import audioop
 import base64
 import io
 import json
@@ -416,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 316
+BUILD = 317
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -746,6 +747,9 @@ async def stt_local(data: bytes, mime: str, filename: str) -> str:
 
 async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
     global _STT_GROQ_SKIP_UNTIL
+    if _wav_has_speech(data) is False:
+        STATS["stt_skipped_silence"] = int(STATS.get("stt_skipped_silence") or 0) + 1
+        return ""
     if STT_BACKEND == "groq":
         local_ready = Path(WHISPER_SERVER_EXE).exists() and bool(_whisper_model_candidates())
         if local_ready and time.time() < _STT_GROQ_SKIP_UNTIL:
@@ -821,6 +825,29 @@ def _wav_bytes_from_pcm16(pcm: bytes, rate: int) -> bytes:
         wav.setframerate(int(rate or 16000))
         wav.writeframes(pcm)
     return out.getvalue()
+
+
+def _wav_has_speech(data: bytes) -> bool | None:
+    """Return False for silent/too-short PCM16 WAV, None if not inspectable.
+
+    Whisper/Groq frequently hallucinate "Vielen Dank." from silence. Check PCM
+    energy before sending a WAV to any STT provider.
+    """
+    try:
+        if not data.startswith(b"RIFF") or data[8:12] != b"WAVE":
+            return None
+        with wave.open(io.BytesIO(data), "rb") as wav:
+            if wav.getsampwidth() != 2:
+                return None
+            rate = wav.getframerate()
+            channels = wav.getnchannels()
+            frames = wav.readframes(wav.getnframes())
+        duration = len(frames) / (2 * max(1, channels) * max(1, rate))
+        if duration < 0.20 or len(frames) < 4:
+            return False
+        return audioop.rms(frames, 2) >= 250 and audioop.max(frames, 2) >= 900
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _stt_guard(text: str) -> str:

@@ -934,7 +934,7 @@
     });
     if (window.noraAvatar) window.noraAvatar.unfreeze();
     if (reply) {
-      log(reply, `${avatarName()} (Video):`);
+      log(reply, `${avatarName()}:`);
       caption(reply);
     }
   }
