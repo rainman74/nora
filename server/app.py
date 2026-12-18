@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 290
+BUILD = 291
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -404,7 +404,26 @@ TURN_TIMING_KEYS = (
 
 PERSONA = (CFG.get("llm") or {}).get("persona") or CFG.get("persona") or ""
 CHAT_HISTORY: list[dict[str, str]] = []
-MAX_HISTORY = 12
+_HISTORY_CFG = (CFG.get("llm") or {}).get("history") or {}
+if not isinstance(_HISTORY_CFG, dict):
+    _HISTORY_CFG = {}
+
+
+def _history_int(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        value = int(_HISTORY_CFG.get(name, default))
+    except (TypeError, ValueError):
+        value = default
+    return max(minimum, value)
+
+
+# store_turns limits the in-memory recording; recent_turns is the maximum
+# number of complete question/answer pairs sent to the LLM.  The latter was
+# accidentally the same 12-entry window used for storage, leaving only six
+# effective exchanges in the prompt.
+HISTORY_STORE_TURNS = _history_int("store_turns", 300)
+HISTORY_RECENT_TURNS = _history_int("recent_turns", 300)
+HISTORY_MAX_TOKENS = _history_int("max_context_tokens", 64000, minimum=1000)
 
 
 STT_NODE = CFG.get("stt") or {}
@@ -695,6 +714,39 @@ def _stt_guard(text: str) -> str:
     return " ".join(markers)
 
 
+def _estimate_tokens(text: str) -> int:
+    """Conservative local approximation; no tokenizer service is required."""
+    return max(1, (len(text) + 2) // 3)
+
+
+def _history_context(max_tokens: int | None = None) -> list[dict[str, str]]:
+    """Return the newest complete question/answer pairs within both limits.
+
+    ``store_turns`` only bounds CHAT_HISTORY retention.  The prompt window is
+    independently capped by ``recent_turns`` and a conservative character
+    budget so long answers cannot grow the request without bound.
+    """
+    if max_tokens is None:
+        max_tokens = HISTORY_MAX_TOKENS
+    pairs: list[list[dict[str, str]]] = []
+    used = 0
+    for i in range(len(CHAT_HISTORY) - 2, -1, -2):
+        pair = CHAT_HISTORY[i:i + 2]
+        if len(pair) != 2 or pair[0].get("role") != "user" or pair[1].get("role") != "assistant":
+            break
+        cost = sum(_estimate_tokens(str(m.get("content") or "")) + 4 for m in pair)
+        if pairs and used + cost > max_tokens:
+            break
+        if len(pairs) >= HISTORY_RECENT_TURNS:
+            break
+        pairs.append(pair)
+        used += cost
+    selected: list[dict[str, str]] = []
+    for pair in reversed(pairs):
+        selected.extend(pair)
+    return selected
+
+
 def llm_messages(user_text: str, extra_persona: str = "",
                  image: str | None = None) -> list[dict]:
     from datetime import datetime
@@ -709,9 +761,13 @@ def llm_messages(user_text: str, extra_persona: str = "",
                    "beschreibe es nicht ungefragt. Antworte weiterhin kurz in gesprochener Sprache.")
     if extra_persona:
         system += "\n\n" + extra_persona
-    msgs = [{"role": "system", "content": system}]
-    msgs.extend(CHAT_HISTORY[-MAX_HISTORY:])
     timed_user_text = f"{user_text}\n\nAktuelles Datum und Uhrzeit: {stamp}."
+    reserve = _estimate_tokens(system) + _estimate_tokens(timed_user_text) + int(
+        (CFG.get("llm") or {}).get("max_tokens") or 240
+    ) + 64
+    history_budget = max(0, HISTORY_MAX_TOKENS - reserve)
+    msgs = [{"role": "system", "content": system}]
+    msgs.extend(_history_context(history_budget))
     if image:
         msgs.append({"role": "user", "content": [
             {"type": "text", "text": timed_user_text},
@@ -991,7 +1047,7 @@ async def lipsync(pcm: bytes, progress_cb=None,
 def _remember_turn(user_text: str, assistant: str) -> None:
     CHAT_HISTORY.append({"role": "user", "content": user_text})
     CHAT_HISTORY.append({"role": "assistant", "content": assistant})
-    del CHAT_HISTORY[:-MAX_HISTORY * 2]
+    del CHAT_HISTORY[:-HISTORY_STORE_TURNS * 2]
 
 
 async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",

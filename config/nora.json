@@ -23,6 +23,11 @@
     "model": "deepseek-flash",
     "temperature": 0.75,
     "max_tokens": 220,
+    "history": {
+      "store_turns": 300,
+      "recent_turns": 300,
+      "max_context_tokens": 64000
+    },
     "extra_body": {
       "thinking": {
         "type": "disabled"

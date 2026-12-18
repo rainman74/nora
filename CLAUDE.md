@@ -60,6 +60,11 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 - **LLM:** DeepSeek, model `deepseek-flash`, secrets file
   `llm.secrets_file` (the local `.env` with API keys).
+- **Conversation memory:** `llm.history` has independent limits:
+  `store_turns: 300`, `recent_turns: 300` (complete question/answer pairs),
+  `max_context_tokens: 64000` (conservative prompt budget including system,
+  current question and output reserve). History is trimmed in complete pairs
+  by the token budget; it is still in-memory only (lost on server restart).
 - **Avatar name:** `ui.avatar_name: Nora` (window title, header, log labels and setup page).
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local model

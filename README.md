@@ -528,6 +528,7 @@ for single-user access.
 | `lipsync.profiles.wav2lip.mouth_width` / `wav2lip-hq.mouth_width` | Horizontal mouth scale (`wav2lip` 0.93, `wav2lip-hq` 0.88); base mouth width 154 px, measured 153–154 px; overridable per enhancer |
 | `lipsync.profiles.wav2lip.lip_match` / `wav2lip-hq.lip_match` | 0–1: matches the **lip color/texture** of the Wav2Lip patch to the base (Lab mean/spread of the lips, target = base with `ui.avatar_blur`); teeth, skin and mouth movement stay unchanged. Default 0, active 1.0; needs HDTR landmarks; overridable per enhancer |
 | `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to the `.env` with API keys |
+| `llm.history` | Conversation memory: `store_turns` (kept turns, 300), `recent_turns` (maximum complete question/answer pairs sent, 300), `max_context_tokens` (conservative total prompt budget including system, current question and output reserve; 64000). Older turns are dropped in complete pairs when the token budget is reached; images are not kept in history |
 | `lipsync.profile`, `lipsync.profiles` | Model profiles: `architecture`, `model` (ONNX), `a_alpha` (256 only; patched into an ONNX copy if needed), optional `checkpoint` |
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
@@ -614,7 +615,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=290`) — change both together, otherwise the browser
+  `web\index.html` (`?v=291`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -631,4 +632,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 290** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 291** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
