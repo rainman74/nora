@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 307
+BUILD = 308
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -538,7 +538,7 @@ WHISPER_SERVER_EXE = str(resolve_path(
     "../server/whisper/whisper-server.exe"))
 WHISPER_SERVER_PORT = int(STT_NODE.get("whisper_server_port") or 8796)
 WHISPER_SERVER_URL = f"http://127.0.0.1:{WHISPER_SERVER_PORT}"
-STT_PREWARM = bool(STT_NODE.get("prewarm", True))
+STT_PREWARM = bool(STT_NODE.get("prewarm", False))
 WHISPER_MODEL = _whisper_model_path(STT_LOCAL, STT_NODE.get("whisper_model"))
 WHISPER_FALLBACK_MODEL = _whisper_model_path(
     STT_LOCAL,
@@ -1985,40 +1985,47 @@ async def video_worker(job_id: str, text: str) -> None:
                             base64.b64encode(vision_path.read_bytes()).decode("ascii"))
         except Exception:  # noqa: BLE001
             vision_image = None
-    async with VIDEO_LOCK:
-        t0 = time.perf_counter()
-        try:
-            job["status"] = "thinking"
-            job["progress"] = 5
-            segments: list[dict] = []
+    t0 = time.perf_counter()
+    try:
+        job["status"] = "thinking"
+        job["progress"] = 5
+        segments: list[dict] = []
 
-            async def collect(msg: dict) -> None:
-                if msg.get("type") == "segment":
-                    segments.append(msg)
+        async def collect(msg: dict) -> None:
+            if msg.get("type") == "segment":
+                segments.append(msg)
 
-            async def sink(_chunk: bytes) -> None:
-                return None
+        async def sink(_chunk: bytes) -> None:
+            return None
 
-            _eng_name, _eng_prof = video_engine()
-            engine = str(_eng_prof.get("type") or _eng_name).lower()
-            reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
-                                   image=vision_image, tts=False)
-            # one single Piper run for the whole answer: the per-sentence fragments
-            # are fine for streaming playback but produce uneven audio in a video
-            pcm = bytearray()
-            async for chunk in tts_stream(reply):
-                pcm.extend(chunk)
-            pcm = await stretch_audio(bytes(pcm))
-            if not pcm:
-                raise RuntimeError("no audio generated")
-            job["reply"] = reply
+        _eng_name, _eng_prof = video_engine()
+        engine = str(_eng_prof.get("type") or _eng_name).lower()
+        reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
+                               image=vision_image, tts=False)
+        if job.get("cancelled"):
+            raise RuntimeError("cancelled by newer video turn")
+        # one single Piper run for the whole answer: the per-sentence fragments
+        # are fine for streaming playback but produce uneven audio in a video
+        pcm = bytearray()
+        async for chunk in tts_stream(reply):
+            pcm.extend(chunk)
+        pcm = await stretch_audio(bytes(pcm))
+        if not pcm:
+            raise RuntimeError("no audio generated")
+        job["reply"] = reply
 
-            wav_path = VIDEO_DIR / f"{job_id}.wav"
-            with wave.open(str(wav_path), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(RATE)
-                wf.writeframes(pcm)
+        if job.get("cancelled"):
+            raise RuntimeError("cancelled by newer video turn")
+        wav_path = VIDEO_DIR / f"{job_id}.wav"
+        with wave.open(str(wav_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(RATE)
+            wf.writeframes(pcm)
+
+        async with VIDEO_LOCK:
+            if job.get("cancelled"):
+                raise RuntimeError("cancelled by newer video turn")
 
             job["status"] = "rendering"
             job["audio_s"] = round(len(pcm) / (RATE * 2), 1)
@@ -2086,6 +2093,8 @@ async def video_worker(job_id: str, text: str) -> None:
                         await progress_task
                     except BaseException:  # noqa: BLE001
                         pass
+            if job.get("cancelled"):
+                raise RuntimeError("cancelled by newer video turn")
             job["progress"] = max(int(job.get("progress", 20)), 80)
             if candidate is None or not candidate.exists():
                 raise RuntimeError(f"{engine} did not create a video")
@@ -2171,18 +2180,18 @@ async def video_worker(job_id: str, text: str) -> None:
             job["status"] = "done"
             job["video"] = f"/video/{job_id}.mp4"
             job["seconds"] = round(time.perf_counter() - t0, 1)
-        except Exception as exc:  # noqa: BLE001
-            job["status"] = "error"
-            job["error"] = f"{type(exc).__name__}: {exc}"
-        finally:
-            job["finished"] = time.time()
-            vision_path = job.pop("vision_image", None)
-            job.pop("vision_image_mime", None)
-            if vision_path:
-                Path(vision_path).unlink(missing_ok=True)
-            _cleanup_video_job_temps(job_id)
-            _prune_video_jobs()
-            _prune_video_files()
+    except Exception as exc:  # noqa: BLE001
+        job["status"] = "error"
+        job["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        job["finished"] = time.time()
+        vision_path = job.pop("vision_image", None)
+        job.pop("vision_image_mime", None)
+        if vision_path:
+            Path(vision_path).unlink(missing_ok=True)
+        _cleanup_video_job_temps(job_id)
+        _prune_video_jobs()
+        _prune_video_files()
 
 
 def _reference_png(raw: bytes) -> tuple[int, int] | None:
@@ -2271,6 +2280,9 @@ async def api_video(payload: dict) -> JSONResponse:
             job.update({"vision_image": str(vision_path), "vision_image_mime": mime})
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"error": f"image: {exc}"}, status_code=400)
+    for old_id, old_job in VIDEO_JOBS.items():
+        if old_id != job_id and old_job.get("status") in ("queued", "thinking", "rendering"):
+            old_job["cancelled"] = True
     VIDEO_JOBS[job_id] = job
     task = asyncio.create_task(video_worker(job_id, text))
     # V6: keep a strong reference until the worker is done (and clean it up).

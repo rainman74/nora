@@ -68,7 +68,7 @@
       }
     },
     "fallback_profile": "whisper",
-    "prewarm": true,
+    "prewarm": false,
     "whisper_server_port": 8796,
     "whisper_model": "../models/whisper/whisper-large-v3-turbo",
     "vad": true,

@@ -26,7 +26,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   is included; the earlier speech-onset frame is only a fallback. A future text turn waits for its
   own video job: stale video poll loops are invalidated by a turn sequence.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
-  `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local fallback
+  `stt.prewarm: false` (default; local Whisper starts on demand), `stt.vad: true`,
+  `stt.guard: true`; local fallback
   configured via `stt.whisper_server_port: 8796`,
   `stt.whisper_model: "../models/whisper/whisper-large-v3-turbo"` (bundled
   full main model via Git LFS) and
@@ -46,6 +47,13 @@ operation and configuration, and `licenses/README.md` for licensing.
   true, the page calls `/api/video/prewarm` once with its exact viewport; the
   server calls the native bridge `/warm`, which loads the AVTR pipeline ahead
   of the first video job.
+- **Queue separation/cancel (Build 308):** LLM streaming, TTS and audio
+  stretching run before `VIDEO_LOCK`; only GPU rendering/enhancement is inside
+  the lock. A newly accepted `/api/video` marks every older queued/thinking/
+  rendering job `cancelled`; workers check the flag after LLM, after TTS and
+  before/after the bridge call, so old jobs do not start/finish new work.
+  Bridge-side cancellation of an already running CUDA render is not yet
+  possible; that last running job still finishes before the lock is released.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -268,8 +276,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 307** (`server\app.py`, `web\index.html`), tag
-  `build-307`; build changes bump both files.
+- Current build: **Build 308** (`server\app.py`, `web\index.html`), tag
+  `build-308`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

@@ -430,6 +430,8 @@ For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at t
 
 Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. With `video.engine.profiles.avtr1-win.prewarm: true`, the page requests `/api/video/prewarm` once for the current viewport and the native bridge loads the AVTR pipeline before the first question.
 
+LLM streaming and TTS happen before the GPU render queue (`VIDEO_LOCK`); only the actual render/enhancement is serialized. A new video question marks older queued/waiting jobs as cancelled before the GPU phase. An already running bridge render is not aborted mid-render.
+
 After every video job Nora removes its WAV, reference image and intermediate render files, but keeps the final MP4. Finished MP4s are retained as the newest 20 or for 7 days, whichever keeps more; older files are removed. Video job records and bridge progress entries are cleaned after one hour (and capped in count); active jobs are never removed.
 
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`
@@ -535,7 +537,7 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `stt.whisper_model` | Direct path or `whisper_models` name of the main local model (`../models/whisper/whisper-large-v3-turbo`, bundled via Git LFS). Overrides the profile-level model name. |
 | `stt.whisper_fallback_model` | Fallback model used automatically when the main local Whisper server fails to start/load (`large-v3-turbo-q5_0` → `../models/whisper/ggml-large-v3-turbo-q5_0.bin`). |
 | `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
-| `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (currently `true`); `false` starts it only on the first local STT fallback |
+| `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (default `false`; starts it only on the first local STT fallback) |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
