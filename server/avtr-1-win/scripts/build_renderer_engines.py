@@ -212,6 +212,7 @@ def _build_decoder(
     max_batch: int,
     fp16: bool,
     use_ampere_plus: bool = False,
+    pin_norms_fp32: bool = False,
 ) -> None:
     """Decoder needs no graph surgery — just relabel its batch dim to dynamic.
 
@@ -264,7 +265,23 @@ def _build_decoder(
         config.hardware_compatibility_level = trt.HardwareCompatibilityLevel.AMPERE_PLUS
     if fp16:
         config.set_flag(trt.BuilderFlag.FP16)
-        config.set_flag(trt.BuilderFlag.PREFER_PRECISION_CONSTRAINTS)
+        if not pin_norms_fp32:
+            config.set_flag(trt.BuilderFlag.PREFER_PRECISION_CONSTRAINTS)
+    if fp16 and pin_norms_fp32:
+        # The native FP16 decoder crashes (CUDA error 720 in __myl_Inor) when
+        # TensorRT 10.16 is free to put InstanceNormalization into FP16.
+        # Keep only these small normalization layers in FP32; all expensive
+        # convolutions and activations remain FP16.
+        config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
+        pinned = 0
+        for i in range(network.num_layers):
+            layer = network.get_layer(i)
+            if layer.type == trt.LayerType.NORMALIZATION:
+                layer.precision = trt.DataType.FLOAT
+                for out_index in range(layer.num_outputs):
+                    layer.set_output_type(out_index, trt.DataType.FLOAT)
+                pinned += 1
+        print(f"[decoder] pinned {pinned} normalization layers to FP32 (mixed precision)")
 
     profile = builder.create_optimization_profile()
     profile.set_shape(
@@ -714,6 +731,9 @@ def main(argv: list[str] | None = None) -> None:
                              "default writes each engine to its storage subdir under AVTR1_LOCAL_STORAGE")
     parser.add_argument("--max-batch", type=int, default=5)
     parser.add_argument("--no-fp16", action="store_true", help="Build fp32 engines")
+    parser.add_argument("--pin-decoder-norms-fp32", action="store_true",
+                        help="Mixed-precision decoder: pin InstanceNormalization layers to FP32, "
+                             "keep the rest FP16, and write decoder_b5_fp16_pinned.engine")
     parser.add_argument("--ampere-plus", action="store_true",
                         help="Set TRT hardware_compatibility_level=AMPERE_PLUS (sm80+)")
     args = parser.parse_args(argv)
@@ -746,9 +766,22 @@ def main(argv: list[str] | None = None) -> None:
     written: list[Path] = []
 
     if "decoder" in requested:
-        out = _out("decoder", f"decoder_b5_{suffix}.engine")
+        pin_decoder_norms = bool(fp16 and args.pin_decoder_norms_fp32)
+        decoder_filename = ("decoder_b5_fp16_pinned.engine"
+                            if pin_decoder_norms else f"decoder_b5_{suffix}.engine")
+        if args.out_dir is not None:
+            out = _out("decoder", decoder_filename)
+        elif pin_decoder_norms:
+            # _out() maps a named engine to its configured path and ignores
+            # the filename; never let the experimental pinned build overwrite
+            # the production FP32 engine.
+            out = get_trt_engine_path("decoder").parent / decoder_filename
+        else:
+            out = _out("decoder", decoder_filename)
         out.parent.mkdir(parents=True, exist_ok=True)
-        _build_decoder(_onnx(args.decoder_onnx, "decoder_onnx"), out, max_batch=args.max_batch, fp16=fp16, use_ampere_plus=args.ampere_plus)
+        _build_decoder(_onnx(args.decoder_onnx, "decoder_onnx"), out,
+                       max_batch=args.max_batch, fp16=fp16, use_ampere_plus=args.ampere_plus,
+                       pin_norms_fp32=pin_decoder_norms)
         written.append(out)
     if "warp" in requested:
         out = _out("warp_network", f"warp_network_b5_{suffix}.engine")
