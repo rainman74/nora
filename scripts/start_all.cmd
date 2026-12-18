@@ -17,5 +17,18 @@ if exist "%PYW%" (
   start "Nora Server" /min cmd /c ""%NORA_ROOT%\venv\Scripts\python.exe" server\app.py >> logs\server.out 2>> logs\server.err"
 )
 echo [Nora] Starting worker (8790) and server (8765/8443)...
+set "BRIDGE_RC=0"
+if not exist "%NORA_ROOT%\server\avtr-1\.tools\bin\pixi" goto :no_avtr1
+if not exist "%NORA_ROOT%\server\avtr1_bridge\server.py" goto :no_avtr1
+echo [Nora] Starting AVTR-1 bridge in WSL2 (8798)...
+call "%~dp0start_wsl.cmd"
+set "BRIDGE_RC=%ERRORLEVEL%"
+if not "%BRIDGE_RC%"=="0" echo [Nora] WARNING: AVTR-1 WSL bridge did not start (exit %BRIDGE_RC%).
+goto :after_avtr1
+:no_avtr1
+echo [Nora] AVTR-1 not installed - skipping WSL bridge.
+:after_avtr1
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0wait_ready.ps1"
+if errorlevel 1 exit /b %ERRORLEVEL%
+if not "%BRIDGE_RC%"=="0" exit /b %BRIDGE_RC%
 endlocal

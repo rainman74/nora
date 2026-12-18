@@ -1,7 +1,7 @@
 # AVTR-1 unter WSL2 – Installations- und Validierungsanleitung
 
 **Stand:** 18.12.2026, **P0–P3 abgeschlossen** (Bridge, Nora-Profil, Start/Stop/Doku); P4 morgen  
-**Nora-Build:** 273 (`cbcb64c`)  
+**Nora-Build:** 275  
 **AVTR-1-Commit:** `eb1e5a89ed7bec3debe712b090efd676b3a420bd`
 
 Diese Anleitung wird **bei jedem Arbeitsschritt mitgeführt, validiert und aktualisiert**. Sie ist die Grundlage für den späteren optionalen Installationspfad:
@@ -174,7 +174,7 @@ cd "$TARGET"
 
 ### 5.3 P3 – Start/Stop/Doku
 
-- `scripts\start_wsl.cmd` → PowerShell `start_wsl.ps1` → WSL `server/avtr1_bridge/start_bridge.sh`: startet die Bridge, wartet auf `/health`; getestet: 26 s bis bereit (Importe).
+- `scripts\start_wsl.cmd` → PowerShell `start_wsl.ps1` → WSL `server/avtr1_bridge/start_bridge.sh`: startet die Bridge, wartet auf `/health`; getestet: 26 s bis bereit (Importe). `scripts\start_all.cmd` ruft `start_wsl.cmd` automatisch mit auf, wenn die AVTR-1-Installation vorhanden ist; `stop_all.ps1` ruft `stop_wsl.ps1` auf.
 - `scripts\stop_wsl.cmd` → `stop_wsl.ps1` → `stop_bridge.sh`: beendet Bridge und Pixi-Kindprozess; Port 8798 danach frei. `scripts\stop_all.ps1` ruft `stop_wsl.ps1` ebenfalls auf.
 - Optionaler Installationspfad: `scripts\1st_install_all.cmd avtr-1` → `scripts\install_avtr1_wsl.cmd` → `server/avtr1_bridge/install_wsl.sh` (Git-Clone, Pixi, Download, TRT-Build nur falls nötig; idempotent). `--dry-run` für `install_avtr1_wsl.cmd` und `1st_install_all.cmd avtr-1 --dry-run` validiert.
 - `README.md`: WSL2 mit **Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) als Voraussetzung genannt; **kein Verweis auf diese AVTR-1-Installationsanleitung** (folgt später). Start-/Stop-Befehle und AVTR-Profil sind beschrieben.

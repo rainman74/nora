@@ -455,8 +455,9 @@ background is kept; genuinely transparent references use the configured
 `background`. Like SadTalker/LatentSync it is activated with the existing
 Video button; while video mode is active Wav2Lip/HDTR stays off, and the
 second click on the Video button turns video mode off again. The AVTR-1 bridge
-is not auto-started by `start_all.cmd`: call `scripts\start_wsl.cmd` when
-using this profile (`scripts\stop_wsl.cmd` stops it; `stop_all.cmd` also stops it).
+is started automatically by `start_all.cmd` when it is installed;
+`scripts\start_wsl.cmd` / `stop_wsl.cmd` can also start/stop it individually,
+and `stop_all.cmd` stops it with the Windows services.
 
 ## LAN / Internet access / certificates
 
@@ -594,7 +595,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=274`) — change both together, otherwise the browser
+  `web\index.html` (`?v=275`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -611,4 +612,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 274** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 275** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
