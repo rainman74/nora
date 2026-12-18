@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 271
+BUILD = 272
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1369,7 +1369,13 @@ def _stop_nora_listener(port: int) -> bool:
             (ROOT / "server" / "whisper").resolve(),
         )
         for conn in psutil.net_connections(kind="tcp"):
-            if conn.status != psutil.CONN_LISTEN or conn.lport != port or not conn.pid:
+            if conn.status != psutil.CONN_LISTEN or not conn.pid:
+                continue
+            local_port = getattr(conn, "lport", None)
+            if local_port is None:
+                laddr = getattr(conn, "laddr", None)
+                local_port = getattr(laddr, "port", None)
+            if local_port != port:
                 continue
             try:
                 proc = psutil.Process(conn.pid)
