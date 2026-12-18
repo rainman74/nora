@@ -141,7 +141,7 @@
   }
 
   function metrics(text) {
-    els.metrics.textContent = text;
+    if (els.metrics) els.metrics.textContent = text;
   }
 
   function stat(text) {
