@@ -1,4 +1,4 @@
-<img width="50%" height="50%" alt="image" src="https://github.com/user-attachments/assets/5e68beb5-e1b3-4c8a-94e8-4b357723e4aa" />
+<img width="50%" alt="Nora local voice avatar" src="https://github.com/user-attachments/assets/5e68beb5-e1b3-4c8a-94e8-4b357723e4aa" />
 
 # Nora — local voice avatar
 
@@ -129,11 +129,14 @@ directly usable after a complete LFS pull:
 
 `models\codeformer`, `models\gfpgan`, `models\gpen`, `models\hdtr`,
 `models\restoreformer`, `models\torch`, `models\trt`, `models\voices`,
-`models\wav2lip`, and `server\whisper\` (`whisper-server.exe` plus 18 DLLs,
-whisper.cpp 1.9.6 build, Windows x64/CUDA).
+`models\wav2lip`, `server\whisper\` (`whisper-server.exe` plus 18 DLLs,
+whisper.cpp 1.9.6 build, Windows x64/CUDA), the required Whisper fallback
+files `models\whisper\whisper-large-v3-turbo` and
+`models\whisper\ggml-silero-v6.2.0.bin`, and the AVTR-1 runtime
+(`models\avtr-1`, `server\avtr-1`, `server\avtr-1-win` with its Windows
+plugin/DLLs and sm86 + optional AMPERE_PLUS engines).
 
-The binaries are stored in Git LFS through `.gitattributes` (about 6.58 GB
-total). After cloning:
+The binaries are stored in Git LFS through `.gitattributes`. After cloning:
 
 ```powershell
 git lfs install
@@ -147,7 +150,10 @@ engine caches are in the repository; if they are missing or incomplete,
 `scripts\install_models.cmd --trt-only` rebuilds them.
 
 **Not in the repository** (excluded by `.gitignore`): `models\latentsync`,
-`models\sadtalker`, `models\whisper`, as well as `venv\`,
+`models\sadtalker`, the other (optional) Whisper variants under
+`models\whisper`, generated AVTR runtime caches
+(`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
+`server\avtr-1-win\.cache`), as well as `venv\`,
 `python\`, `certs\*.key`, `certs\*.srl`, `certs\ca.crt`, `certs\server.crt`,
 `certs\server.ext`, `web\nora-setup\`, `web\nora-setup.zip` and `logs\`. The
 certificates are created locally by the env installer or
@@ -161,6 +167,7 @@ The following parts must additionally be present for video:
 |---|---|
 | `venv\`, `python\` and certificates | `scripts\install_env.cmd` (idempotent) |
 | `models\sadtalker` and `models\latentsync` | **not in the repository** by default; `scripts\install_models.cmd` downloads both missing trees from `scripts\model_sources.json`. Only the folder for the active `video.engine.profile` is required; the installer always downloads both. |
+| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven engines, plugin DLL). No HuggingFace token or clone is needed. |
 | `ffmpeg.exe` in `PATH` | FFmpeg is used for video encoding and Whisper audio preparation. A build with CUDA/NVENC support is recommended; without it the final encode falls back to `libx264`. |
 | Enhancer/TRT models (`gpen`, `gfpgan`, `codeformer`, `restoreformer`, `hdtr`, `trt`, `torch`) | **from the repository via Git LFS**; `models\trt` can alternatively be rebuilt with `scripts\install_models.cmd --trt-only`. |
 | `models\voices` for TTS | **from the repository via Git LFS** (`models\voices\*.onnx` and `.onnx.json`). |
@@ -177,14 +184,15 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 
 | Required | Source |
 |---|---|
-| `models\whisper` (17 ggml models + `ggml-silero-v6.2.0.bin`) | **not in the repository**; `scripts\install_models.cmd --download-only` downloads the 18 files from the manifest. |
+| `models\whisper\whisper-large-v3-turbo` and `models\whisper\ggml-silero-v6.2.0.bin` | **from the repository via Git LFS**; the other ggml variants are optional and can still be downloaded by `scripts\install_models.cmd --download-only`. |
 | `server\whisper\` with `whisper-server.exe` and the DLLs | **from the repository via Git LFS**: `whisper-server.exe` and 18 DLLs (whisper.cpp 1.9.6 build, Windows x64/CUDA). |
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
 
 `stt.prewarm: true` starts `server\whisper\whisper-server.exe` during Nora
 startup; `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. If
-`server\whisper` (after an incomplete LFS pull) or `models\whisper` is missing,
+the bundled `server\whisper`, `models\whisper\whisper-large-v3-turbo` or
+`models\whisper\ggml-silero-v6.2.0.bin` is missing,
 the local fallback cannot start, even if the rest of the Nora server is running.
 
 ## Licenses
@@ -249,8 +257,8 @@ Models in detail: `models\wav2lip\` (`wav2lip96.onnx`, `wav2lip256.onnx`),
 the base and wide-open portrait),
 `models\sadtalker\`, `models\latentsync\` (src, `latentsync_unet.pt`,
 `sd-vae-ft-mse`, `checkpoints\auxiliary` InsightFace, `checkpoints\whisper`),
-`models\whisper\` (17 Whisper models + `ggml-silero-v6.2.0.bin` for VAD;
-currently `ggml-large-v3-turbo-q5_0.bin`),
+`models\whisper\` (`whisper-large-v3-turbo` and `ggml-silero-v6.2.0.bin`
+are bundled; further ggml variants are optional local downloads),
 `models\torch\hub\checkpoints\` (`s3fd-619a316812.pth`, `2DFAN4-11f355bf06.pth.tar`
 for `face_alignment`) and `models\trt\cache\` (TensorRT engines).
 `TORCH_HOME` is set to `models\torch` in `scripts\nora_paths.py`, so the model
@@ -262,8 +270,8 @@ cache stays inside the project. ONNX is the only Wav2Lip model source
 Browser microphone → VAD (silence threshold `stt.vad_silence_ms`, default 500
 ms) → Opus/WebM over WebSocket → STT profile (`stt.profile`: `groq` =
 whisper-large-v3-turbo in the cloud; `whisper` = local **`whisper-server.exe`**
-on port 8796 with the model selected in the ini, currently
-`large-v3-turbo-q5_0`; if Groq fails, e.g. with 429, the local Whisper server is
+on port 8796 with the model selected by `stt.whisper_model`; if Groq fails,
+e.g. with 429, the local Whisper server is
 used automatically) → deepseek-flash (streaming) → Piper TTS (`piper.profile`:
 currently `kerstin-medium`, other profiles `kerstin`, `ramona`, `eva-k`) → PCM
 over WebSocket → WebAudio → mouth frames from the worker. A shared HTTP client
@@ -430,7 +438,8 @@ transition.
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
 | `latentsync` | 1 s reference clip + audio | persistent service 8794; LatentSync 1.5 (256 px, 15 steps, guidance 1.0, DeepCache off); weights local in `models\latentsync` |
-| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; bridge 8798; native viewport resolution, real-time-capable AVTR-1 renderer; needs `scripts\start_wsl.cmd` |
+| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; starts via `scripts\start_wsl.cmd` only when native AVTR-1 is not installed |
+| `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts via `start_all.cmd` or `scripts\start_avtr1_win.cmd` |
 
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`
 do not exist there. Instead `checkpoint` (directory), `reference` (source
@@ -480,19 +489,23 @@ keeps it; `scripts\latentsync_video.py` remains as a one-shot fallback. Then
 enhancer. During rendering the lip-sync worker is stopped and restarted
 afterwards (GPU). Video jobs are in `videos\`.
 
-**AVTR-1 (`avtr1`):** Runs in WSL2 and is called through the local bridge on
-port 8798 (`D:\Apps\nora\server\avtr1_bridge`, sources/venv/caches under
-`server\avtr-1`, models under `models\avtr-1`). It uses the **current browser
-canvas reference for every job**, renders at that reference's native
-resolution and therefore stays aligned with PC and phone viewports. Opaque
-RGBA reference PNGs have their alpha channel dropped so the original canvas
-background is kept; genuinely transparent references use the configured
-`background`. Like SadTalker/LatentSync it is activated with the existing
-Video button; while video mode is active Wav2Lip/HDTR stays off, and the
-second click on the Video button turns video mode off again. The AVTR-1 bridge
-is started automatically by `start_all.cmd` when it is installed;
-`scripts\start_wsl.cmd` / `stop_wsl.cmd` can also start/stop it individually,
-and `stop_all.cmd` stops it with the Windows services.
+**AVTR-1 (`avtr1-win` native, active; `avtr1` WSL, fallback):** Both use the
+**current browser canvas reference for every job** and render at that
+reference's native resolution (for example 900×636 or 640×240), so they stay
+aligned with PC and phone viewports. Opaque RGBA references have their alpha
+channel dropped so the original canvas background is kept; genuinely
+transparent references use the configured `background`. The native profile
+runs in the shared Nora venv via the Windows bridge on port 8799
+(`server\avtr1_bridge\server.py`), uses the repository-bundled source under
+`server\avtr-1-win` and defaults to `AVTR1_ENGINE_BUNDLE=sm86`
+(`AMPERE_PLUS` is optional for RTX 40/50). The WSL profile `avtr1` remains
+unchanged on port 8798 with its Pixi environment and source under
+`server\avtr-1`; it is not started when the native installation exists.
+`scripts\start_all.cmd` starts exactly one AVTR-1 bridge; `start_avtr1_win.cmd`
+/ `stop_avtr1_win.cmd` control the native bridge, `start_wsl.cmd` /
+`stop_wsl.cmd` the WSL fallback. Like SadTalker/LatentSync the active engine is
+activated with the Video button; while video mode is active Wav2Lip/HDTR stays
+off and the second click turns video mode off again.
 
 ## LAN / Internet access / certificates
 
@@ -531,7 +544,8 @@ for single-user access.
 |---|---|
 | `stt.profile` | `groq` or `whisper` (profiles with backend/model; on Groq errors such as 429, recognition automatically falls back to the local whisper-server) |
 | `stt.fallback_profile` | Local fallback profile (default `whisper`); also used for fallback when `stt.profile: groq` is active |
-| `stt.profiles.whisper.whisper_model` / `whisper_models` | Model name and relative paths of local ggml models (17 variants under `models\whisper`; currently `large-v3-turbo-q5_0`) |
+| `stt.whisper_model` | Direct path or `whisper_models` name of the local fallback model (for example `../models/whisper/whisper-large-v3-turbo`, bundled via Git LFS). Overrides the profile-level model name. |
+| `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level fallback model name and relative paths of local ggml models (the other variants are optional; the bundled full model is `whisper-large-v3-turbo`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (currently `true`); `false` starts it only on the first local STT fallback |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
@@ -549,13 +563,13 @@ for single-user access.
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
 | `lipsync.smooth_temporal`, `interpolation_weight`, `sharpness`, `hf_detail`, `exposure_match` | Temporal smoothing (0 = off; 0.2–0.3 for jitter; `interpolation_weight` = alias with precedence), sharpening after the enhancer (0..2, sigma 3), high-frequency portrait details (default 0.85, only without enhancer), brightness matching (0..1, 96 px only) |
-| `video.engine.profile`, `…profiles` | Renderer (`sadtalker`/`latentsync`); `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`; LatentSync: `checkpoint`, `vae`, `reference`, `steps` 15, `guidance` 1.0, `deepcache`, `prewarm` (start on demand, default). `python`, `script`, `config` are pipeline constants (not in the ini) |
+| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`, `latentsync`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`; LatentSync: `checkpoint`, `vae`, `reference`, `steps` 15, `guidance` 1.0, `deepcache`, `prewarm` (start on demand, default). `python`, `script`, `config` are pipeline constants (not in the ini) |
 | `video.enhancer.profile`, `…profiles` | Video post-processing (like `lipsync.enhancer`, without `every_frame`) |
 | `ui.captions`, `ui.object_fit` | Subtitles; `cover`/`contain` for display |
 | `ui.video_freeze` | `true` freezes the canvas while waiting for a video; `false` keeps the avatar moving (currently `false`; ini change requires a server restart) |
 | `ui.crossfade` | `true` fades between canvas and video at video start and end; `false` = immediate hard switch |
-| `ui.crossfade_duration` | Crossfade duration in milliseconds (currently `500`); `0` = immediate hard switch even with `ui.crossfade: true` |
-| `ui.avatar_name` | Display name of the avatar (window title, header, log labels and setup page); currently `Nora` |
+| `ui.crossfade_duration` | Crossfade duration in milliseconds; `0` = immediate hard switch even with `ui.crossfade: true` |
+| `ui.avatar_name` | Display name of the avatar (window title, header, log labels and setup page) |
 | `ui.prewarm_mic` | Warm up the desktop microphone so the first words are not lost right after clicking (default `true`; the browser shows its microphone icon, but nothing is recorded; `false` = no pre-warm) |
 | `vision.max_side`, `vision.jpeg_quality` | Webcam image: longest edge (1024 px) and JPEG quality (0.8) for the LLM request |
 | `vision.max_bytes`, `vision.mirror` | Maximum server-side image size (4,000,000 bytes) and optional mirroring (default `false`) |
@@ -630,9 +644,7 @@ torch/face_alignment):
 
 ## Git and builds
 
-- **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=293`) — change both together, otherwise the browser
-  uses a cached UI. The build is always last in the header.
+- **Build number:** in `server\app.py` (`BUILD`) and as cache-buster in `web\index.html` (`?v=<build>`) — change both together, otherwise the browser uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
   `master`. Local runtime environments and logs are excluded by `.gitignore`;
@@ -648,4 +660,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 293** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Technical status and open topics: `CLAUDE.md`.

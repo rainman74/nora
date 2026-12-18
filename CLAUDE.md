@@ -10,72 +10,30 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **Live:** browser microphone → WebSocket (Opus/WebM) → STT → DeepSeek streaming
   → Piper TTS → WebAudio → Wav2Lip mouth frames from the GPU worker.
 - **Video mode:** the answer is rendered through `POST /api/video`; the active
-  `video.engine.profile` selects **AVTR-1 (`avtr1`, currently WSL2 bridge on
-  port 8798)**, SadTalker or LatentSync. AVTR-1 receives the current browser
-  reference per job and renders at the reference's native viewport size;
-  Wav2Lip/HDTR is not used while video mode is active. SadTalker/LatentSync
-  still use the configured enhancer/encoder. Video jobs and intermediates are
-  under `videos/` (outside the cleaned logs).
+  `video.engine.profile` is **`avtr1-win`** (native Windows AVTR-1 bridge on
+  port 8799, shared Nora venv, standard sm86 engines, optional AMPERE_PLUS for
+  RTX 40/50). The legacy `avtr1` WSL profile on port 8798 remains untouched as
+  fallback. AVTR-1 receives the current browser reference per job and renders
+  at the reference's native viewport size; Wav2Lip/HDTR is not used while
+  video mode is active. SadTalker/LatentSync still use the configured
+  enhancer/encoder. Video jobs and intermediates are under `videos/` (outside
+  the cleaned logs).
 - **Vision:** the eye is a toggle. While enabled, a fresh webcam image is sent to
   the LLM as a data URL on every turn.
-- **STT:** Groq first; on errors (notably HTTP 429) the local
-  `whisper-server.exe` on port 8796 is used automatically as fallback.
-
-## Services and operation
-
-| Service | Address / process |
-|---|---|
-| Main server HTTP/HTTPS + WebSocket | `http://127.0.0.1:8765`, `https://<LAN-IP>:8443`; `server\app.py` |
-| Lip-sync worker | `127.0.0.1:8790`; `server\lipsync_worker.py` |
-| SadTalker | `127.0.0.1:8792`; `server\sadtalker_worker.py` |
-| LatentSync | `127.0.0.1:8794`; `server\latentsync_worker.py` |
-| Local Whisper server | `127.0.0.1:8796`; `server\whisper\whisper-server.exe` |
-| AVTR-1 bridge (WSL2 Ubuntu) | `127.0.0.1:8798`; `server\avtr1_bridge\server.py` |
-
-- Start: `scripts\start_all.cmd`; stop: `scripts\stop_all.cmd` (or `.ps1`).
-- `start_all.cmd` clears `logs\` on every start, except for `logs\boxes.json`.
-  Logs: `logs\*.out`, `logs\*.err`, `logs\whisper-server.log`. Rendered videos
-  are kept separately in `videos\`.
-- SadTalker and LatentSync start on `prewarm: true` or on demand for a video job.
-  The lip-sync worker stays warm; closing the browser does not stop it.
-- AVTR-1 runs in WSL2 via `server\avtr-1` and its own Pixi environment; the
-  bridge is started by `scripts\start_wsl.cmd` and stopped by
-  `scripts\stop_wsl.cmd`. `start_all.cmd` starts the bridge automatically when
-  the AVTR-1 installation is present; `stop_all.ps1` stops it as well.
-- Main server, workers and video workers use `venv\Scripts\python.exe` or
-  `pythonw.exe`; child processes are launched through `scripts\launch_hidden.py`
-  without visible console windows.
-- First installation: `scripts\1st_install_all.cmd` runs Git LFS, `install_env`,
-  `install_models`, `trust_ca` and `open_firewall` in order. `--dry-run` only
-  prints the steps and performs read-only checks.
-- Optional AVTR-1 WSL2 setup: `scripts\1st_install_all.cmd avtr1`; help with
-  `--help` / `-h`. It requires WSL2 Ubuntu 24.04.x LTS, NVIDIA GPU passthrough,
-  HF access to `avaturn-live/avtr-1` and `HF_TOKEN`. The guide is
-  `AVTR1_INSTALL.md`.
-- Tests live in `tests\`; all scripts resolve the installation root relative
-  to that folder and contain no absolute machine paths. See `tests\README.md`.
-- Reload the browser with `?v=<build>` after changes.
-
-## Active configuration (`config\nora.json`)
-
-- **LLM:** DeepSeek, model `deepseek-flash`, secrets file
-  `llm.secrets_file` (the local `.env` with API keys).
-- **Conversation memory:** `llm.history` has independent limits:
-  `store_turns: 300`, `recent_turns: 300` (complete question/answer pairs),
-  `max_context_tokens: 64000` (conservative prompt budget including system,
-  current question and output reserve). History is trimmed in complete pairs
-  by the token budget; it is still in-memory only (lost on server restart).
-- **Avatar name:** `ui.avatar_name: Nora` (window title, header, log labels and setup page).
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
-  `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local model
-  `ggml-large-v3-turbo-q5_0`; VAD model `ggml-silero-v6.2.0.bin`.
+  `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local fallback
+  configured via `stt.whisper_server_port: 8796` and
+  `stt.whisper_model: "../models/whisper/whisper-large-v3-turbo"` (bundled
+  full model via Git LFS); VAD model `ggml-silero-v6.2.0.bin`. The top-level
+  `whisper_model` overrides `stt.profiles.whisper.whisper_model`.
 - **Lip-sync:** `lipsync.profile: wav2lip`, enhancer `hdtr-rt`.
-- **Video:** active engine profile **`avtr1`** (`type: avtr1`,
-  `url: http://127.0.0.1:8798`, `background: plain_white`, `timeout_s: 300`,
-  `prewarm: false`). SadTalker remains configured as `sadtalker`
-  (`size: 512`, `preprocess: full`, `still: true`, `expression_scale: 1.0`);
-  enhancer `none`.
-- **Video transitions:** `ui.crossfade: true`, `ui.crossfade_duration: 500` ms
+- **Video:** active engine profile **`avtr1-win`** (`type: avtr1-win`,
+  `url: http://127.0.0.1:8799`, `background: plain_white`, `timeout_s: 300`,
+  `prewarm: false`). The legacy WSL profile `avtr1` (`type: avtr1`, URL 8798,
+  `wsl_distro: Ubuntu`) remains available. SadTalker remains configured as
+  `sadtalker` (`size: 512`, `preprocess: full`, `still: true`,
+  `expression_scale: 1.0`); enhancer `none`.
+- **Video transitions:** `ui.crossfade: true`, `ui.crossfade_duration: 1000` ms
   (fade canvas → video at start and video → canvas at end).
 - **Avatar appearance:** `ui.avatar_blur: 0.3`.
 - **Progress:** `progress.video: none`, `progress.wad2lip: none` (no
@@ -96,13 +54,18 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 ## Runtime environment
 
-- One shared `venv\` (133 packages, CPython 3.12.15) and the runtime
+- One shared `venv\` (137 packages, CPython 3.12.15) and the runtime
   `python\cpython-3.12.15-windows-x86_64-none`; server, GPU workers and Piper
   use this `venv`. Current core versions: PyTorch `2.5.1+cu121`, TensorRT
   `10.16.1.11` (CUDA 13), ONNX Runtime GPU `1.32.0`, NumPy `2.5.5`.
-  AVTR-1 in WSL2 uses its own Pixi environment; the planned Windows-native
-  AVTR-1 (`avtr1-win`) is designed to use this shared Windows venv first, with
-  a separate `venv-avtr1-win` only as fallback (see plan).
+  The active native AVTR-1 (`avtr1-win`) uses this shared venv; the four
+  AVTR-1 helper packages (`roma`, `attrs`, `tenacity`, `onnx-graphsurgeon`)
+  are installed and pinned in `scripts\requirements\venv.txt`. A separate
+  `venv-avtr1-win` is only a documented fallback. WSL `avtr1` keeps its Pixi
+  environment. Full 60.2 s 1280Ã—720 render on the RTX 3080: sm86 95.6 s wall
+  (92.1 s test), AMPERE_PLUS 131.3 s; 900Ã—636 warm native bridge render (7.7 s
+  audio, 195 frames): 10.6 s (266 ms/chunk). VRAM peak in WSL reference
+  ~5.6 GB.
 - Idempotent installer: `scripts\install_env.cmd` / `install_env.ps1`. It
   restores CPython, `venv`, CUDA DLLs, `sitecustomize.py`, the TensorRT builder
   and certificates; `-Force` rebuilds the venv.
@@ -132,13 +95,17 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 - **In Git via LFS:** `models\codeformer`, `models\gfpgan`, `models\gpen`,
   `models\hdtr`, `models\restoreformer`, `models\torch`, `models\trt`,
-  `models\voices`, `models\wav2lip` (53 files, about 5.26 GB), and
-  `server\whisper\` (`whisper-server.exe` plus 18 DLLs, about 1.32 GB;
-  `.gitattributes`; 72 files total, about 6.58 GB).
-- **Not in the repository:** `models\latentsync`, `models\sadtalker`,
-  `models\whisper`, `models\avtr-1`, `server\avtr-1`, `server\avtr-1-win`
-  (Windows-port working clone; currently initial mirror), `venv\`, `python\`,
-  certificates (see below), and `logs\`.
+  `models\voices`, `models\wav2lip`, `server\whisper\` (`whisper-server.exe`
+  plus 18 DLLs, whisper.cpp 1.9.6 build, Windows x64/CUDA),
+  `models\whisper\whisper-large-v3-turbo`,
+  `models\whisper\ggml-silero-v6.2.0.bin`, `models\avtr-1`,
+  `server\avtr-1` and `server\avtr-1-win` (source, models, seven sm86
+  engines, optional seven AMPERE_PLUS engines, Windows plugin DLL).
+- **Not in the repository:** `models\latentsync`, `models\sadtalker`, the
+  other (optional) Whisper variants, generated AVTR runtime caches
+  (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
+  `server\avtr-1-win\.cache`), `venv\`, `python\`, certificates and logs.
+
 - After cloning run `git lfs install` and `git lfs pull`; without an LFS pull
   the model files are only pointers. Do not use a download ZIP for LFS models.
 - **Model installer:** `scripts\install_models.cmd` / `.ps1` →
@@ -149,11 +116,13 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **SadTalker checkpoints:** `SadTalker_V0.0.2_256.safetensors` and
   `SadTalker_V0.0.2_512.safetensors` are installed under
   `models\sadtalker\checkpoints`; the active render size is 512.
-- **Runtime models not in the repo:** `models\whisper` (17 ggml models plus
-  Silero VAD), `models\sadtalker` and `models\latentsync` are fetched by
-  `install_models.cmd`. The Whisper server binaries (`server\whisper\`,
-  whisper.cpp 1.9.6, Windows x64/CUDA) are in Git LFS. `ffmpeg.exe` must also
-  be in `PATH`.
+- **Runtime models not in the repo:** `models\sadtalker` and
+  `models\latentsync` are fetched by `install_models.cmd`; other optional
+  Whisper variants can also be downloaded, while the required
+  `whisper-large-v3-turbo` and Silero VAD are bundled via Git LFS. The Whisper
+  server binaries (`server\whisper\`, whisper.cpp 1.9.6, Windows x64/CUDA)
+  are in Git LFS. `ffmpeg.exe` must be in `PATH`.
+
 - **GFPGAN weights:** `models\gfpgan\weights` contains
   `alignment_WFLW_4HG.pth`, `detection_Resnet50_Final.pth` and
   `parsing_parsenet.pth`. GFPGANer/facexlib look for relative `gfpgan/weights`;
@@ -173,22 +142,25 @@ operation and configuration, and `licenses/README.md` for licensing.
   detection through `scripts\sadtalker_bounds.py`: detection boxes are clamped
   to image bounds, otherwise a dynamic browser reference with negative `y1`
   produces an empty crop and `cv2.error: !ssize.empty()`.
-- **AVTR-1 (WSL):** repository/Pixi/caches under `server\avtr-1`, models and
-  locally built TensorRT engines under `models\avtr-1`. Requires HuggingFace
-  access to `avaturn-live/avtr-1`. The Windows-native port is being prepared
-  separately from this repository; the public repo
-  <https://github.com/rainman74/avtr-1-win> exists as an initial mirror of
-  `rainman74/avtr-1-custom` (`main`, `eb1e5a8`). Target state: the public repo
-  contains the mandatory Windows plugin DLL and all seven TensorRT engines
-  (large engine files via Git LFS) together with its own standalone Windows
-  guide; no Nora-specific setup in that repo.
+- **AVTR-1 (native active, WSL fallback):** the native Windows port lives in
+  `server\avtr-1-win`; models/engines are under its `artifacts/main` and
+  `artifacts-ampere-plus/main` (also mirrored for WSL under `models\avtr-1`).
+  Source, model bundle, plugin DLL and all seven engines are part of Nora's
+  Git LFS repository. The native bridge uses the shared venv, port 8799 and
+  defaults to sm86 (`AVTR1_ENGINE_BUNDLE=sm86`); AMPERE_PLUS remains an
+  optional bundle for RTX 40/50. No HuggingFace token or engine rebuild is
+  needed for the bundled standard runtime. The standalone public repo
+  <https://github.com/rainman74/avtr-1-win> remains the upstream source with
+  tag `1.0`; Nora's `server\avtr-1-win` is tracked as ordinary files, not as
+  an independent nested git checkout. The legacy WSL runtime uses
+  `server\avtr-1` with its Pixi env and `models\avtr-1`.
 
 ## License status
 
 - Nora (own files): **PolyForm Noncommercial License 1.0.0** (`LICENSE`,
   `COMMERCIAL-LICENSE.md`); commercial use requires a separate agreement.
 - Third-party components: `licenses/README.md` (English) and
-  `licenses/upstream/`, `licenses/python/` (license files for all 133 Python
+  `licenses/upstream/`, `licenses/python/` (license files for the Python
   distributions), `licenses/runtime/`; coverage check:
   `scripts\check_licenses.py`.
 - GPEN: academic/non-commercial; notice in
@@ -201,15 +173,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 ## Open topics
 
-1. **AVTR-1 Windows native (`avtr1-win`):** the public initial-mirror repo
-   exists; migration is planned outside this repository.
-   - **Standalone `avtr-1-win` requirements:** mandatory native Windows plugin
-     DLL and native Warp TensorRT engine; all seven TensorRT engines are
-     published in the public repo (large files via Git LFS); its own Windows
-     guide; no Nora references.
-   - **Nora integration only (not part of `avtr-1-win`):** new Nora profile
-     `avtr1-win` (port 8799, own scripts) leaving `avtr1` untouched; shared
-     Nora venv preferred, separate `venv-avtr1-win` only documented fallback.
+1. **AVTR-1 Windows native (`avtr1-win`):** integrated as Build 293: active native profile on port 8799, shared Nora venv, sm86 bundle, WSL fallback retained, exclusive bridge start. Bundled source/models/engines + helpers are committed. Open: native 900Ã—636 warm render is ~10.6 s / 266 ms per chunk versus WSL reference ~6.1â€“7.1 s / 152â€“174 ms (remaining gap likely FP32 decoder vs WSL FP16 and TRT 10.16/CUDA13 vs 10.11/CUDA12); AMPERE_PLUS tested on RTX 3080 only, RTX 40/50 still need hardware validation. Fixed 1280Ã—720 full render on RTX 3080: 92.1 s test / 95.6 s wall (sm86) with 0 CUDA-720 errors; 640Ã—240 native output confirmed but per-chunk cost is nearly resolution-independent.
 2. **STT:** Groq's daily 429 limit remains a recurring trigger for the local
    fallback. The local fallback is covered by VAD (`stt.vad: true`) and the
    marker-based guard. Open: a no-speech check for Groq (e.g. `verbose_json` /
@@ -225,12 +189,14 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- AVTR-1 repos: `rainman74/avtr-1-custom` (Linux/custom base) and public
-  `rainman74/avtr-1-win` (initial mirror of custom main `eb1e5a8`, working copy
-  under `server\avtr-1-win`; ignored by Nora git).
-- Current build: **Build 290** (`server\app.py`, `web\index.html`), tag
-  `build-290`, commit `fef9a85`; later plan-only commits may follow without a
-  new build bump.
+- AVTR-1 sources: `server\avtr-1` (WSL) and `server\avtr-1-win` (native) are
+  bundled in Nora's repository/LFS; the public standalone repo
+  `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
+  out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
+
+- Current build: **Build 293** (`server\app.py`, `web\index.html`), tag
+  `build-293`, docs commit `adf2d35` (code bundle `f3c0c36`); build changes bump both files.
+
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
 - After code/documentation changes: `git tag build-<number>`,

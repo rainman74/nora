@@ -1,26 +1,20 @@
-# AVTR-1 unter WSL2 – Installations- und Validierungsanleitung
+# AVTR-1 unter Windows – Installations- und Validierungsanleitung
 
-**Stand:** 18.12.2026, **P0–P3 abgeschlossen** (Bridge, Nora-Profil, Start/Stop/Doku); P4 morgen  
-**Nora-Build:** 285  
-**AVTR-1-Commit:** `eb1e5a89ed7bec3debe712b090efd676b3a420bd`
+**Stand:** 18.12.2026, **Build 293**, Build-Commit `f3c0c36`  
+**Aktiver Pfad:** **`avtr1-win`** – native Windows-Bridge auf Port 8799, gemeinsames Nora-`venv`, Standardbundle `sm86` (RTX 30; `AMPERE_PLUS` optional für RTX 40/50).  
+**AVTR-1-Stände:** native Quelle/Modelle `server\avtr-1-win` (Commit `c34c37c`), WSL-Fallback `server\avtr-1` (Commit `eb1e5a8`) und `models\avtr-1` (Linux-Engines) sind jetzt Bestandteil des Nora-Repos (Git LFS).  
+**WSL-Fallback:** Das bisherige WSL2-Profil `avtr1` auf Port 8798 bleibt erhalten, wird aber nur gestartet, wenn die native AVTR-1-Installation nicht vorhanden ist. `start_all.cmd` startet nie beide Bridges.
 
-Diese Anleitung wird **bei jedem Arbeitsschritt mitgeführt, validiert und aktualisiert**. Sie beschreibt den optionalen Installationspfad:
+Die frühere WSL2-Anleitung bleibt als historische Referenz und für den Fallback erhalten. Die aktuellen Installationsbefehle sind:
 
 ```bat
-scripts\1st_install_all.cmd avtr1
+scripts\1st_install_all.cmd avtr1-win   :: nativer Standard (empfohlen)
+scripts\1st_install_all.cmd avtr1       :: WSL2-Fallback
 ```
 
-Ohne `avtr1` bleibt `1st_install_all.cmd` unverändert. Die Hilfe gibt es mit `scripts\1st_install_all.cmd --help` bzw. `-h`.
+Für beide ist kein HuggingFace-Token und kein GitHub-Clone mehr nötig: Quellcode, Modelle und Engines kommen per Git LFS aus dem Nora-Repo. Die Hilfe gibt es mit `scripts\1st_install_all.cmd --help` bzw. `-h`.
 
-**Nativer Windows-Pfad `avtr1-win` (getrennt vom WSL-Profil `avtr1`):**
-`scripts\1st_install_all.cmd avtr1-win` bzw.
-`scripts\install_avtr1_win.cmd` aktualisiert `server\avtr-1-win`, nutzt das
-vorhandene gemeinsame Nora-`venv` und validiert das native **sm86**-Bundle
-(`AMPERE_PLUS` bleibt als optionales Bundle für RTX 40/50 verfügbar).
-Es ist kein WSL und kein HuggingFace-Token nötig; Modelle, Engines und
-Plugin-DLL kommen per Git LFS aus `rainman74/avtr-1-win`. Der bestehende
-`avtr1`-WSL-Pfad bleibt unverändert. `--dry-run` und `--help` werden
-unterstützt.
+**Nativer Windows-Pfad `avtr1-win`:** `scripts\1st_install_all.cmd avtr1-win` bzw. `scripts\install_avtr1_win.cmd` nutzt die gebündelten Quellen unter `server\avtr-1-win`, das vorhandene gemeinsame Nora-`venv` und validiert das native **sm86**-Bundle. Modelle, Engines und Plugin-DLL sind im Nora-Repo per Git LFS enthalten. Der bestehende `avtr1`-WSL-Pfad bleibt unverändert. `--dry-run` und `--help` werden unterstützt.
 
 ---
 
@@ -186,47 +180,34 @@ cd "$TARGET"
 
 - `scripts\start_wsl.cmd` → PowerShell `start_wsl.ps1` → WSL `server/avtr1_bridge/start_bridge.sh`: startet die Bridge, wartet auf `/health`; getestet: 26 s bis bereit (Importe). `scripts\start_all.cmd` ruft `start_wsl.cmd` automatisch mit auf, wenn die AVTR-1-Installation vorhanden ist; `stop_all.ps1` ruft `stop_wsl.ps1` auf.
 - `scripts\stop_wsl.cmd` → `stop_wsl.ps1` → `stop_bridge.sh`: beendet Bridge und Pixi-Kindprozess; Port 8798 danach frei. `scripts\stop_all.ps1` ruft `stop_wsl.ps1` ebenfalls auf.
-- Optionaler Installationspfad: `scripts\1st_install_all.cmd avtr1` → `scripts\install_avtr1_wsl.cmd` → `server/avtr1_bridge/install_wsl.sh` (Git-Clone, Pixi, Download, TRT-Build nur falls nötig; idempotent). `--dry-run` für `install_avtr1_wsl.cmd` und `1st_install_all.cmd avtr1 --dry-run` validiert.
+- Installationspfad WSL-Fallback: `scripts\1st_install_all.cmd avtr1` → `scripts\install_avtr1_wsl.cmd` → `server/avtr1_bridge/install_wsl.sh`; Quellen und Modelle kommen aus dem gebündelten Nora-Repo (kein Git-Clone, kein HF-Download). `pixi install` erstellt die Linux-Umgebung, fehlende Engines werden nur bei Bedarf gebaut. `--dry-run` für `install_avtr1_wsl.cmd` und `1st_install_all.cmd avtr1 --dry-run` validiert.
 - `README.md`: WSL2 mit **Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) als Voraussetzung genannt; optionaler Aufruf `scripts\1st_install_all.cmd avtr1`, `--help`/`-h`, Start-/Stop-Befehle und AVTR-Profil sind beschrieben; Verweis auf diese Anleitung ist gesetzt.
 - `AVTR1_INSTALL.md` (diese Datei) liegt im Nora-Root.
 
-### 5.4 Optionale Installation über `1st_install_all.cmd avtr1`
+### 5.4 Installation über `1st_install_all.cmd avtr1` / `avtr1-win`
 
-Voraussetzungen (werden vom Installer **nicht** installiert):
+Voraussetzungen:
 
-1. **WSL2 mit Ubuntu 24.04.x LTS** (validiert auf Ubuntu 24.04.3 LTS) und funktionierendem Linux-Login.
-2. **NVIDIA-GPU-Passthrough** in WSL: `wsl.exe -d Ubuntu -- nvidia-smi` muss die RTX 3080 zeigen.
-3. HuggingFace-Konto mit akzeptiertem Zugriff auf das gated Repository **`avaturn-live/avtr-1`**; Token als `HF_TOKEN` in der Windows-Umgebung, in der der Installer läuft:
-
-   ```powershell
-   $env:HF_TOKEN = "<hf-token>"
-   scripts\1st_install_all.cmd avtr1
-   ```
-
-4. Freier Platz für die Modelle/Engines (lokal ca. 4 GB; Download/TRT-Zwischenstände zusätzlich).
+1. **Nativer Pfad `avtr1-win`:** Windows x64, NVIDIA-GPU, Git LFS und das vorhandene gemeinsame Nora-`venv` (aus `install_env.cmd`). Kein WSL, kein HF_TOKEN.
+2. **WSL-Fallback `avtr1`:** WSL2 mit Ubuntu 24.04.x LTS und NVIDIA-GPU-Passthrough. Quellen (`server\avtr-1`) und Modelle (`models\avtr-1`) sind im Nora-Repo per Git LFS; HF_TOKEN wird nicht mehr benötigt.
+3. Freier Platz für die gebündelten Quellen/Modelle (Git LFS); `pixi install` kann für die Linux-Umgebung zusätzlich Pakete laden.
 
 Hilfe und Trockenlauf:
 
 ```bat
 scripts\1st_install_all.cmd --help
 scripts\1st_install_all.cmd -h
+scripts\1st_install_all.cmd avtr1-win --dry-run
 scripts\1st_install_all.cmd avtr1 --dry-run
 ```
 
-Ablauf von `1st_install_all.cmd avtr1`:
+Ablauf:
 
 1. Normale Nora-Erstinstallation (Git LFS, `install_env`, `install_models`, Zertifikate, Firewall).
-2. Optionaler Schritt `install_avtr1_wsl.cmd` → `install_avtr1_wsl.ps1` → WSL `install_wsl.sh`:
-   - prüft WSL/GPU, klont `avaturn-live/avtr-1` nach `%NORA_ROOT%\server\avtr-1` (falls nicht vorhanden);
-   - installiert das Linux-`pixi`-Binary nach `server\avtr-1\.tools\bin\pixi` (falls nicht vorhanden);
-   - erstellt die Linux-Umgebung mit `PIXI_HOME`, `XDG_CACHE_HOME` und `HF_HOME` **unterhalb von `server\avtr-1`**;
-   - lädt die Modelle mit `HF_TOKEN` direkt per `scripts/download_artifacts.py` nach `%NORA_ROOT%\models\avtr-1`;
-   - prüft die 7 Engine-Dateien und baut fehlende TensorRT-Engines mit `pixi run build-trt-engines`.
-   - prüft alle Engine-Dateien auf Existenz/Größe und lädt anschließend die echte AVTR-1-Pipeline (`Pipeline.from_artifacts(...)`) als Smoke-Test; ein fehlerhaftes/inkompatibles Engine-Format führt hier zum Abbruch.
-3. Bereits vorhandene Repos/Umgebungen/Dateien werden nicht überschrieben; der Schritt ist wiederholbar.
-4. Der Aufruf ohne `avtr1` bleibt die normale Nora-Installation.
-
-Validierungstest der Installationslogik: Der Test wird isoliert unter `D:\Apps\nora-test` mit gefakten Windows-/WSL-Aufrufen ausgeführt (siehe Testprotokoll); es werden dabei keine Dateien außerhalb von `D:\Apps\nora-test` verändert und keine echte WSL-Umgebung installiert/gestartet.
+2. **`avtr1-win`:** `install_avtr1_win.cmd` prüft GPU und gemeinsames venv, ergänzt fehlende AVTR-1-Hilfspakete additiv, nutzt die gebündelten Quellen/Modelle/Engines aus `server\avtr-1-win` und validiert die native Pipeline mit `AVTR1_ENGINE_BUNDLE=sm86`. Kein Clone, kein Engine-Neubau, kein HF-Download.
+3. **`avtr1` (WSL-Fallback):** `install_avtr1_wsl.cmd` → `install_wsl.sh` prüft WSL/GPU, nutzt die gebündelten Quellen und Modelle, installiert bei Bedarf das Linux-`pixi` und erstellt die Linux-Umgebung mit `PIXI_HOME`/`XDG_CACHE_HOME`/`HF_HOME` unterhalb von `server\avtr-1`. Fehlende Engines werden mit `pixi run build-trt-engines` gebaut; die sieben Engines und die Pipeline werden validiert.
+4. Bereits vorhandene Dateien werden nicht überschrieben; der Schritt ist wiederholbar.
+5. Der Aufruf ohne AVTR-Argument bleibt die normale Nora-Installation.
 
 ### 5.5 Isolierter Test der optionalen Installation (validiert)
 
@@ -244,9 +225,10 @@ Unter `D:\Apps\nora-test\avtr1_install_harness` wurde eine vollständige Nora-Te
 
 ---
 
-## 6. Noch offen (P4 – morgen)
+## 6. Aktueller Stand und offene Punkte (18.12.2026)
 
-- **P4 – Messung und Abnahme:** Testmatrix mit gleichem Audio und mindestens PC-/Handy-Viewports (z. B. 1280×800, 900×636, 390×844); Qualität, Zeit bis erstes Frame, Gesamtrenderzeit, Echtzeitfaktor, Peak-VRAM, drei Jobs nacheinander.
-- Native `out_size`-Werte jenseits 900×636 (z. B. Hochformat) sind noch nicht vermessen; 1280×720-Contain/Crop-Fallback ist bewusst offen, solange der native Pfad funktioniert.
-- Die Lizenzübersicht in `licenses/README.md` ist um AVTR-1/pixi ergänzt; die Dateien liegen unter `licenses\upstream\...`.
-- Die alten Quellen unter `/home/karlheinz/avtr-1` und `/home/karlheinz/.pixi` wurden entfernt; die aktuell genutzten Pfade liegen unter `D:\Apps\nora\server\avtr-1` bzw. `D:\Apps\nora\models\avtr-1`.
+- **Native Integration umgesetzt:** Profil `avtr1-win` (Port 8799) ist aktiv; `avtr1` (WSL, 8798) bleibt unverändert als Fallback. `start_all.cmd` startet exklusiv nativ, wenn vorhanden, sonst WSL.
+- **Modelle/Quellen im Nora-Repo:** `models\avtr-1`, `server\avtr-1`, `server\avtr-1-win`, `models\whisper\whisper-large-v3-turbo` und `models\whisper\ggml-silero-v6.2.0.bin` werden per Git LFS verteilt. Laufzeit-Caches (`.cache`, `.pixi`, `.tools`, `.wsl-home`, `.git`) bleiben lokal.
+- **Messung RTX 3080:** 1280×720, 60,2 s, 1505 Frames im gemeinsamen venv mit sm86: 92,1 s Test / 95,6 s Wall (292 ms/Chunk), 0 CUDA-720. AMPERE_PLUS: 128,0 s Test / 131,3 s Wall (404 ms/Chunk) – auf RTX 30 nicht verwenden. 900×636 nativ warm: 10,6 s (266 ms/Chunk); WSL-Referenz ~6,1–7,1 s (~152–174 ms/Chunk). Der verbleibende Unterschied ist offen (FP32-Decoder vs. WSL-FP16 und TRT 10.16/CUDA13 vs. 10.11/CUDA12). 640×240 wurde nativ bestätigt, ist aber kaum schneller als 900×636, da der Großteil der Arbeit auflösungsunabhängig ist.
+- **AMPERE_PLUS:** auf der RTX 3080 validiert, RTX 40/50-Hardwaretest steht aus. Standard bleibt sm86.
+- **Dokumentation:** README.md, CLAUDE.md und diese Anleitung sind auf Build 293 aktualisiert; die sechs lokalen Planungsdokumente liegen unter `D:\Sources\avtr-1-win\planning\` und sind dort als Planungshistorie mit aktuellem Kopfvermerk geführt.

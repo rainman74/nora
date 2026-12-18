@@ -37,9 +37,7 @@ __pycache__/
 logs/
 videos/
 downloads/
-web/nora-setup/
-web/nora-setup.zip
-web/nora-http.zip
+web/*.zip
 tests/.tmp/
 tests/*.log
 
