@@ -1117,22 +1117,67 @@
       try { els.visionVideo.pause(); } catch (_) {}
       els.visionVideo.srcObject = null;
     }
-    const attempts = [
-      { video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
-      { video: true, audio: false },
-    ];
+    const PHONE_CAMERA_RE = /(phone|handy|telefon|android|iphone|ipad|ios|link to windows|phone link|your phone|smartphone|mobil|mobile|droidcam|iriun|epoccam|camscanner|continuity|ivcam|camo)/i;
+    const VIRTUAL_CAMERA_RE = /(virtual|obs|manycam|snap camera|nvidia broadcast|broadcast|reaction|dummy)/i;
+    let devices = [];
     try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      for (const device of devices.filter((d) => d.kind === "videoinput" && d.deviceId)) {
-        attempts.push({ video: { deviceId: { exact: device.deviceId } }, audio: false });
+      devices = (await navigator.mediaDevices.enumerateDevices())
+        .filter((d) => d.kind === "videoinput" && d.deviceId);
+    } catch (_) { /* labels/device ids may be restricted before permission */ }
+    const usable = devices.filter((d) => !PHONE_CAMERA_RE.test(d.label || ""));
+    if (devices.length && !usable.length) {
+      const phoneOnly = new Error("Nur Handy-Kameras gefunden");
+      phoneOnly.name = "PhoneCameraError";
+      throw phoneOnly;
+    }
+    usable.sort((a, b) => Number(VIRTUAL_CAMERA_RE.test(a.label || "")) - Number(VIRTUAL_CAMERA_RE.test(b.label || "")));
+    let attempts = usable.slice(0, 3).map((device) => ({
+      video: { deviceId: { exact: device.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    }));
+    if (!attempts.length) {
+      attempts = [
+        { video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: true, audio: false },
+      ];
+    }
+    async function openCameraWithTimeout(constraints, timeoutMs = 6000) {
+      let timer = 0;
+      const pending = navigator.mediaDevices.getUserMedia(constraints);
+      try {
+        return await Promise.race([
+          pending,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              const error = new Error("Kamera antwortet nicht (Zeitüberschreitung)");
+              error.name = "NotReadableError";
+              reject(error);
+            }, timeoutMs);
+          }),
+        ]);
+      } catch (error) {
+        // If a hung driver resolves after the timeout, release that late stream.
+        pending.then((late) => late.getTracks().forEach((t) => t.stop())).catch(() => {});
+        throw error;
+      } finally {
+        clearTimeout(timer);
       }
-    } catch (_) { /* enumerateDevices may be restricted; generic attempts still work */ }
+    }
     let stream = null;
     try {
       let lastError = null;
       for (let i = 0; i < attempts.length && !stream; i++) {
         try {
-          stream = await navigator.mediaDevices.getUserMedia(attempts[i]);
+          const candidate = await openCameraWithTimeout(attempts[i], 6000);
+          const actual = (candidate.getVideoTracks()[0] || {}).label || "";
+          if (PHONE_CAMERA_RE.test(actual)) {
+            candidate.getTracks().forEach((t) => t.stop());
+            const phoneError = new Error("Handy-Kamera statt PC-Webcam");
+            phoneError.name = "PhoneCameraError";
+            lastError = phoneError;
+            continue;
+          }
+          stream = candidate;
         } catch (error) {
           lastError = error;
           // A denied permission cannot be fixed by trying more constraints.
@@ -1684,6 +1729,8 @@
       let message = "Kamera nicht verfügbar.";
       if (kind === "NotAllowedError" || kind === "SecurityError") {
         message = "Kamerazugriff wurde verweigert. Bitte die Kamera-Berechtigung im Browser erlauben.";
+      } else if (kind === "PhoneCameraError") {
+        message = "Es wurde nur eine Handy-Kamera gefunden. Bitte die PC-Webcam als Standardkamera wählen oder freigeben und erneut versuchen.";
       } else if (kind === "NotFoundError" || kind === "DevicesNotFoundError") {
         message = "Keine Kamera gefunden.";
       } else if (kind === "NotReadableError" || kind === "TrackStartError" || /could not start video source/i.test(detail)) {

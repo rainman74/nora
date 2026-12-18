@@ -63,6 +63,11 @@ operation and configuration, and `licenses/README.md` for licensing.
   Local Whisper prewarm is off by default but starts immediately on the first
   Groq HTTP 429. Vision camera acquisition retries generic and per-camera
   constraints and reports busy/denied/missing camera distinctly.
+- **Camera selection (Build 310):** Vision ignores phone/virtual cameras when
+  physical PC cameras are listed, tries up to 3 PC cameras with 6 s timeout per
+  attempt, and rejects a camera whose actual track label is phone-like
+  (`PhoneCameraError`) instead of activating the phone. A hung driver resolves
+  to a clear busy/timeout message.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -285,8 +290,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 309** (`server\app.py`, `web\index.html`), tag
-  `build-309`; build changes bump both files.
+- Current build: **Build 310** (`server\app.py`, `web\index.html`), tag
+  `build-310`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
