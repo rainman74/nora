@@ -23,7 +23,8 @@ First installation:
 ```
 scripts\1st_install_all.cmd
 scripts\1st_install_all.cmd --dry-run   # print all steps, change nothing
-scripts\1st_install_all.cmd avtr-1      # optional: also install the AVTR-1 WSL2 runtime
+scripts\1st_install_all.cmd avtr1       # optional: also install the AVTR-1 WSL2 runtime
+scripts\1st_install_all.cmd --help      # usage (also -h)
 ```
 
 The first-install script runs, in order: Git LFS install/pull, `install_env.cmd`
@@ -33,10 +34,22 @@ with read-only checks and reports missing LFS files if needed.
 See the prerequisites below before running it.
 
 **Optional AVTR-1 video profile:** requires **WSL2 with Ubuntu 24.04.x LTS**
-(validated on Ubuntu 24.04.3 LTS). Installation of WSL2/Ubuntu itself is not
-described here. The optional installer path is
-`scripts\1st_install_all.cmd avtr-1`; the bridge is started and stopped with
-`scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`.
+(validated on Ubuntu 24.04.3 LTS), NVIDIA GPU passthrough into WSL, and a
+HuggingFace account with access to the gated repository
+`avaturn-live/avtr-1`. Installation of WSL2/Ubuntu itself is not described
+here. After setting `HF_TOKEN` in the environment, run:
+
+```bat
+scripts\1st_install_all.cmd avtr1
+```
+
+This runs the normal first installation and then the optional AVTR-1 WSL2
+runtime setup (clone, pixi environment, model download, TensorRT engines;
+existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
+`-h`) for the usage. The full validated instructions are in
+[AVTR1_INSTALL.md](AVTR1_INSTALL.md); the bridge is started and stopped with
+`scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
+automatically when installed.
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -595,7 +608,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=284`) — change both together, otherwise the browser
+  `web\index.html` (`?v=285`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -612,4 +625,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 284** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 285** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

@@ -1,23 +1,23 @@
 # AVTR-1 unter WSL2 – Installations- und Validierungsanleitung
 
 **Stand:** 18.12.2026, **P0–P3 abgeschlossen** (Bridge, Nora-Profil, Start/Stop/Doku); P4 morgen  
-**Nora-Build:** 275  
+**Nora-Build:** 285  
 **AVTR-1-Commit:** `eb1e5a89ed7bec3debe712b090efd676b3a420bd`
 
-Diese Anleitung wird **bei jedem Arbeitsschritt mitgeführt, validiert und aktualisiert**. Sie ist die Grundlage für den späteren optionalen Installationspfad:
+Diese Anleitung wird **bei jedem Arbeitsschritt mitgeführt, validiert und aktualisiert**. Sie beschreibt den optionalen Installationspfad:
 
 ```bat
-1st_install_all.cmd avtr-1
+scripts\1st_install_all.cmd avtr1
 ```
 
-Ohne `avtr-1` bleibt `1st_install_all.cmd` unverändert.
+Ohne `avtr1` bleibt `1st_install_all.cmd` unverändert. Die Hilfe gibt es mit `scripts\1st_install_all.cmd --help` bzw. `-h`.
 
 ---
 
 ## 1. Ziel und Ablage
 
 - AVTR-1 läuft in **WSL2 mit Ubuntu 24.04.x LTS** (validiert auf Ubuntu 24.04.3 LTS); WSL2 ist nur die Linux-Laufzeit.
-- Im Nora-README wird diese WSL2-/Ubuntu-Voraussetzung später ausdrücklich genannt; eine Anleitung zur Installation von WSL2/Ubuntu wird dort nicht dupliziert. **Noch kein Verweis auf diese AVTR-1-Anleitung** – der Link kommt erst in einem späteren Schritt.
+- Im Nora-README ist diese WSL2-/Ubuntu-Voraussetzung genannt und auf diese Anleitung verlinkt; eine Anleitung zur Installation von WSL2/Ubuntu wird dort nicht dupliziert.
 - **Alle AVTR-1-Dateien liegen unter dem Nora-Ordner auf Windows:**
   - Quellcode/Repo: `D:\Apps\nora\server\avtr-1`
   - Linux-Pixi-Umgebung: `D:\Apps\nora\server\avtr-1\.pixi`
@@ -176,9 +176,60 @@ cd "$TARGET"
 
 - `scripts\start_wsl.cmd` → PowerShell `start_wsl.ps1` → WSL `server/avtr1_bridge/start_bridge.sh`: startet die Bridge, wartet auf `/health`; getestet: 26 s bis bereit (Importe). `scripts\start_all.cmd` ruft `start_wsl.cmd` automatisch mit auf, wenn die AVTR-1-Installation vorhanden ist; `stop_all.ps1` ruft `stop_wsl.ps1` auf.
 - `scripts\stop_wsl.cmd` → `stop_wsl.ps1` → `stop_bridge.sh`: beendet Bridge und Pixi-Kindprozess; Port 8798 danach frei. `scripts\stop_all.ps1` ruft `stop_wsl.ps1` ebenfalls auf.
-- Optionaler Installationspfad: `scripts\1st_install_all.cmd avtr-1` → `scripts\install_avtr1_wsl.cmd` → `server/avtr1_bridge/install_wsl.sh` (Git-Clone, Pixi, Download, TRT-Build nur falls nötig; idempotent). `--dry-run` für `install_avtr1_wsl.cmd` und `1st_install_all.cmd avtr-1 --dry-run` validiert.
-- `README.md`: WSL2 mit **Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) als Voraussetzung genannt; **kein Verweis auf diese AVTR-1-Installationsanleitung** (folgt später). Start-/Stop-Befehle und AVTR-Profil sind beschrieben.
+- Optionaler Installationspfad: `scripts\1st_install_all.cmd avtr1` → `scripts\install_avtr1_wsl.cmd` → `server/avtr1_bridge/install_wsl.sh` (Git-Clone, Pixi, Download, TRT-Build nur falls nötig; idempotent). `--dry-run` für `install_avtr1_wsl.cmd` und `1st_install_all.cmd avtr1 --dry-run` validiert.
+- `README.md`: WSL2 mit **Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) als Voraussetzung genannt; optionaler Aufruf `scripts\1st_install_all.cmd avtr1`, `--help`/`-h`, Start-/Stop-Befehle und AVTR-Profil sind beschrieben; Verweis auf diese Anleitung ist gesetzt.
 - `AVTR1_INSTALL.md` (diese Datei) liegt im Nora-Root.
+
+### 5.4 Optionale Installation über `1st_install_all.cmd avtr1`
+
+Voraussetzungen (werden vom Installer **nicht** installiert):
+
+1. **WSL2 mit Ubuntu 24.04.x LTS** (validiert auf Ubuntu 24.04.3 LTS) und funktionierendem Linux-Login.
+2. **NVIDIA-GPU-Passthrough** in WSL: `wsl.exe -d Ubuntu -- nvidia-smi` muss die RTX 3080 zeigen.
+3. HuggingFace-Konto mit akzeptiertem Zugriff auf das gated Repository **`avaturn-live/avtr-1`**; Token als `HF_TOKEN` in der Windows-Umgebung, in der der Installer läuft:
+
+   ```powershell
+   $env:HF_TOKEN = "<hf-token>"
+   scripts\1st_install_all.cmd avtr1
+   ```
+
+4. Freier Platz für die Modelle/Engines (lokal ca. 4 GB; Download/TRT-Zwischenstände zusätzlich).
+
+Hilfe und Trockenlauf:
+
+```bat
+scripts\1st_install_all.cmd --help
+scripts\1st_install_all.cmd -h
+scripts\1st_install_all.cmd avtr1 --dry-run
+```
+
+Ablauf von `1st_install_all.cmd avtr1`:
+
+1. Normale Nora-Erstinstallation (Git LFS, `install_env`, `install_models`, Zertifikate, Firewall).
+2. Optionaler Schritt `install_avtr1_wsl.cmd` → `install_avtr1_wsl.ps1` → WSL `install_wsl.sh`:
+   - prüft WSL/GPU, klont `avaturn-live/avtr-1` nach `%NORA_ROOT%\server\avtr-1` (falls nicht vorhanden);
+   - installiert das Linux-`pixi`-Binary nach `server\avtr-1\.tools\bin\pixi` (falls nicht vorhanden);
+   - erstellt die Linux-Umgebung mit `PIXI_HOME`, `XDG_CACHE_HOME` und `HF_HOME` **unterhalb von `server\avtr-1`**;
+   - lädt die Modelle mit `HF_TOKEN` direkt per `scripts/download_artifacts.py` nach `%NORA_ROOT%\models\avtr-1`;
+   - prüft die 7 Engine-Dateien und baut fehlende TensorRT-Engines mit `pixi run build-trt-engines`.
+3. Bereits vorhandene Repos/Umgebungen/Dateien werden nicht überschrieben; der Schritt ist wiederholbar.
+4. Der Aufruf ohne `avtr1` bleibt die normale Nora-Installation.
+
+Validierungstest der Installationslogik: Der Test wird isoliert unter `D:\Apps\nora-test` mit gefakten Windows-/WSL-Aufrufen ausgeführt (siehe Testprotokoll); es werden dabei keine Dateien außerhalb von `D:\Apps\nora-test` verändert und keine echte WSL-Umgebung installiert/gestartet.
+
+### 5.5 Isolierter Test der optionalen Installation (validiert)
+
+Unter `D:\Apps\nora-test\avtr1_install_harness` wurde eine vollständige Nora-Testwurzel mit **Stub-Installern** für `install_env`, `install_models`, `trust_ca`, `open_firewall` und einem **gefakten `wsl.exe`** angelegt. Ergebnisse:
+
+- `1st_install_all.cmd --help` und `-h`: Usage mit optionalem `avtr1`, `--dry-run`, `-n`, Voraussetzungen; Exitcode 0.
+- `1st_install_all.cmd avtr1 --dry-run`: zeigt den optionalen AVTR-1-Schritt, ändert nichts; Exitcode 0.
+- `1st_install_all.cmd --dry-run` ohne `avtr1`: unverändert, kein optionaler Schritt.
+- `1st_install_all.cmd avtr1` (voll, gemockt): ruft nacheinander die Stub-Installer und das echte `install_avtr1_wsl.cmd` → `install_avtr1_wsl.ps1` → gefaktes `wsl.exe` auf; das gefakte `wsl.exe` protokolliert den Aufruf von `install_wsl.sh` mit dem Testwurzel-Pfad; keine echte WSL-Änderung.
+- Zusätzlich wurde das echte `install_wsl.sh` im Testwurzel-Verzeichnis mit einer **gefakten `pixi`** ausgeführt:
+  - Lauf 1: `pixi install`, Modell-Download-Aufruf und Engine-Build werden ausgeführt; 7 Dummy-Engines entstehen nur unter `D:\Apps\nora-test\...`.
+  - Lauf 2: `TensorRT engines already present - skipping build`; Exitcode 0.
+- Die Testwurzel ist von der echten Nora-Installation getrennt; der laufende Server unter `D:\Apps\nora` wurde für diese Tests nicht benutzt/neu gestartet.
+
 
 ---
 
@@ -186,5 +237,5 @@ cd "$TARGET"
 
 - **P4 – Messung und Abnahme:** Testmatrix mit gleichem Audio und mindestens PC-/Handy-Viewports (z. B. 1280×800, 900×636, 390×844); Qualität, Zeit bis erstes Frame, Gesamtrenderzeit, Echtzeitfaktor, Peak-VRAM, drei Jobs nacheinander.
 - Native `out_size`-Werte jenseits 900×636 (z. B. Hochformat) sind noch nicht vermessen; 1280×720-Contain/Crop-Fallback ist bewusst offen, solange der native Pfad funktioniert.
-- Die Lizenzübersicht in `licenses/README.md` wird noch um AVTR-1/pixi ergänzt (Dateien sind bereits unter `licenses\upstream\...`).
+- Die Lizenzübersicht in `licenses/README.md` ist um AVTR-1/pixi ergänzt; die Dateien liegen unter `licenses\upstream\...`.
 - Die alten Quellen unter `/home/karlheinz/avtr-1` und `/home/karlheinz/.pixi` wurden entfernt; die aktuell genutzten Pfade liegen unter `D:\Apps\nora\server\avtr-1` bzw. `D:\Apps\nora\models\avtr-1`.

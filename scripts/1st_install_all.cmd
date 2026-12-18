@@ -4,9 +4,15 @@ setlocal EnableExtensions
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 set "DRY_RUN=0"
 set "INSTALL_AVTR=0"
+if /I "%~1"=="--help" goto :usage
+if /I "%~1"=="-h" goto :usage
+if /I "%~2"=="--help" goto :usage
+if /I "%~2"=="-h" goto :usage
 if /I "%~1"=="--dry-run" set "DRY_RUN=1"
 if /I "%~1"=="-n" set "DRY_RUN=1"
+if /I "%~1"=="avtr1" set "INSTALL_AVTR=1"
 if /I "%~1"=="avtr-1" set "INSTALL_AVTR=1"
+if /I "%~2"=="avtr1" set "INSTALL_AVTR=1"
 if /I "%~2"=="avtr-1" set "INSTALL_AVTR=1"
 if /I "%~2"=="--dry-run" set "DRY_RUN=1"
 if /I "%~2"=="-n" set "DRY_RUN=1"
@@ -84,3 +90,19 @@ exit /b 0
 :fail
 echo [Nora] First installation aborted with error %ERRORLEVEL%.
 exit /b %ERRORLEVEL%
+
+:usage
+echo Usage: scripts\1st_install_all.cmd [options] [avtr1]
+echo.
+echo   (no argument)     normal local Nora first installation
+echo   avtr1             additionally install the optional AVTR-1 WSL2 runtime
+echo   --dry-run, -n     print the steps and change nothing
+echo   --help, -h        show this help
+echo.
+echo Optional AVTR-1 prerequisites:
+echo   - WSL2 with Ubuntu 24.04.x LTS (validated: Ubuntu 24.04.3 LTS)
+echo   - NVIDIA GPU passthrough into WSL
+echo   - HuggingFace account access to avaturn-live/avtr-1 and HF_TOKEN
+echo   - no WSL2/Ubuntu installation is performed by this installer
+echo   - see AVTR1_INSTALL.md for the complete validated guide
+exit /b 0
