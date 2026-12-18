@@ -307,3 +307,116 @@ html.phone .controls { justify-content: center; }
   .metrics { font-size: 11px; text-align: right; max-width: 52vw; }
   .log { height: 16vh; width: 96vw; bottom: 68px; }
 }
+
+/* Setup instructions open in-place so closing the popup never reconnects the
+   conversation or stops the microphone / camera streams. */
+body.setup-open { overflow: hidden; }
+.setup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 12, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.setup-overlay[hidden] { display: none !important; }
+.setup-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: min(88vh, 900px);
+  overflow: hidden;
+  background: linear-gradient(160deg, #171c29 0%, #0e1118 100%);
+  border: 1px solid #2b3346;
+  border-radius: 22px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(122, 162, 255, 0.06);
+  color: var(--text);
+}
+.setup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #33405a;
+  background: #1a2030;
+  color: #c7d2ec;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.setup-close:hover, .setup-close:focus-visible {
+  background: #28344c;
+  border-color: var(--accent);
+  color: #fff;
+  transform: scale(1.05);
+  outline: none;
+}
+.setup-scroll {
+  overflow-y: auto;
+  padding: 30px 34px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3448 #12141c;
+}
+.setup-scroll::-webkit-scrollbar { width: 10px; }
+.setup-scroll::-webkit-scrollbar-track { background: #12141c; }
+.setup-scroll::-webkit-scrollbar-thumb {
+  background: #2a3448;
+  border-radius: 8px;
+  border: 2px solid #12141c;
+}
+.setup-body { line-height: 1.65; font-size: 14px; color: #cfd6e8; }
+.setup-body h1 {
+  margin: 0 40px 14px 0;
+  font-size: 20px;
+  line-height: 1.35;
+  letter-spacing: 0.2px;
+  color: var(--text);
+}
+.setup-body h2 { margin: 24px 0 8px; font-size: 15px; color: #aab3cc; }
+.setup-body p { margin: 8px 0; }
+.setup-body ol { margin: 8px 0; padding-left: 20px; }
+.setup-body li { margin-bottom: 8px; }
+.setup-body code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #171b26;
+  color: #e2e9fb;
+  font-size: 12.5px;
+  word-break: break-word;
+}
+.setup-body a.button {
+  display: inline-block;
+  margin: 14px 0;
+  padding: 14px 22px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #0a0b10;
+  text-decoration: none;
+  font-weight: 600;
+}
+.setup-body a.button:hover { background: #91b1ff; }
+.setup-build {
+  flex: 0 0 auto;
+  padding: 8px 22px 14px;
+  text-align: right;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 560px) {
+  .setup-overlay { padding: 12px; }
+  .setup-dialog { max-height: 90vh; border-radius: 18px; }
+  .setup-scroll { padding: 24px 20px 8px; }
+  .setup-body h1 { padding-right: 34px; font-size: 18px; }
+  .setup-close { top: 10px; right: 10px; width: 34px; height: 34px; }
+  .setup-build { padding: 6px 18px 12px; }
+}

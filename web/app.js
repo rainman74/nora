@@ -60,7 +60,13 @@
     thinking: document.getElementById("thinking"),
     progressText: document.getElementById("progressText"),
     glow: document.getElementById("glow"),
-    log: document.getElementById("log")
+    log: document.getElementById("log"),
+    setupBtn: document.getElementById("setupBtn"),
+    setupOverlay: document.getElementById("setupOverlay"),
+    setupDialog: document.getElementById("setupDialog"),
+    setupClose: document.getElementById("setupClose"),
+    setupBody: document.getElementById("setupBody"),
+    setupBuild: document.getElementById("setupBuild")
   };
 
   const STATE = {
@@ -1581,6 +1587,65 @@
     }
   });
 
+  // Setup opens as an in-page modal: no navigation, no WebSocket reconnect and
+  // no restart of microphone, camera or conversation state.
+  let setupLoaded = false;
+  let setupOpener = null;
+  function isSetupOpen() {
+    return !!(els.setupOverlay && !els.setupOverlay.hidden);
+  }
+  async function openSetup() {
+    if (!els.setupOverlay || isSetupOpen()) return;
+    setupOpener = document.activeElement;
+    els.setupOverlay.hidden = false;
+    document.body.classList.add("setup-open");
+    if (els.setupClose) {
+      requestAnimationFrame(() => {
+        try { els.setupClose.focus({ preventScroll: true }); } catch (_) { els.setupClose.focus(); }
+      });
+    }
+    if (setupLoaded) return;
+    try {
+      const response = await fetch("/setup", { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+      const body = doc.querySelector(".setup-body");
+      if (!body) throw new Error("Setup-Inhalt fehlt");
+      els.setupBody.innerHTML = body.innerHTML;
+      const build = doc.querySelector(".build");
+      els.setupBuild.textContent = build
+        ? build.textContent.trim()
+        : (lastHealth && lastHealth.build ? "Build " + lastHealth.build : "");
+      setupLoaded = true;
+    } catch (error) {
+      els.setupBody.textContent = "";
+      const p = document.createElement("p");
+      p.textContent = "Setup konnte nicht geladen werden: " + error.message;
+      els.setupBody.appendChild(p);
+    }
+  }
+  function closeSetup() {
+    if (!isSetupOpen()) return;
+    els.setupOverlay.hidden = true;
+    document.body.classList.remove("setup-open");
+    if (setupOpener && typeof setupOpener.focus === "function") {
+      try { setupOpener.focus({ preventScroll: true }); } catch (_) { setupOpener.focus(); }
+    }
+  }
+  if (els.setupBtn) {
+    els.setupBtn.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      openSetup();
+    });
+  }
+  if (els.setupOverlay) {
+    els.setupOverlay.addEventListener("click", (event) => {
+      if (event.target === els.setupOverlay) closeSetup();
+    });
+    if (els.setupClose) els.setupClose.addEventListener("click", closeSetup);
+  }
+
   // Touch taps leave the button focused (and some mobile browsers keep a
   // synthetic :hover), which kept the custom tooltip visible. Blur pointer
   // clicks only; keyboard activation (detail === 0) keeps focus-visible.
@@ -1615,6 +1680,13 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    if (isSetupOpen()) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSetup();
+      }
+      return;
+    }
     if (e.code === "Space" && document.activeElement !== els.input) {
       e.preventDefault();
       els.mic.click();
