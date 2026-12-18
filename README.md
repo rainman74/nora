@@ -41,12 +41,11 @@ helper packages additively, and validates the native **sm86** engine bundle
 It needs no WSL and no HuggingFace token; its models, engines and native
 plugin arrive with the public repository via Git LFS. The existing `avtr1`
 WSL profile/installer remains untouched. `--dry-run` and `--help` are
-available on both installer entry points. When the native checkout is installed,
-`start_all.cmd` starts only the native bridge; the WSL bridge is used only when
-the native AVTR-1 installation is absent. The native bridge defaults to the
+available on both installer entry points. `start_all.cmd` starts the bridge
+selected by `video.engine.profile`; the native bridge defaults to the
 RTX-30 `sm86` bundle; `AMPERE_PLUS` remains an optional RTX-40/50 bundle.
 
-**Legacy fallback only – AVTR-1 WSL2 runtime (`avtr1`):** this is not part of the normal first installation. If the old WSL fallback is ever needed, it requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **no HuggingFace token, HuggingFace access or GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge only when the native AVTR-1 runtime is absent. The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
+**Legacy fallback only – AVTR-1 WSL2 runtime (`avtr1`):** this is not part of the normal first installation. If the old WSL fallback is ever needed, it requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **no HuggingFace token, HuggingFace access or GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge when the active `video.engine.profile` is `avtr1` (or when the selected native runtime is absent). The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -168,8 +167,10 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
 
-`stt.prewarm: true` starts `server\whisper\whisper-server.exe` during Nora
-startup; `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. Nora
+`stt.prewarm` defaults to `false`; when set to `true` it starts
+`server\whisper\whisper-server.exe` during Nora startup. The first Groq HTTP
+429 triggers Whisper prewarm in the background even with `prewarm: false`.
+`stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. Nora
 tries the main model first (`whisper-large-v3-turbo`); if its server startup or
 load fails, it starts the local server automatically with
 `ggml-large-v3-turbo-q5_0.bin` (`stt.whisper_fallback_model`). If the bundled
@@ -317,6 +318,19 @@ limit), and persists for `ui.android_interrupt_sustain_ms` (150 ms). **Tapping
 the microphone** still interrupts immediately. After reloading the page, the
 always-on microphone is off and must be tapped once. On iOS/desktop, the standard Live-mode interruption logic applies; Video mode always requires an explicit mic tap.
 
+**Microphone and STT safeguards:** on desktop browsers Nora enumerates audio
+inputs and selects a physical PC microphone, skipping virtual/phone devices
+such as NVIDIA Broadcast, OBS or virtual cables (Windows may otherwise choose
+a silent virtual microphone as the default). A turn is only sent after at least
+200 ms of voiced blocks; the server measures the WAV once per request in 50-ms
+frames and rejects too-short or low-energy clips before Groq/Whisper. Known
+silence hallucinations such as "Vielen Dank.", "Hohoho." or "Bis zum nächsten
+Mal." are dropped when the clip has under 400 ms voiced evidence; Groq
+segments with low confidence are filtered as well. Replies are always logged
+as `Nora:` (never `Nora (Video):`). If a video was playing, the microphone
+automatically re-enables on ended/pause/error or a duration watchdog, and the
+video echo guard self-heals when a video has already ended.
+
 ## Live lip-sync
 
 `lipsync.profile` selects the model (default `wav2lip`); both profiles store the
@@ -423,12 +437,12 @@ transition.
 | Profile | Input | Note |
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
-| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; only started automatically by `start_all.cmd` when native AVTR-1 is not installed |
+| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; started by `start_all.cmd` when selected or when the native runtime is absent |
 | `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts automatically via `start_all.cmd` |
 
-For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore only remuxes the result (copy streams, add faststart) instead of scaling and encoding it again. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
+For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore avoids scaling or encoding again: native uses Windows ffmpeg for the faststart copy, while the WSL bridge performs the no-reencode faststart remux inside Linux. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
 
-Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. With `video.engine.profiles.avtr1-win.prewarm: true`, the page requests `/api/video/prewarm` once for the current viewport and the native bridge loads the AVTR pipeline before the first question.
+Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. Both `avtr1` and `avtr1-win` have `prewarm: true`; the page requests `/api/video/prewarm` once for the current viewport and the selected bridge loads the AVTR pipeline before the first question.
 
 LLM streaming and TTS happen before the GPU render queue (`VIDEO_LOCK`); only the actual render/enhancement is serialized. A new video question marks older queued/waiting jobs as cancelled before the GPU phase. An already running bridge render is not aborted mid-render.
 

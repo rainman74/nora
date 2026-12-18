@@ -1,9 +1,9 @@
 # AVTR-1 unter Windows – Installations- und Validierungsanleitung
 
-**Stand:** 18.12.2026, **Build 293**, Build-Commit `f3c0c36`  
+**Stand:** 18.12.2026, **Build 319**, Build-Commit `56ae6c1`  
 **Aktiver Pfad:** **`avtr1-win`** – native Windows-Bridge auf Port 8799, gemeinsames Nora-`venv`, Standardbundle `sm86` (RTX 30; `AMPERE_PLUS` optional für RTX 40/50).  
 **AVTR-1-Stände:** native Quelle/Modelle `server\avtr-1-win` (Commit `c34c37c`), WSL-Fallback `server\avtr-1` (Commit `eb1e5a8`) und `models\avtr-1` (Linux-Engines) sind jetzt Bestandteil des Nora-Repos (Git LFS).  
-**WSL-Fallback:** Das bisherige WSL2-Profil `avtr1` auf Port 8798 bleibt erhalten, wird aber nur gestartet, wenn die native AVTR-1-Installation nicht vorhanden ist. `start_all.cmd` startet nie beide Bridges.
+**WSL-Fallback:** Das WSL2-Profil `avtr1` auf Port 8798 bleibt erhalten und wird über `video.engine.profile` gewählt (oder gestartet, wenn die native AVTR-1-Installation fehlt). `start_all.cmd` startet immer nur eine Bridge.
 
 Die frühere WSL2-Anleitung bleibt als historische Referenz und für den Fallback erhalten. Die aktuellen Installationsbefehle sind:
 
@@ -207,9 +207,10 @@ Unter `D:\Apps\nora-test\avtr1_install_harness` wurde eine vollständige Nora-Te
 
 ## 6. Aktueller Stand und offene Punkte (18.12.2026)
 
-- **Native Integration umgesetzt:** Profil `avtr1-win` (Port 8799) ist aktiv; `avtr1` (WSL, 8798) bleibt unverändert als Fallback. `start_all.cmd` startet exklusiv nativ, wenn vorhanden, sonst WSL.
+- **Native Integration umgesetzt:** Profil `avtr1-win` (Port 8799) ist aktiv; `avtr1` (WSL, 8798) bleibt als Fallback. `start_all.cmd` wählt die Bridge nach `video.engine.profile` und startet immer nur eine.
 - **Modelle/Quellen im Nora-Repo:** `models\avtr-1`, `server\avtr-1`, `server\avtr-1-win`, `models\whisper\whisper-large-v3-turbo` und `models\whisper\ggml-silero-v6.2.0.bin` werden per Git LFS verteilt. Laufzeit-Caches (`.cache`, `.pixi`, `.tools`, `.wsl-home`, `.git`) bleiben lokal.
 - **Messung RTX 3080 (Build 293, FP32-Decoder):** 1280×720, 60,2 s, 1505 Frames im gemeinsamen venv mit sm86: 92,1 s Test / 95,6 s Wall (292 ms/Chunk), 0 CUDA-720. AMPERE_PLUS: 128,0 s Test / 131,3 s Wall (404 ms/Chunk) – auf RTX 30 nicht verwenden. 900×636 nativ warm: 10,6 s (266 ms/Chunk); WSL-Referenz ~6,1–7,1 s (~152–174 ms/Chunk). 640×240 wurde nativ bestätigt, ist aber kaum schneller als 900×636, da der Großteil der Arbeit auflösungsunabhängig ist.
 - **Mixed-Precision-Decoder (Build 314, nativer Default):** Der Decoder ist jetzt FP16 mit 16 auf FP32 gepinnten InstanceNormalization-Layern (`decoder_b5_fp16_pinned.engine`), statt komplett FP32. Der frühere All-FP16-Decoder erzeugte CUDA error 720; die gepinnte Variante läuft mit 0 Fehlern. Messung mit identischer 5-s-WAV/900×740: nativ 4,12 s Render / 158,2 ms pro Chunk (vorher FP32 7,00 s / 273,2 ms), WSL 3,93 s / 151,4 ms. Bildvergleich gegen FP32: 37,0 dB PSNR. Der ursprüngliche `decoder_b5_fp32.engine` bleibt als Fallback im Bundle; für Rückfall die `decoder`-Zuordnung in `server\avtr-1-win\src\avtr1_renderer\artifact_configs\v1.py` ändern.
+- **Mikrofon/STT-Stabilität (Build 315–319):** Video-Wiedergabe gibt das Mikrofon bei ended/pause/error/Watchdog wieder frei; Desktop wählt ein physisches PC-Mikrofon statt eines stummen virtuellen Geräts (NVIDIA Broadcast); Client und Server verwerfen zu kurze/energielose Aufnahmen und bekannte Whisper-Stille-Halluzinationen (Vielen Dank, Hohoho, Bis zum nächsten Mal). Die WAV-Prüfung wird pro Request nur einmal berechnet. Antworten werden immer als `Nora:` geloggt.
 - **AMPERE_PLUS:** auf der RTX 3080 validiert, RTX 40/50-Hardwaretest steht aus. Standard bleibt sm86.
-- **Dokumentation:** README.md, CLAUDE.md und diese Anleitung sind auf Build 314 (Mixed-Precision-Decoder) aktualisiert; die sechs lokalen Planungsdokumente liegen unter `D:\Sources\avtr-1-win\planning\` und sind dort als Planungshistorie mit aktuellem Kopfvermerk geführt.
+- **Dokumentation:** README.md, CLAUDE.md und diese Anleitung sind auf Build 319 (Mixed-Precision-Decoder, Mikrofon-/STT-Guards) aktualisiert; die sechs lokalen Planungsdokumente liegen unter `D:\Sources\avtr-1-win\planning\` und sind dort als Planungshistorie mit aktuellem Kopfvermerk geführt.

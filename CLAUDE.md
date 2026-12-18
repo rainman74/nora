@@ -348,9 +348,10 @@ operation and configuration, and `licenses/README.md` for licensing.
 1. **AVTR-1 Windows native (`avtr1-win`):** integrated as Build 293 and mixed-precision decoder default since Build 314: active native profile on port 8799, shared Nora venv, sm86 bundle (plus FP32 decoder fallback), WSL fallback retained, exclusive bridge start. The earlier native warm gap is resolved: 900×740 / 5 s WAV is 158.2 ms/chunk native (mixed) versus 151.4 ms/chunk WSL, compared with 273.2 ms with the FP32 decoder. Open: AMPERE_PLUS mixed decoder was built but only the RTX 3080 was tested; RTX 40/50 hardware validation is still pending. The pre-mixed FP32 1280Ã—720 full render was 92.1 s test / 95.6 s wall (sm86) with 0 CUDA-720 errors; a full-length mixed-precision endurance test is still recommended.
 2. **STT:** Groq's daily 429 limit remains a recurring trigger for the local
    fallback. The local fallback is covered by VAD (`stt.vad: true`) and the
-   marker-based guard. Open: a no-speech check for Groq (e.g. `verbose_json` /
-   `no_speech_prob`); VAD does not affect the Groq path, and the guard does not
-   catch unmarked hallucinations.
+   marker-based guard. Build 317–319 added client sustained-voice gating,
+   server WAV energy metrics, known silence-phrase filtering and stricter Groq
+   segment confidence checks. Open: real-device observation of residual
+   hallucinations and the physical-vs-virtual microphone choice.
 3. **Android voice interruption:** Live-mode automatic interruption remains
    enabled; real-device sensitivity still needs observation. Video mode is
    guarded by `STATE.videoPlaying` (microphone ignored while the video element
