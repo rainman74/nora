@@ -33,7 +33,7 @@ trees and TensorRT caches), `trust_ca.cmd` and `open_firewall.cmd`. It finishes
 with read-only checks and reports missing LFS files if needed.
 See the prerequisites below before running it.
 
-**Optional AVTR-1 video profile:** requires **WSL2 with Ubuntu 24.04.x LTS**
+**Optional AVTR-1 video profile (`avtr1`):** requires **WSL2 with Ubuntu 24.04.x LTS**
 (validated on Ubuntu 24.04.3 LTS), NVIDIA GPU passthrough into WSL, and a
 HuggingFace account with access to the gated repository
 `avaturn-live/avtr-1`. Installation of WSL2/Ubuntu itself is not described
@@ -51,8 +51,17 @@ existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
 `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
 automatically when installed.
 
-The planned native Windows x64 variant (without WSL2 at runtime) is described
-in the [AVTR-1 Windows native plan](AVTR1_Windows-Nativ-Plan.md).
+**Native Windows x64 variant in preparation (`avtr1-win`):** the public
+repository [rainman74/avtr-1-win](https://github.com/rainman74/avtr-1-win) has
+been created as the standalone Windows port of AVTR-1 and currently mirrors
+[rainman74/avtr-1-custom](https://github.com/rainman74/avtr-1-custom)
+(`main`, `eb1e5a8`). The Windows migration is **not yet complete**: the native
+`avtr1-win` profile does not exist in Nora yet, and the AVTR-1 WSL2 profile
+`avtr1` above remains the working, validated path and stays unchanged. The
+Windows migration uses a mandatory native plugin DLL and Warp TensorRT engine,
+all seven TensorRT engines, the shared Nora venv as primary target (separate
+`venv-avtr1-win` only as fallback), and its own Nora profile/port. Details and
+phases are in the [AVTR-1 Windows native plan](AVTR1_Windows-Nativ-Plan.md).
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
