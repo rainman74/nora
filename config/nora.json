@@ -320,18 +320,14 @@
           "wsl_distro": "Ubuntu",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true,
-          "max_tokens": 90,
-          "answer_max_chars": 150
+          "prewarm": true
         },
         "avtr1-win": {
           "type": "avtr1-win",
           "url": "http://127.0.0.1:8799",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true,
-          "max_tokens": 90,
-          "answer_max_chars": 150
+          "prewarm": true
         }
       }
     }

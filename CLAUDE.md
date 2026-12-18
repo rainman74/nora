@@ -180,14 +180,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   after expiry Groq is tried again, and another 429 starts a fresh 300-s
   Whisper period. The cooldown lives in server memory and resets on a server
   restart.
-- **AVTR technical reply cap (Build 321):** `max_tokens` used to be only the
-  global `llm.max_tokens: 220` (about 150-200 words), while the 2-sentence /
-  250-character limit was only prompt guidance. Both AVTR profiles now set
-  `max_tokens: 90` and `answer_max_chars: 150`; `video_worker` passes the token
-  budget through `run_turn`/`llm_stream` and hard-caps the completed reply with
-  `_limit_video_reply` at a sentence boundary before TTS/render. The AVTR
-  prompt now also says 150 characters. This caps audio length, but total wall
-  time still includes STT and LLM/provider latency.
+- **Reply-cap revert (Build 322):** the Build-321 hard `answer_max_chars: 150` / `max_tokens: 90` AVTR cap was removed again because it was added without explicit approval. AVTR again has only the global `llm.max_tokens: 220` and the 2-sentence / 250-character prompt guidance; no AVTR-specific hard cap is configured.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -242,7 +235,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## QuickWins (Build 295/296)
 
 - **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
-  audio second, hard-capped to 150 chars / two short sentences, max 90 tokens); SadTalker keeps its
+  audio second, up to two short sentences/250 chars); SadTalker keeps its
   longer-render guidance. AVTR-1 bridge output (H.264/AAC, native viewport) is
   only remuxed with faststart when enhancer is `none`; no second scale/encode.
 - **Video lifecycle:** after each job WAV/reference/intermediates are removed;
@@ -391,8 +384,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 321** (`server\app.py`, `web\index.html`), tag
-  `build-321`; build changes bump both files.
+- Current build: **Build 322** (`server\app.py`, `web\index.html`), tag
+  `build-322`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
