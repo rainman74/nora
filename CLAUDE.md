@@ -147,7 +147,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## QuickWins (Build 295/296)
 
 - **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
-  audio second, up to three short sentences/500 chars); SadTalker keeps its
+  audio second, up to two short sentences/250 chars); SadTalker keeps its
   longer-render guidance. AVTR-1 bridge output (H.264/AAC, native viewport) is
   only remuxed with faststart when enhancer is `none`; no second scale/encode.
 - **Video lifecycle:** after each job WAV/reference/intermediates are removed;
@@ -155,6 +155,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   `VIDEO_JOBS` and AVTR bridge `_PROGRESS` entries expire after one hour and are
   capped; active jobs stay. `VIDEO_TASKS` holds a strong task reference until
   completion (V6).
+- **Video response timing (Build 311):** the per-job `stop_lipsync_worker()` is
+  skipped while `LIPSYNC_ON` is false (normal Video mode; the mode endpoint
+  already stopped all workers). This removes a ~3 s `psutil.process_iter` scan
+  from every AVTR job; when lip-sync is still armed it remains as a safety net.
 - **Live path:** `stt.vad_silence_ms` is 750 (500 split normal speech pauses into
   separate turns and was reverted); a WebSocket microphone recording is
   capped at 60 seconds with a visible error. `/api/health` exposes `latency`
@@ -290,8 +294,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 310** (`server\app.py`, `web\index.html`), tag
-  `build-310`; build changes bump both files.
+- Current build: **Build 311** (`server\app.py`, `web\index.html`), tag
+  `build-311`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

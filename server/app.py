@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 310
+BUILD = 311
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1983,7 +1983,7 @@ def _video_extra_persona(engine: str) -> str:
         return (
             "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
             "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
-            "drei kurzen Sätzen und insgesamt unter 500 Zeichen.")
+            "zwei kurzen Sätzen und insgesamt unter 250 Zeichen.")
     return (
         "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
         "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
@@ -2056,9 +2056,12 @@ async def video_worker(job_id: str, text: str) -> None:
             job["status"] = "rendering"
             job["audio_s"] = round(len(pcm) / (RATE * 2), 1)
             job["progress"] = 20
-            # Video mode owns the GPU: all lipsync workers stay stopped until
-            # the user leaves Video mode (never restart per job).
-            stop_lipsync_worker()
+            # Video mode owns the GPU: the mode endpoint already stopped every
+            # lipsync worker. Only scan/stop here if runtime lip-sync is still
+            # armed (direct API use / a toggle race) — psutil.process_iter is
+            # expensive (~3 s in the observed system), so do not pay it per job.
+            if LIPSYNC_ON:
+                stop_lipsync_worker()
             outdir = VIDEO_DIR / job_id
             outdir.mkdir(parents=True, exist_ok=True)
             _enh_name, _enh_prof = video_enhancer()
