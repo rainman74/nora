@@ -18,6 +18,8 @@ scripts\stop_all.cmd    # stops everything, including both AVTR-1 bridges
 
 `start_all.cmd` reads `video.engine.profile`: `avtr1-win` starts the native bridge (port 8799), `avtr1` starts the WSL bridge (port 8798). If the selected native runtime is absent, it falls back to WSL. Both AVTR profiles have `prewarm: true`; the browser warms the selected bridge at page load. `stop_all.cmd` stops workers, server and both bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
 
+Runtime folders such as `server`, `venv` and `models` may be junctions pointing to another local location (for example `C:\ProgramData\nora\...`). Start Nora through the repository path (`scripts\start_all.cmd` or `D:\Apps\nora\scripts\start_all.cmd`), not by starting the resolved target path directly. Server and workers use `os.path.abspath(__file__)` for their project root, so `config`, `scripts`, `web`, `assets` and `logs` stay inside the repository and are not looked up beside the junction target. A local `.server` directory is a backup only and is not used at runtime.
+
 First installation:
 
 ```bat
@@ -162,7 +164,7 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 
 | Required | Source |
 |---|---|
-| `models\whisper\whisper-large-v3-turbo` (main), `models\whisper\ggml-large-v3-turbo-q5_0.bin` (fallback) and `models\whisper\ggml-silero-v6.2.0.bin` (VAD) | **from the repository via Git LFS**; all other Whisper variants were removed. The fallback is used automatically if the main model fails to start/load. |
+| `models\whisper\ggml-large-v3-turbo-q5_0.bin` (default), `models\whisper\whisper-large-v3-turbo` (full model, optional) and `models\whisper\ggml-silero-v6.2.0.bin` (VAD) | **from the repository via Git LFS**; all other Whisper variants were removed. The q5_0 model is selected by default for the local fallback; the full model remains available via `whisper_models`. If the selected model fails to start/load, `whisper_fallback_model` is tried. |
 | `server\whisper\` with `whisper-server.exe` and the DLLs | **from the repository via Git LFS**: `whisper-server.exe` and 18 DLLs (whisper.cpp 1.9.6 build, Windows x64/CUDA). |
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
@@ -174,7 +176,15 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 uses the top-level `stt.whisper_model` selection (default
 `large-v3-turbo-q5_0`, `ggml-large-v3-turbo-q5_0.bin`); the full
 `whisper-large-v3-turbo` remains available via `whisper_models`. If the selected
-server startup/load fails, `stt.whisper_fallback_model` is tried. If the bundled
+server startup/load fails, `stt.whisper_fallback_model` is tried. The default
+local fallback is **CPU-only**: `stt.whisper_use_gpu: false` and
+`stt.whisper_threads: 12` start `whisper-server.exe` with
+`--no-gpu --threads 12`, so it does not compete with the loaded AVTR pipeline
+for GPU memory or compute. Set `whisper_use_gpu: true` to use CUDA; restart Nora
+to apply a change. After a Groq HTTP 429, Groq is skipped for 300 s and local
+Whisper handles further requests. After that period Groq is tried again; a new
+429 starts a fresh 300-s Whisper period. This cooldown is held in server memory
+and resets when the server restarts. If the bundled
 `server\whisper`, both bundled models or the VAD file are missing, the local
 fallback cannot start, even if the rest of the Nora server is running. Health
 reports the active local model (`stt_local_model`), the fallback name and
@@ -558,8 +568,8 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (default `false`; starts it only on the first local STT fallback) |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
-| `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (`false` default: CPU-only, so it cannot compete with the loaded AVTR pipeline for VRAM; first Groq 429 fallback took 5.4 s cold and 0.7 s warm for a 5 s clip in testing) |
-| `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `12`) |
+| `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (`false` default: CPU-only, so it cannot compete with the loaded AVTR pipeline for VRAM/compute). Restart Nora after changing this. |
+| `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `12`; passed as `--threads 12` together with `--no-gpu`) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
 | `stt.vad_silence_ms` | Silence after which the browser sends the recording (750 ms; also in `/api/health`). Very short values split normal speech with pauses into separate user turns |
