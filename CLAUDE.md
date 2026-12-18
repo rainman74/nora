@@ -38,6 +38,11 @@ operation and configuration, and `licenses/README.md` for licensing.
   fallback; `/api/health` reports `stt_local_model`,
   `stt_local_fallback_model` and `stt_local_fallback_active`.
 - **Lip-sync:** `lipsync.profile: wav2lip`, enhancer `hdtr-rt`.
+- **Video-mode GPU ownership (V3):** activating Video mode calls
+  `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
+  including ones still loading; Video jobs never restart them. Toggling Video
+  off (or reloading in Live mode) calls the endpoint with `enabled:false` and
+  starts exactly one worker. `start_lipsync_worker` refuses duplicates.
 - **Video:** active engine profile **`avtr1-win`** (`type: avtr1-win`,
   `url: http://127.0.0.1:8799`, `background: plain_white`, `timeout_s: 300`,
   `prewarm: false`). The legacy WSL profile `avtr1` (`type: avtr1`, URL 8798,
@@ -255,8 +260,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 305** (`server\app.py`, `web\index.html`), tag
-  `build-305`; build changes bump both files.
+- Current build: **Build 306** (`server\app.py`, `web\index.html`), tag
+  `build-306`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

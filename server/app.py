@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 305
+BUILD = 306
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1987,7 +1987,6 @@ async def video_worker(job_id: str, text: str) -> None:
             vision_image = None
     async with VIDEO_LOCK:
         t0 = time.perf_counter()
-        gpu_freed = False
         try:
             job["status"] = "thinking"
             job["progress"] = 5
@@ -2024,9 +2023,9 @@ async def video_worker(job_id: str, text: str) -> None:
             job["status"] = "rendering"
             job["audio_s"] = round(len(pcm) / (RATE * 2), 1)
             job["progress"] = 20
-            # free the GPU for SadTalker + GPEN; restarted when the render is done
+            # Video mode owns the GPU: all lipsync workers stay stopped until
+            # the user leaves Video mode (never restart per job).
             stop_lipsync_worker()
-            gpu_freed = True
             outdir = VIDEO_DIR / job_id
             outdir.mkdir(parents=True, exist_ok=True)
             _enh_name, _enh_prof = video_enhancer()
@@ -2176,10 +2175,6 @@ async def video_worker(job_id: str, text: str) -> None:
             job["status"] = "error"
             job["error"] = f"{type(exc).__name__}: {exc}"
         finally:
-            if gpu_freed:
-                # give the GPU a moment to release the SadTalker/GPEN memory
-                await asyncio.sleep(2)
-                start_lipsync_worker()
             job["finished"] = time.time()
             vision_path = job.pop("vision_image", None)
             job.pop("vision_image_mime", None)
@@ -2303,6 +2298,18 @@ async def api_video_bye() -> JSONResponse:
     global SADTALKER_LAST_PING
     SADTALKER_LAST_PING = 0.0
     return JSONResponse({"ok": True})
+
+
+@app.post("/api/video/mode")
+async def api_video_mode(payload: dict) -> JSONResponse:
+    """Video mode hard-stops every lipsync worker; leaving it starts one."""
+    enabled = bool(payload.get("enabled"))
+    if enabled:
+        stop_lipsync_worker()
+    elif LIPSYNC_ON:
+        start_lipsync_worker()
+    return JSONResponse({"ok": True, "video_mode": enabled,
+                         "lipsync_workers": len(_nora_script_processes("lipsync_worker.py"))})
 
 
 @app.on_event("startup")

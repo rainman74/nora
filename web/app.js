@@ -1565,8 +1565,17 @@
     log(STATE.videoMode
       ? "Video-Modus ein."
       : "Video-Modus aus.", "Info:");
+    setServerVideoMode(STATE.videoMode);
     renderMetrics();
   });
+
+  function setServerVideoMode(enabled) {
+    fetch("/api/video/mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: !!enabled }),
+    }).catch(() => {});
+  }
 
   els.eye.addEventListener("click", async () => {
     if (STATE.visionStarting) return;
@@ -1694,6 +1703,9 @@
   });
 
   health().then(() => {
+    // A reload always starts in Live mode: make sure one lipsync worker is
+    // available even if the previous page was left in Video mode.
+    setServerVideoMode(false);
     prewarmMic();
     connect();
   });
