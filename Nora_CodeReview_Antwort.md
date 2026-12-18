@@ -1,7 +1,7 @@
 # Nora – Antwort auf das Code-Review und Bitte um finale Bewertung
 
-**Stand:** Build 272, Commit `6445a7b` (18.12.2026)  
-**Grundlage:** ausschließlich `Nora_Analyse_fuer_KI.md`; der Umsetzungsstatus wurde am aktuellen Build `6445a7b` geprüft.
+**Stand:** Build 290, Build-Commit `fef9a85` (18.12.2026); Doku-/Plan-Commits danach.  
+**Grundlage:** `Nora_Analyse_fuer_KI.md`; der Umsetzungsstatus wurde am aktuellen Build `fef9a85` geprüft und um den AVTR-1-Video-Renderer ergänzt.
 
 ---
 
@@ -36,6 +36,9 @@ Wenn Nora jemals aus dem Internet oder aus nicht vertrauenswürdigen Netzen erre
 Der im Review beschriebene **Installationsfehler ist behoben**. Insbesondere F1 (fehlendes `logs`-Verzeichnis bei einem frischen Klon, wodurch der Start vor dem Logger scheiterte) ist in Build 264 korrigiert: Das Verzeichnis wird vor der ersten Logausgabe angelegt. Die übrigen Installer- und Einrichtungsfindings (u. a. F2, F9–F11, F14) wurden in Build 266 ebenfalls erledigt.
 
 Damit lässt sich Nora nach der Anleitung auf einem frischen Rechner **vollständig lokal einrichten, bauen bzw. installieren**: Git LFS, `scripts\1st_install_all.cmd`, `install_env`, `install_models`, Zertifikats- und Firewall-Schritt. Die Modelle und Laufzeitumgebung liegen lokal unter `D:\Apps\nora`; es ist keine gehostete Nora-Installation nötig. Für die Cloud-Pfade (DeepSeek/Groq) sind lediglich die vorgesehenen API-Schlüssel zu hinterlegen; lokales Whisper bleibt als STT-Fallback verfügbar.
+
+
+**Optionaler AVTR-1-Video-Renderer:** Seit Build 274/275 gibt es zusätzlich das Video-Profil `avtr1` mit eigenem AVTR-1-Renderer. Der optionale Installer `scripts\1st_install_all.cmd avtr1` (Build 285/286; `--help`/`-h`, `--dry-run`) richtet die WSL2-Pipeline samt Modellen und TensorRT-Engines ein und validiert sie. Die vollständige Anleitung steht in `AVTR1_INSTALL.md`. Das bestehende Verhalten von SadTalker/LatentSync und des Live-Wav2Lip-Pfads bleibt erhalten; in Nora ist aktuell `video.engine.profile: avtr1` gesetzt.
 
 ---
 
@@ -100,12 +103,22 @@ Damit sind alle 22 Fehler-Findings aus dem Review erledigt: Installerfehler, Kon
 
 ### Weitere Punkte aus dem Review (nicht als F/T/L nummeriert)
 
-- **Automatisierte Tests:** inzwischen umfangreiche manuelle/isolierte Prüfungen, aber noch keine feste Testsuite im Repository.
+- **Automatisierte Tests:** seit Build 290 gibt es eine feste, repo-relative Testsuite unter `tests\` (Unit-, Browser- und AVTR-1-WSL-Tests; siehe `tests\README.md`). Keine absoluten Maschinenpfade; die Testskripte sind nach ihrer Aufgabe benannt.
 - **Struktur:** `server/app.py` und `lipsync_worker.py` wurden nicht in Module aufgeteilt; die großen Dateien bleiben technische Schuld.
 - **Breite `except`-Blöcke:** einzelne stille Fehler wurden sichtbar gemacht (u. a. F8, F15, Piper, STT); keine systematische Bereinigung aller Blöcke.
 - **Toter Code:** nicht vollständig bereinigt.
 - **Vollständig lokales Profil:** nicht eingeführt; DeepSeek und Groq bleiben die Standardpfade, lokale Whisper ist Fallback. Das entspricht der bisherigen Konfiguration und ist ein bewusster Kompromiss.
-- **M1–M3 (Modellwechsel):** nicht umgesetzt; bleiben Zukunftsideen.
+- **M1/M3 (Modellwechsel):** nicht umgesetzt; bleiben Zukunftsideen. **M2 (AVTR-1 als Video-Renderer)** ist dagegen seit Build 274/275 umgesetzt (WSL2-Profil `avtr1`, Port 8798); die Windows-native Variante `avtr1-win` ist geplant und hat ein eigenes öffentliches Vorbereitungs-Repo (siehe unten).
+
+### AVTR-1-Video-Renderer (seit Build 274/275; nicht Teil des ursprünglichen Review-Fragenkatalogs)
+
+- **Profil und Renderpfad:** `video.engine.profile: avtr1`, Bridge `http://127.0.0.1:8798`; `render_avtr1()` in `server\app.py`, Bridge `server\avtr1_bridge\server.py`. AVTR-1 nutzt pro Job das aktuelle Browser-Referenzbild (`job["reference"]`) und rendert mit dessen nativer `out_size` (900×636 validiert); es gibt keinen festen Avatar und keinen unnötigen 1280×720-Zuschnitt.
+- **Video-Modus:** AVTR-1 ist das aktive Video-Profil. Solange der Video-Modus aktiv ist, werden weder Wav2Lip noch HDTR aufgerufen; der zweite Klick auf den Video-Button beendet den Video-Modus wie bisher. SadTalker und LatentSync bleiben als Profile erhalten.
+- **AVTR-1-Renderer:** WSL2/Ubuntu, Python/Pixi-Umgebung, TensorRT 10.11/CUDA 12; sieben Engine-Dateien (AVTR1 Encode/Decode, HuBERT, Decoder, ModNet, Stitch, Warp mit `libgrid_sample_3d_plugin.so`). Die Bridge hält die Pipeline im Prozess, cacht Avatare/Größe und rendert ein MP4 mit Noras Audio; Fortschritt 0–100 % wird auf Noras Video-Status 20–80 % abgebildet.
+- **Validierung:** API-Job 900×636 warm ca. 11,6 s, kalt ca. 19,2 s inkl. Pipeline-Laden; Offline 7,70 s Audio → 195 Frames / 7,8 s, direkte 900×636-Referenz 7,06 s Render, GPU-Peak ca. 5,4–5,8 GB auf RTX 3080 10 GB. Der Installer prüft seit Build 286 alle sieben Engine-Dateien und lädt die echte Pipeline als Smoke-Test; ein Mock-Test deckt die Installerlogik isoliert ab.
+- **Android-Rückmeldung (Build 287–289):** Die automatische Android-Sprachunterbrechung bleibt im Live-Modus aktiv, wird aber im Video-Modus während der Wiedergabe des Video-Elements ausgesetzt (`STATE.videoPlaying`); sonst würde Nora ihr eigenes Video-Audio als „Du“-Eingabe erkennen und sich in einer Endlosschleife selbst antworten. Tippen auf das Mikrofon unterbricht und startet eine frische Aufnahme. Regressionstest im Repo.
+- **Fortschritt (Build 290):** `progress.video`/`progress.wad2lip` unterstützen `dots`, `percent` und `none`; die lokale Konfiguration steht auf `none`/`none`.
+- **Windows-native Nachfolgeplanung:** Der WSL2-Pfad bleibt vollständig funktionsfähig; das öffentliche Repo <https://github.com/rainman74/avtr-1-win> ist angelegt und mit `rainman74/avtr-1-custom` (`main`, `eb1e5a8`) gespiegelt. Der Plan [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md) sieht ein eigenes Nora-Profil `avtr1-win` (Port 8799, ohne Einfluss auf `avtr1`), eine eigenständige Windows-Anleitung im öffentlichen Repo, Plugin-DLL + Warp-TRT als Pflicht sowie primär das gemeinsame Nora-venv vor; ein separates `venv-avtr1-win` ist nur dokumentierter Fallback. Die Migration ist noch nicht umgesetzt.
 
 ---
 
@@ -116,23 +129,29 @@ Damit sind alle 22 Fehler-Findings aus dem Review erledigt: Installerfehler, Kon
 - **Build 269/270:** AudioWorklet statt `requestAnimationFrame` für die Mikrofonerkennung, PCM-Streaming mit Vorlauf und abbrechbares STT; Desktop-Unterbrechungsschwelle an die neue RMS-Messung angepasst (0,04 RMS, 120 ms Sustain).
 - **Build 272:** SadTalker blieb bei 80 % hängen, weil `stop_lipsync_worker()` auf Windows `conn.lport` verwendete, psutil dort aber `conn.laddr.port` liefert. Dadurch blieb der Wav2Lip-Worker auf der GPU und SadTalker renderte extrem langsam (bis ~37 s/Bild). Die Portabfrage ist korrigiert; live getestet: `_stop_nora_listener(8790)` beendet den Worker und Port 8790 ist frei. Bei einem erneuten Videoauftrag sollte der Render nun normal durchlaufen.
 
----
-
-## 5. Verifikation am aktuellen Build
-
-- Dienste laufen auf **Build 272**, `/api/health`: `stt_ready=True`, `lipsync=wav2lip`, `enhancer=hdtr-rt`.
-- F18 mit echter Sprache: Mundöffnung **0,011–0,972** (feste Kalibrierung, kein Aufblähen jedes Blocks auf 1).
-- Persistenter Piper-Worker: erster Aufruf nach Laden ~4,4 s, zweiter Aufruf ~0,1 s.
-- Streamed-PCM-Test: `audio_start` → `audio_chunk` → `audio_end` → `user_text` → binäre Lippenbildblöcke → `done` erfolgreich.
-- Unterbrechung PC: synthetischer Browser-Test sendet `interrupt`, `audio_start`, `audio_chunk`; `speaking=False`; keine Browserfehler.
-- Unterbrochener Text: Browser-Test zeigt `Nora (unterbrochen): …` im Chatverlauf.
-- HDTR-Masken werden je Öffnungswert gecacht; HDTR-Batching bleibt offen (siehe T9).
+- **Build 273:** SadTalker-Video-Fortschritt wird aus den echten tqdm-Prozenten im Worker-Log gelesen statt minutenlang bei 80 % zu stehen.
+- **Build 274/275:** AVTR-1 als zusätzliches Video-Profil per WSL2-Bridge; dynamische Browser-Referenz, native Ausgabegröße, `start_wsl.cmd`/`stop_wsl.cmd`; `start_all.cmd`/`stop_all.ps1` beziehen die AVTR-1-Bridge ein.
+- **Build 276–284:** UI-Statusmeldungen und zustandsabhängige Tooltips vereinheitlicht/vereinfacht, Audio-/Vision-Statuslogs, Avatar-Blur reduziert, Engine-Info auf der Setup-Seite, Audio-Statistiken im Hauptheader, Crossfade 500 ms, normalisierte WebSocket-Statusmeldungen.
+- **Build 285/286:** AVTR-1-Installerpfad `scripts\1st_install_all.cmd avtr1` mit `--help`/`-h`/`--dry-run` vervollständigt; Engine-Existenz-/Größenprüfung und Pipeline-Lade-Smoke-Test im Installer.
+- **Build 287–289:** Android-Echo-Schutz (automatische Unterbrechung im Video-Modus ausgesetzt; Wiedergabe des Video-Elements wird nicht als Nutzereingabe erkannt).
+- **Build 290:** Fortschritt `none` für Video und Live-Wav2Lip ergänzt/dokumentiert und lokal auf `none`/`none` gestellt.
 
 ---
+
+## 5. Verifikation am aktuellen Build 290
+
+- Dienste laufen auf **Build 290**, `/api/health`: `stt_ready=True`, `lipsync=wav2lip`, `enhancer=hdtr-rt`, `video_engine=avtr1`, `progress={"video":"none","wad2lip":"none"}`, `android_voice_interrupt=True`.
+- **AVTR-1:** Bridge auf 8798 bereit; Profil `avtr1` aktiv; Installer-/Engine-Smoke-Test und isolierter Mock-Installertest bestanden. API-Job 900×636: warm ca. 11,6 s, kalt ca. 19,2 s; Offline-Referenztest 195 Frames / 7,06 s Render; GPU-Peak ca. 5,4–5,8 GB; Hintergrund bleibt nach RGBA→RGB-Konvertierung erhalten.
+- **Testsuite:** Unit-Tests (`test_server_runtime_helpers.py`, `test_video_and_history_helpers.py`, `test_speech_text_and_vision_helpers.py`, `test_process_path_guard.py`, `test_progress_modes.py`) und Browser-Tests (`test_voice_barge_in_browser.py`, `test_interrupted_answer_browser.py`, `test_audio_fade_browser.py`, `test_android_video_mode_echo_guard.py`, `test_progress_display_browser.py`) erfolgreich ausgeführt; alle Skripte ohne absolute Maschinenpfade.
+- **Fortschritt:** Browser-Test bestätigt `none` → `display:none`, `dots` → Flex-Punkte, `percent` → sichtbarer Prozentwert; `/api/health` liefert beide Werte als `none`.
+- **Android:** Simulation mit Android-User-Agent: während Video-Wiedergabe kein `interrupt`, keine `audio_chunk`-Sendung und kein Recorder; Live-Modus bleibt für Barge-in armiert; keine Browserfehler.
+- **Live:** unveränderte Live-Kette (AudioWorklet/PCM, Piper, Wav2Lip, soxr, Abbruchtext) durch die vorhandene Testsuite abgedeckt; der persistente Piper-Worker und die 24er-Wav2Lip-Blöcke bleiben aktiv. HDTR-Batching bleibt offen (siehe T9).
+- **Greenfield-Installation:** `1st_install_all.cmd avtr1` und der übrige Nora-Installer wurden mit Fakes/Stubs isoliert geprüft; der reale AVTR-1-Engine-Build wurde lokal auf RTX 3080 10 GB validiert.
+- **Windows-native:** Repo `rainman74/avtr-1-win` öffentlich angelegt, mit `rainman74/avtr-1-custom` (`main`, `eb1e5a8`) gespiegelt; Arbeitskopie `server\avtr-1-win`; Plan noch nicht umgesetzt.
 
 ## 6. Bitte um finale Bewertung
 
-**An den Reviewer:** Bitte gib auf Basis des aktuellen Builds 272 (`6445a7b`) eine **finale Bewertung** ab.
+**An den Reviewer:** Bitte gib auf Basis des aktuellen Builds 290 (`fef9a85`) eine **finale Bewertung** ab.
 
 Bitte bewerte ausdrücklich **nicht** gegen die Anforderungen eines öffentlichen SaaS, sondern unter den oben genannten Prämissen:
 
@@ -141,6 +160,7 @@ Bitte bewerte ausdrücklich **nicht** gegen die Anforderungen eines öffentliche
 3. **Tempo und Stabilität:** Wie gut ist die Latenz vom Sprechende bis zum ersten Ton/Bild? Wo bleiben die größten Engpässe?
 4. **Codequalität:** Wie wartbar, nachvollziehbar und robust ist der Code? Wo ist technische Schuld akzeptabel, wo nicht mehr?
 5. **Bewusste Abstriche:** Welche Kompromisse (LAN-only, kein Multi-User, Cloud-STT/LLM, HDTR pro Bild, TTS-Qualität, ausstehende Härtung) sind unter den Prämissen vertretbar – und welche würden bei einer Erweiterung zuerst wehtun?
-6. **Gesamturteil:** Eine klare Einschätzung mit Stärken, verbleibenden Risiken und einer Empfehlung, ob Nora für den vorgesehenen privaten LAN-Betrieb „gut genug“ ist – und was für eine nächste Version Priorität hätte.
+6. **AVTR-1-Video-Renderer:** Bewerte Qualität, Latenz, Speicherbedarf und Bedienung des neuen AVTR-1-Video-Renderers (WSL2, nativer Viewport, optionaler Installer) im Vergleich zu SadTalker/LatentSync und im Verhältnis zur geplanten Windows-nativen `avtr1-win`-Variante.
+7. **Gesamturteil:** Eine klare Einschätzung mit Stärken, verbleibenden Risiken und einer Empfehlung, ob Nora für den vorgesehenen privaten LAN-Betrieb „gut genug“ ist – und was für eine nächste Version Priorität hätte.
 
 Die Bewertung soll auch klar benennen, welche Findings bewusst nicht umgesetzt wurden und ob diese Entscheidungen unter den genannten Prämissen tragfähig sind.

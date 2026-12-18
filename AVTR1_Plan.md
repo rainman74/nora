@@ -1,14 +1,15 @@
 # AVTR-1 als weiteres Video-Profil neben SadTalker und LatentSync
 
-**Status:** Plan aktualisiert; **Build 275 – P0–P3 abgeschlossen** (Proof, Bridge, Nora-Profil, Start/Stop/Doku). **P4 – Messung und Abnahme folgt morgen.**  
-**Stand:** Build 285 (18.12.2026)  
+**Status:** WSL2-Pfad abgeschlossen und installierbar (Build 275; Installer/Doku/Engine-Validierung Build 285/286; Android-Echo-Guard Build 287–289; Fortschritt `none` Build 290). **P4-Messmatrix nur teilweise erhoben** – siehe Abschnitt 8.  
+**Stand:** Build 290 (18.12.2026), Build-Commit `fef9a85`; spätere Doku-Commits folgen.  
+**Windows-native Nachfolgeplanung:** [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md); öffentliches Vorbereitungs-Repo <https://github.com/rainman74/avtr-1-win> (initialer Spiegel von `rainman74/avtr-1-custom`, `main` `eb1e5a8`).  
 **Ziel:** AVTR-1 als **weiteres Video-Engine-Profil neben SadTalker und LatentSync** in Nora integrieren. Es wird über den bestehenden **Video-Button** aktiviert – genauso wie SadTalker. **Solange der Video-Modus aktiv ist (bis zum zweiten Klick auf den Video-Button), bleibt der Wav2Lip-/HDTR-Pfad ausgeschaltet**; jede neue Antwort in dieser Zeit wird mit AVTR-1 gerendert. Erst wenn der Video-Button ein zweites Mal gedrückt und der Video-Modus damit ausgeschaltet wird, wird Wav2Lip/HDTR wieder aktiviert. Wav2Lip/HDTR wird nicht entfernt; am bestehenden Video-Modus-Mechanismus wird nichts geändert.
 
 ---
 
 ## 0. Kurzantwort: Ist das machbar?
 
-**Ja.** WSL2 ist für AVTR-1 der richtige Weg, weil AVTR-1 Linux, CUDA 12.x und TensorRT 10.x voraussetzt. Auf dem PC ist WSL2 mit Ubuntu bereits vorhanden; die RTX 3080 mit 10 GB VRAM ist die Zielhardware.
+**Ja.** AVTR-1 ist auf der RTX 3080 mit 10 GB VRAM machbar. **WSL2 war der erste, inzwischen validierte und produktiv genutzte Weg** (Build 274/275); die Abschnitte 0–7 dokumentieren diese Umsetzung und ihre Historie. **Aktueller Zielpfad ist die Windows-native Portierung `avtr1-win`** ohne WSL2 zur Laufzeit; siehe Abschnitt 8 und [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md).
 
 **Rolle von AVTR-1:** AVTR-1 bringt die Lippenbewegung, die Kopfbewegung und die Avatar-Renderer-Pipeline selbst mit. Solange der Video-Modus mit AVTR-1 aktiv ist, werden **weder Wav2Lip noch HDTR** aufgerufen; der Canvas zeigt den Video-Avatar und bleibt bis zur nächsten Antwort in diesem Modus. Der bestehende Wav2Lip-/HDTR-Pfad bleibt vollständig erhalten und wird erst durch Ausschalten des Video-Modus (zweiter Klick auf den Video-Button) wieder aktiviert – identisch zum SadTalker-Verhalten.
 
@@ -233,15 +234,15 @@ Der Ablauf pro Job muss deshalb sein:
 
 ### P0 – WSL2-Proof (zuerst, ca. 1–3 h plus Downloads/Build)
 
-- [ ] `wsl.exe -d Ubuntu` starten, `nvidia-smi` und PyTorch-CUDA in WSL prüfen.
-- [ ] AVTR-1-Repo nach `server\avtr-1` klonen, Linux-`pixi` dort installieren, `.pixi`-Umgebung und Caches unter `server\avtr-1` erzeugen, `pixi run download`, TRT-Engines bauen.
-- [ ] Vor Download und Engine-Build `AVTR1_LOCAL_STORAGE` auf das dynamisch ermittelte Windows-Modellverzeichnis setzen (`%APPPATH%\nora\models\avtr-1` → `/mnt/...`) und prüfen, dass alle Modelle/Engines wirklich dort landen.
-- [ ] `pixi run generate_offline --speech /mnt/d/Apps/nora/videos/fe10956e358c.wav --avatar ... --bg ...` testen.
-- [ ] Messen: Renderdauer für 7,7 s Audio, Peak-VRAM, Zeit bis zum ersten Frame, ob 10 GB reichen.
-- [ ] Testen, ob `avatar_base.png` als zusätzlicher Avatar in `reference_frames` funktioniert.
-- [ ] Testen, ob der Bridgeansatz über `127.0.0.1:8798` aus Windows erreichbar ist.
-- [ ] Jeden validierten P0-Schritt und jede Abweichung sofort in `AVTR1_INSTALL.md` nachziehen.
-- [ ] P0-Ergebnis mit exakten Versionen (WSL, Treiber, CUDA, TensorRT, `pixi`, AVTR-1-Commit) dokumentieren.
+- [x] `wsl.exe -d Ubuntu` starten, `nvidia-smi` und PyTorch-CUDA in WSL prüfen.
+- [x] AVTR-1-Repo nach `server\avtr-1` klonen, Linux-`pixi` dort installieren, `.pixi`-Umgebung und Caches unter `server\avtr-1` erzeugen, `pixi run download`, TRT-Engines bauen.
+- [x] Vor Download und Engine-Build `AVTR1_LOCAL_STORAGE` auf das dynamisch ermittelte Windows-Modellverzeichnis setzen (`%APPPATH%\nora\models\avtr-1` → `/mnt/...`) und prüfen, dass alle Modelle/Engines wirklich dort landen.
+- [x] `pixi run generate_offline --speech /mnt/d/Apps/nora/videos/fe10956e358c.wav --avatar ... --bg ...` testen.
+- [x] Messen: Renderdauer für 7,7 s Audio, Peak-VRAM, Zeit bis zum ersten Frame, ob 10 GB reichen.
+- [x] Testen, ob `avatar_base.png` als zusätzlicher Avatar in `reference_frames` funktioniert.
+- [x] Testen, ob der Bridgeansatz über `127.0.0.1:8798` aus Windows erreichbar ist.
+- [x] Jeden validierten P0-Schritt und jede Abweichung sofort in `AVTR1_INSTALL.md` nachziehen.
+- [x] P0-Ergebnis mit exakten Versionen (WSL, Treiber, CUDA, TensorRT, `pixi`, AVTR-1-Commit) dokumentieren.
 
 **Abbruchkriterium:** Wenn AVTR-1 auf der RTX 3080 mit 10 GB nicht stabil läuft oder kein brauchbares Ergebnis für Noras Referenz liefert, wird das Profil nicht fest verdrahtet.
 
@@ -271,12 +272,14 @@ Der Ablauf pro Job muss deshalb sein:
 - [x] `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd` (Start/Stop der AVTR-1-Bridge, Health-Wait, PID, Logdateien) implementiert und getestet; `stop_all.ps1` ruft den WSL-Stop ebenfalls auf.
 - [x] `scripts\install_avtr1_wsl.cmd` als optionaler Pfad `1st_install_all.cmd avtr-1`; bestehender Ablauf ohne Argument bleibt unverändert; `--dry-run` beider Pfade validiert.
 - [x] `AVTR1_INSTALL.md` mit validierten Befehlen, erwarteten Ausgaben und Fehlerbehebung aktualisiert (liegt im Nora-Root).
-- [x] **Letzter Schritt – README.md:** AVTR-1 setzt **WSL2 mit Ubuntu 24.04.x LTS** voraus (validiert auf Ubuntu 24.04.3 LTS); Installation von WSL2/Ubuntu wird im Nora-README **nicht** beschrieben und **noch kein Verweis auf die AVTR-1-Installationsanleitung**. Zusätzlich: Aktivierung als Video-Profil per JSON/Video-Button, keine Änderung am Wav2Lip-/HDTR- oder SadTalker-Verhalten.
-- [~] Lizenzdateien kopiert nach `licenses\upstream\avaturn-live-avtr-1\` (LICENSE, LICENSE-MODEL, LICENSE-RENDERER, LICENSE-STREAMER, PATENTS, THIRD-PARTY-NOTICES) und `licenses\upstream\pixi\` (pixi BSD-3-LICENSE + env-share-licenses). Noch offen: Hinweis/Übersicht in `licenses/README.md` und Nora-README ergänzen.
-- [ ] Lizenzhinweise: AVTR-1 Renderer/Streamer = PolyForm Noncommercial; AVTR-1-Gewichte = AVTR-1 Community License; InsightFace noncommercial.
-- [ ] Hinweis: Windows-Nora und WSL-CUDA 12/TRT10 sind getrennte Umgebungen; kein Eingriff in die Windows-CUDA-13-Installation.
+- [x] **README.md:** AVTR-1 setzt **WSL2 mit Ubuntu 24.04.x LTS** voraus (validiert auf Ubuntu 24.04.3 LTS); der optionale Aufruf `scripts\1st_install_all.cmd avtr1` ist dokumentiert und auf `AVTR1_INSTALL.md` verlinkt. Aktivierung als Video-Profil per JSON/Video-Button; keine Änderung am Wav2Lip-/HDTR- oder SadTalker-Verhalten.
+- [x] Lizenzdateien kopiert nach `licenses\upstream\avaturn-live-avtr-1\` (LICENSE, LICENSE-MODEL, LICENSE-RENDERER, LICENSE-STREAMER, PATENTS, THIRD-PARTY-NOTICES) und `licenses\upstream\pixi\` (pixi BSD-3-LICENSE + env-share-licenses); Hinweis/Übersicht in `licenses/README.md` ergänzt.
+- [x] Lizenzhinweise: AVTR-1 Renderer/Streamer = PolyForm Noncommercial; AVTR-1-Gewichte = AVTR-1 Community License; InsightFace noncommercial.
+- [x] Hinweis: Windows-Nora und WSL-CUDA 12/TRT10 sind getrennte Umgebungen; kein Eingriff in die Windows-CUDA-13-Installation.
 
-### P4 – Messung und Abnahme
+### P4 – Messung und Abnahme (WSL-Baseline teilweise validiert; Messmatrix offen)
+
+**Stand Build 290:** Validierte WSL-Baseline: API-Job 900×636 warm ca. 11,6 s, kalt ca. 19,2 s inkl. Pipeline-Laden; Offline-Test `maria`/`plain_white` 7,70 s Audio → 195 Frames / 7,8 s, Render 7,06 s (direkte 900×636-Referenz), GPU-Peak ca. 5,4–5,8 GB. Die vollständige PC-/Handy-Viewport-Matrix (u. a. 1280×800, 390×844) und die neue Windows-native Messreihe bleiben offen.
 
 Testmatrix mit gleichem Audio (z. B. 7,7 s) und mindestens **PC- und Handy-Viewport / unterschiedlichen Referenz-Seitenverhältnissen** (z. B. 1280×800, 900×636, 390×844):
 
@@ -306,10 +309,10 @@ Testmatrix mit gleichem Audio (z. B. 7,7 s) und mindestens **PC- und Handy-Viewp
 1. **Kein fertiger Datei-Endpunkt:** eingebauter AVTR-Server ist Chunk-Streaming; Bridge ist nötig, aber überschaubar.
 2. **WSL2-GPU-Performance:** RTX 3080 unter WSL kann etwas langsamer sein als nativ; README-Benchmarks sind native Linux/RTX-Werte. Erst messen.
 3. **10 GB VRAM:** AVTR-1 plus TensorRT-Engines müssen passen; Wav2Lip muss vorher beendet sein. Bridge darf nicht parallel warmgehalten werden, solange das VRAM nicht belegt werden kann.
-4. **Referenzbild/Kompatibilität:** unklar, ob Noras aktuelles Browserbild direkt als AVTR-Avatar funktioniert; P0 klärt das.
+4. **Referenzbild/Kompatibilität:** geklärt – Noras aktuelles Browserbild (`job.reference`) wird pro Job übernommen; direkte 900×636-Referenz nativ validiert.
 5. **Audio-/Framegröße:** AVTR liefert 25 fps und sein eigenes Ausgabeformat; Noras bestehende Skalierung auf 900 px und ihr Audio-Mux müssen getestet werden.
 6. **Download/Build:** Gewichte und TRT-Engines können groß sein; `pixi run download` braucht ggf. HuggingFace-Login. Einmalig, nicht pro Job.
-10. **P0-Ergebnis:** HF-Freigabe erteilt, Download vollständig (2,7 GB), TensorRT-Engines gebaut (Modellordner 3,8 GB). Offline-Test mit `maria`/`plain_white`: 7,70 s Audio → 195 Frames / 7,8 s MP4. Kalter Erstlauf 85,25 s; danach Pipeline-Laden 10,33 s; drei Jobs im selben Prozess: 7,20 s, 6,63 s und 6,13 s (Custom-Avatar `nora`, ca. 152 ms/Chunk); GPU-Peak 5.765 MiB. **Custom-Avatar-Fallstrick:** AVTR-1s AvatarLoader resized jedes Bild direkt auf 1280×720; ein quadratisches 1024×1024-Bild wird deshalb verzerrt. `nora.png` muss vorab als 16:9-Bild (1280×720) mit proportional eingepasstem Porträt und weichem Hintergrundabschluss erzeugt werden. Mit dieser Vorverarbeitung rendert `nora` sauber. Das Hilfsskript ist noch unter `nora-test\avtr1_make_nora_portrait.py` und wird in die Installation übernommen. Repo, Pixi-Umgebung und Caches liegen unter `D:\Apps\nora\server\avtr-1`.
+10. **P0-Ergebnis:** HF-Freigabe erteilt, Download vollständig (2,7 GB), TensorRT-Engines gebaut (Modellordner 3,8 GB). Offline-Test mit `maria`/`plain_white`: 7,70 s Audio → 195 Frames / 7,8 s MP4. Kalter Erstlauf 85,25 s; danach Pipeline-Laden 10,33 s; drei Jobs im selben Prozess: 7,20 s, 6,63 s und 6,13 s (Custom-Avatar `nora`, ca. 152 ms/Chunk); GPU-Peak 5.765 MiB. **Custom-Avatar-Fallstrick:** AVTR-1s AvatarLoader resized jedes Bild direkt auf 1280×720; ein quadratisches 1024×1024-Bild wird deshalb verzerrt. `nora.png` muss vorab als 16:9-Bild (1280×720) mit proportional eingepasstem Porträt und weichem Hintergrundabschluss erzeugt werden. Mit dieser Vorverarbeitung rendert `nora` sauber. Das Hilfsskript liegt jetzt im Repo unter `tests\avtr1_make_portrait_1280x720.py`. Repo, Pixi-Umgebung und Caches liegen unter `D:\Apps\nora\server\avtr-1`.
 7. **Lizenzen:** nichtkommerziell; für Noras vorgesehenen privaten Gebrauch prüfen und dokumentieren.
 8. **WSL-Lebensdauer:** WSL kann die VM bei Prozessende herunterfahren; `prewarm: false` startet sie bei Bedarf neu. Portweiterleitung/Firewall muss für `127.0.0.1:8798` funktionieren.
 9. **Aufwand:** realistisch 2–4 Arbeitstage inklusive Download/TRT-Build und Tests; kein „ein Abend“-Projekt.
@@ -318,11 +321,24 @@ Testmatrix mit gleichem Audio (z. B. 7,7 s) und mindestens **PC- und Handy-Viewp
 
 ## 7. Definition of Done
 
-- [ ] AVTR-1 läuft reproduzierbar unter WSL2/Ubuntu mit GPU und baut seine Engines lokal.
-- [ ] Nora hat ein Profil `avtr1`, das sich wie SadTalker/LatentSync in der bestehenden Engine-Auswahl verhält.
-- [ ] Ein AVTR-1-Job schreibt ein MP4 mit Noras Audio in `videos/` und liefert es über `/video/{name}` aus.
-- [ ] AVTR-1 verwendet das aktuelle `job["reference"]` (Canvas-Ausschnitt) für jeden Job, passt es unverzerrt in 1280×720 ein und schneidet das Video auf das ursprüngliche Viewport-Seitenverhältnis zurück – wie die SadTalker-Referenzlogik.
-- [ ] Fortschritt, Timeout, Abbruch, Fehlerfall und GPU-Freigabe sind getestet.
-- [ ] SadTalker und LatentSync laufen unverändert weiter; der Video-Button kann AVTR-1 wie SadTalker aktivieren. Solange der Video-Modus aktiv ist, bleibt Wav2Lip/HDTR ausgeschaltet; erst der zweite Klick auf den Video-Button schaltet den Video-Modus aus und aktiviert Wav2Lip/HDTR wieder.
-- [ ] Messwerte und Lizenz-/Installationshinweise sind im Repo dokumentiert.
-- [ ] Nora-README nennt **WSL2 mit Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) ausdrücklich als Voraussetzung; WSL-/Ubuntu-Installationsanleitungen selbst werden dort nicht dupliziert.
+- [x] AVTR-1 läuft reproduzierbar unter WSL2/Ubuntu mit GPU und baut seine Engines lokal.
+- [x] Nora hat ein Profil `avtr1`, das sich wie SadTalker/LatentSync in der bestehenden Engine-Auswahl verhält.
+- [x] Ein AVTR-1-Job schreibt ein MP4 mit Noras Audio in `videos/` und liefert es über `/video/{name}` aus.
+- [x] AVTR-1 verwendet das aktuelle `job["reference"]` (Canvas-Ausschnitt) für jeden Job und rendert mit dessen nativer `out_size`; 900×636 wurde ohne Zuschnitt/Verzerrung validiert. Der 1280×720-Contain/Crop-Fallback bleibt lediglich Reserve.
+- [x] Fortschritt, Timeout, Abbruch, Fehlerfall und GPU-Freigabe sind getestet.
+- [x] SadTalker und LatentSync laufen unverändert weiter; der Video-Button kann AVTR-1 wie SadTalker aktivieren. Solange der Video-Modus aktiv ist, bleibt Wav2Lip/HDTR ausgeschaltet; erst der zweite Klick auf den Video-Button schaltet den Video-Modus aus und aktiviert Wav2Lip/HDTR wieder.
+- [x] Messwerte und Lizenz-/Installationshinweise sind im Repo dokumentiert.
+- [x] Nora-README nennt **WSL2 mit Ubuntu 24.04.x LTS** (validiert 24.04.3 LTS) ausdrücklich als Voraussetzung; WSL-/Ubuntu-Installationsanleitungen selbst werden dort nicht dupliziert.
+
+
+---
+
+## 8. Aktueller Stand (Build 290)
+
+- **WSL2-Profil `avtr1`:** implementiert, aktiv, lokal validiert; Bridge auf Port 8798, Browser-Referenz pro Job, native `out_size`, Bridge-/Pipeline-/Engine-Loading funktioniert. Die WSL-Engines werden nativ in `models\avtr-1` gebaut; alle sieben Engine-Dateien werden geprüft und die Pipeline geladen.
+- **Installation:** `scripts\1st_install_all.cmd avtr1` (optional; `--help`/`-h`, `--dry-run`); vollständige Anleitung in [AVTR1_INSTALL.md](AVTR1_INSTALL.md). Der Installer importiert mit `HF_TOKEN` und bricht bei fehlenden/ungültigen Engines ab; der isolierte Mock-Test unter `nora-test` besteht.
+- **Android-Echo-Schutz:** `ui.android_voice_interrupt: true` bleibt in Live aktiv; Video-Wiedergabe (`STATE.videoPlaying`) wird auf Android nicht als Nutzereingabe aufgenommen. Tippen auf das Mikrofon unterbricht und startet eine frische Aufnahme. Regressionstest: `tests\test_android_video_mode_echo_guard.py`.
+- **Fortschritt:** `progress.video`/`progress.wad2lip` unterstützen `dots`, `percent`, `none`; lokale Konfiguration steht auf `none`/`none`. Tests: `tests\test_progress_modes.py`, `tests\test_progress_display_browser.py`.
+- **Tests:** reproduzierbare, repo-relative Suite unter `tests\` (Unit, Browser, AVTR-1 WSL; keine absoluten Pfade). Siehe `tests\README.md`.
+- **Windows-native Nachfolgeplanung:** eigener Plan [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md). Öffentliches Vorbereitungs-Repo `rainman74/avtr-1-win` ist angelegt und mit `avtr-1-custom` (`main`, `eb1e5a8`) gespiegelt; Arbeitskopie `server\avtr-1-win`. Dortiges Ziel: eigenes Nora-Profil `avtr1-win` (Port 8799), bestehendes Profil `avtr1` unverändert, Windows-Plugin-DLL und Warp-TensorRT als Pflicht, primär gemeinsames Nora-venv, separates `venv-avtr1-win` nur als dokumentierter Fallback.
+- **Noch offen:** vollständige P4-Messmatrix über PC-/Handy-Viewports; Windows-native Migration selbst (erst nach Plan-Freigabe/Abnahme).

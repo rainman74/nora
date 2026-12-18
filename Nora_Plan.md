@@ -1,8 +1,18 @@
 # Nora – Umsetzungsplan aus dem Code-Review (offen)
 
 **Grundlage:** `Nora_Analyse.md` (geprüft Build 258, Commit `5453fe7`).  
-**Aktueller Stand:** Build 285 (18.12.2026). **AVTR-1:** P0–P3 umgesetzt; P4 Messung/Abnahme morgen.  
+**Aktueller Stand:** Build 290 (18.12.2026), Build-Commit `fef9a85`; Doku-/Plan-Commits danach. **AVTR-1:** WSL2-Profil `avtr1` implementiert und aktiv; P4-Messmatrix nur teilweise erhoben. **Windows-native AVTR-1:** öffentliches Vorbereitungs-Repo `rainman74/avtr-1-win` angelegt, Plan [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md), noch keine Migration.  
 **Bereits umgesetzt:** siehe [Nora_Plan_done.md](Nora_Plan_done.md).
+
+
+## Aktueller Stand Build 290
+
+- **AVTR-1 (WSL2):** Profil `avtr1` ist aktiv (Bridge `127.0.0.1:8798`, `render_avtr1`, Browser-Referenz pro Job, native `out_size`, alle sieben TensorRT-Engines validiert). Installation über `scripts\1st_install_all.cmd avtr1` inkl. `--help`/`-h`/`--dry-run`; vollständige Anleitung in `AVTR1_INSTALL.md`; Engine-/Pipeline-Validierung im Installer (Build 286). Android-Echo-Schutz für den Video-Modus in Build 287–289. Die vollständige P4-Messmatrix über PC-/Handy-Viewports bleibt offen.
+- **Windows-native AVTR-1 (`avtr1-win`):** Plan [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md); öffentliches Repo <https://github.com/rainman74/avtr-1-win> als initialer Spiegel von `rainman74/avtr-1-custom` (`main`, `eb1e5a8`), Arbeitskopie `server\avtr-1-win`. Ziel: eigenes Nora-Profil `avtr1-win` (Port 8799) ohne Einfluss auf `avtr1`; Windows-Plugin-DLL + Warp-TensorRT Pflicht; gemeinsames Nora-venv bevorzugt, separates `venv-avtr1-win` nur Fallback.
+- **Fortschritt:** `progress.video`/`progress.wad2lip` unterstützen `dots`, `percent`, `none`; aktive lokale Konfiguration `none`/`none` (Build 290).
+- **Tests:** feste, repo-relative Suite unter `tests\` (Unit, Browser, AVTR-1 WSL) mit `tests\README.md`; keine absoluten Pfade. Die frühere Aussage „keine automatisierte Testsuite“ ist damit überholt.
+- **Weitere Änderungen Build 276–290:** vereinheitlichte UI-Status-/Tooltip-Texte, Audio-/Vision-Statuslogs, Avatar-Blur-Reduktion, Engine-Info auf der Setup-Seite, Audio-Statistiken im Header, Crossfade 500 ms, normalisierte WS-Meldungen, AVTR-1-Installer/Doku, Android-Echo-Guards, Fortschritt `none`.
+- **Weiterhin offen:** Cluster-1-Sicherheitspunkte S2–S14 (bewusst zurückgestellt), T7/T6/T14, separates HDTR-Batching in T9, L1/L7/L9/L10, Struktur A2–A8, M1/M3, AVTR-1-Windows-Migration, vollständige P4-Messmatrix.
 
 Der Bericht ist eine gute Grundlage, aber nicht mehr überall tagesaktuell:
 
@@ -88,7 +98,7 @@ Der Bericht ist eine gute Grundlage, aber nicht mehr überall tagesaktuell:
 
 | ID | Thema | Ziel / erster Schritt | Aufwand |
 |---|---|---|---|
-| **A1** | Keine automatisierten Tests | Kleines Testpaket für reine Logik: Dateinamenprüfung (S1), Origin-Prüfung (S3), Satztrennung (L11/F21), Verlauf bei Abbruch (F3), Installer-Frischtest (F1). Kein GPU-Zwang. | M |
+| **A1** | **Teilweise umgesetzt (Build 290):** Testsuite unter `tests\` | Repo-relative Unit-/Browser-/AVTR-1-Tests ohne GPU-Zwang für Logik, Unterbrechung, Fortschritt, Android-Echo-Guard usw.; siehe `tests\README.md`. Noch keine dedizierte Origin-Prüfung/Installer-Frischtest-Abdeckung. | M |
 | **A2** | `server/app.py` ca. 1.750 Zeilen | Schrittweise trennen: Konfiguration, STT, LLM, TTS, Video, Routen; zuerst reine Funktionen verschieben, keine Verhaltensänderung. | M |
 | **A3** | `lipsync_worker.py` ca. 85 Globals; `load()`/`sync()` >500 Zeilen | Zustandsobjekt/Serviceklasse einführen; nur langsam und testgestützt. | M–L |
 | **A4** | 63 breite `except`-Blöcke, 19 ohne Meldung | Sichtbare Fehlerprotokolle; nur erwartete Fehler abfangen; keine stillen Defaults (überschneidet F8/F15). | M |
@@ -107,7 +117,7 @@ Erst starten, wenn Messbasis, Sicherheit und die lokalen Latenzgewinne stehen. A
 |---|---|---|---|
 | 1 | **M3** | Smart Turn v3.2 + Silero VAD: natürlichere Sprecherwechsel, weniger feste Wartezeiten | benötigt laufenden Ton (T18/AudioWorklet), Android-Sonderfall, dann zuerst testen |
 | 2 | **M1** | Qwen3-TTS (lokal, Deutsch, 0,6/1,7 Mrd.) als möglicher Piper-Ersatz | VRAM/Tempo vorab getrennt messen; Streaming-Eignung prüfen; T1-Design nicht vorher unnötig bauen |
-| 3 | **M2** | AVTR-1: ganzes Gesicht/Reaktion statt nur Mund | großer Umbau; Windows derzeit vermutlich nur WSL2; eigene Lizenz; erst zuletzt |
+| 3 | **M2** | **AVTR-1 Video-Profil umgesetzt** (WSL2, Port 8798); Windows-native `avtr1-win` in Planung/Migration | WSL2-Profil in Build 274/275 umgesetzt; Windows-native Variante über `rainman74/avtr-1-win`, Plugin-DLL + Warp-TRT Pflicht, gemeinsames venv bevorzugt; eigene Lizenz beachten |
 
 ---
 

@@ -1,6 +1,6 @@
 # Nora – umgesetzter Plan (done)
 
-**Stand:** Build 275, Commit `7529f98`.  
+**Stand:** Build 290, Build-Commit `fef9a85` (18.12.2026); Doku-/Plan-Commits danach.  
 **Offener Plan:** [Nora_Plan.md](Nora_Plan.md)
 
 Dieses Dokument enthält die bereits umgesetzten Punkte aus dem Code-Review.
@@ -114,7 +114,27 @@ Umgesetzt wurden die sieben beauftragten Punkte; L1, L7, L10 und L9 bleiben ausd
 - **Build 271:** Beim Unterbrechen wird der bis dahin gesprochene Text als `Nora (unterbrochen): …` im Chatverlauf angezeigt; bei noch nicht gesprochenem Text entsprechend markiert.
 - **Build 272:** SadTalker-80%-Hänger behoben: `_stop_nora_listener` nutzt unter Windows korrekt `conn.laddr.port` statt `conn.lport`; Wav2Lip-Worker wird vor dem SadTalker-Render tatsächlich beendet (Live-Test Port 8790 frei).
 - **Build 273:** Echte Renderfortschrittsanzeige: Der Video-Progress liest die von SadTalker geschriebenen tqdm-Prozente aus dem Worker-Log; die Anzeige bleibt nicht mehr minutenlang bei 80 % stehen.
-- **Build 274:** AVTR-1 als zusätzliches Video-Profil per WSL2-Bridge (`server/avtr1_bridge`, Port 8798) mit dynamischer Browser-Referenz, nativem Viewport-Format, `start_wsl.cmd`/`stop_wsl.cmd`, optionalem `1st_install_all.cmd avtr-1`; P0–P3 abgeschlossen, P4 morgen.
+- **Build 274:** AVTR-1 als zusätzliches Video-Profil per WSL2-Bridge (`server/avtr1_bridge`, Port 8798) mit dynamischer Browser-Referenz, nativem Viewport-Format, `start_wsl.cmd`/`stop_wsl.cmd`, optionalem `1st_install_all.cmd avtr1`; P0–P3 abgeschlossen, P4 morgen.
 - **Build 275:** `start_all.cmd` startet die AVTR-1-WSL-Bridge automatisch mit; `stop_all.ps1` stoppt sie. README/Installationsanleitung synchronisiert, `licenses/README.md` um AVTR-1/pixi ergänzt. Video-Progress in der lokalen Config auf `dots` gesetzt (Benutzereinstellung).
+
+
+## Build 276–290 – UI, AVTR-1-Ausbau, Android, Fortschritt und Tests
+
+- **Build 276:** Statusmeldungen und Platzhalter im Textfeld vereinfacht.
+- **Build 277:** Statusmeldungen und zustandsabhängige Tooltips verfeinert.
+- **Build 278:** Audio-/Vision-Ein-/Aus-Status im Chatlog ergänzt.
+- **Build 279:** Mikrofon- und Stumm-Audio-Texte angeglichen.
+- **Build 280:** statischen Avatar-Blur deutlich reduziert.
+- **Build 281:** Chat-Statusinfos auf einheitliches „ein/aus“ umgestellt.
+- **Build 282:** Engine-Info auf die Setup-Seite verschoben, Audio-Statistiken im Hauptheader sichtbar.
+- **Build 283:** Video-Crossfade auf 500 ms gesetzt.
+- **Build 284:** WebSocket-Statusmeldungen vereinheitlicht.
+- **Build 285:** AVTR-1-Installerpfad und Installationsanleitung vervollständigt (`1st_install_all.cmd avtr1`, `--help`/`-h`, `--dry-run`); Plan-/Review-Dokumente ins Repo übernommen.
+- **Build 286:** AVTR-1-Installer prüft nach Build/Skip alle sieben Engine-Dateien, den Normalizer und lädt die AVTR-1-Pipeline als Smoke-Test.
+- **Build 287:** Android-Echo-Schutz und frische Mikrofonaufnahme beim Tippen (erste Fassung); durch Build 288/289 präzisiert.
+- **Build 288:** Android-Auto-Barge-in wird nur im Video-Modus ausgesetzt; Live bleibt aktiv.
+- **Build 289:** Android-Mikrofon wird während der Wiedergabe des Video-Elements ignoriert (`STATE.videoPlaying`), da das Video-Audio nicht über die WebAudio-Echo-Kalibrierung läuft. Regressionstest dazu.
+- **Build 290:** Fortschrittsmodi `dots`, `percent`, **`none`**; Konfiguration `progress.video`/`progress.wad2lip` auf `none`/`none`; README-Abschnitt zu den Fortschrittsoptionen; AVTR-1-Windows-Nativ-Plan erstellt.
+- **Nach Build 290 (Doku/Plan):** Testskripte repo-relativ nach `tests\` übernommen und sprechend benannt; öffentliches Vorbereitungs-Repo <https://github.com/rainman74/avtr-1-win> angelegt und mit `rainman74/avtr-1-custom` (`main`, `eb1e5a8`) gespiegelt; Windows-Plan auf öffentliches, Nora-unabhängiges Repo, eigenes Profil `avtr1-win` und gemeinsamen-venv-Vorrang aktualisiert (Plugin-DLL + Warp-TRT zwingend für maximale Geschwindigkeit).
 
 **Weiterhin offen (nicht Teil dieses Abschlusses):** T7, T6, T14 sowie das separate HDTR-Batching in T9: HDTR-ONNX hat Batch 1; nötig sind dynamische Batch-Dimension, passende TensorRT-Engine und geblockte Frame-Verarbeitung im Worker.
