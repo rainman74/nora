@@ -171,9 +171,10 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 `server\whisper\whisper-server.exe` during Nora startup. The first Groq HTTP
 429 triggers Whisper prewarm in the background even with `prewarm: false`.
 `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. Nora
-tries the main model first (`whisper-large-v3-turbo`); if its server startup or
-load fails, it starts the local server automatically with
-`ggml-large-v3-turbo-q5_0.bin` (`stt.whisper_fallback_model`). If the bundled
+uses the top-level `stt.whisper_model` selection (default
+`large-v3-turbo-q5_0`, `ggml-large-v3-turbo-q5_0.bin`); the full
+`whisper-large-v3-turbo` remains available via `whisper_models`. If the selected
+server startup/load fails, `stt.whisper_fallback_model` is tried. If the bundled
 `server\whisper`, both bundled models or the VAD file are missing, the local
 fallback cannot start, even if the rest of the Nora server is running. Health
 reports the active local model (`stt_local_model`), the fallback name and
@@ -552,13 +553,13 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 |---|---|
 | `stt.profile` | `groq` or `whisper` (profiles with backend/model; on Groq errors such as 429, recognition automatically falls back to the local whisper-server) |
 | `stt.fallback_profile` | Local fallback profile (default `whisper`); also used for fallback when `stt.profile: groq` is active |
-| `stt.whisper_model` | Direct path or `whisper_models` name of the main local model (`../models/whisper/whisper-large-v3-turbo`, bundled via Git LFS). Overrides the profile-level model name. |
+| `stt.whisper_model` | Direct path or `whisper_models` name of the local model (default `large-v3-turbo-q5_0` → `../models/whisper/ggml-large-v3-turbo-q5_0.bin`). Overrides the profile-level model name; the full `large-v3-turbo` remains available under `whisper_models`. |
 | `stt.whisper_fallback_model` | Fallback model used automatically when the main local Whisper server fails to start/load (`large-v3-turbo-q5_0` → `../models/whisper/ggml-large-v3-turbo-q5_0.bin`). |
 | `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (default `false`; starts it only on the first local STT fallback) |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
 | `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (`false` default: CPU-only, so it cannot compete with the loaded AVTR pipeline for VRAM; first Groq 429 fallback took 5.4 s cold and 0.7 s warm for a 5 s clip in testing) |
-| `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `8`) |
+| `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `12`) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
 | `stt.vad_silence_ms` | Silence after which the browser sends the recording (750 ms; also in `/api/health`). Very short values split normal speech with pauses into separate user turns |
@@ -574,7 +575,7 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
 | `lipsync.smooth_temporal`, `interpolation_weight`, `sharpness`, `hf_detail`, `exposure_match` | Temporal smoothing (0 = off; 0.2–0.3 for jitter; `interpolation_weight` = alias with precedence), sharpening after the enhancer (0..2, sigma 3), high-frequency portrait details (default 0.85, only without enhancer), brightness matching (0..1, 96 px only) |
-| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`. SadTalker is configured via its checkpoint/reference/size/preprocess/pose_style/expression_scale/batch_size/still/prewarm keys. |
+| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`, `max_tokens`, `answer_max_chars`; `avtr1`/`avtr1-win` use `max_tokens: 90` and a hard spoken-reply cap of `answer_max_chars: 150` after the LLM reply is complete; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`. SadTalker is configured via its checkpoint/reference/size/preprocess/pose_style/expression_scale/batch_size/still/prewarm keys. |
 | `video.enhancer.profile`, `…profiles` | Video post-processing (like `lipsync.enhancer`, without `every_frame`) |
 | `ui.captions`, `ui.object_fit` | Subtitles; `cover`/`contain` for display |
 | `ui.video_freeze` | `true` freezes the canvas while waiting for a video; `false` keeps the avatar moving (currently `false`; ini change requires a server restart) |

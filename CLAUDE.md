@@ -28,14 +28,14 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: false` (default; local Whisper starts on demand), `stt.vad: true`,
   `stt.guard: true`; local fallback starts CPU-only by default
-  (`stt.whisper_use_gpu: false`, `whisper_threads: 8`) so it never competes with
+  (`stt.whisper_use_gpu: false`, `whisper_threads: 12`) so it never competes with
   the loaded AVTR pipeline for VRAM/GPU; set `whisper_use_gpu: true` to restore
   CUDA. Local fallback
   configured via `stt.whisper_server_port: 8796`,
-  `stt.whisper_model: "../models/whisper/whisper-large-v3-turbo"` (bundled
-  full main model via Git LFS) and
-  `stt.whisper_fallback_model: "large-v3-turbo-q5_0"` (bundled fallback
-  `../models/whisper/ggml-large-v3-turbo-q5_0.bin`); VAD model
+  `stt.whisper_model: "large-v3-turbo-q5_0"` (the fast quantized CPU fallback
+  `../models/whisper/ggml-large-v3-turbo-q5_0.bin`; the full model remains
+  available as `large-v3-turbo` under `whisper_models`) and
+  `stt.whisper_fallback_model: "large-v3-turbo-q5_0"`; VAD model
   `ggml-silero-v6.2.0.bin`. The top-level `whisper_model` overrides
   `stt.profiles.whisper.whisper_model`. If server startup/load with the main
   model fails, `ensure_whisper_server()` retries automatically with the
@@ -168,11 +168,26 @@ operation and configuration, and `licenses/README.md` for licensing.
   the known-hallucination phrase gate. No thresholds or guard layers were
   removed; only duplicate scans were eliminated.
 - **CPU Whisper fallback (Build 320):** local `whisper-server.exe` is started
-  with `--no-gpu --threads 8` (`stt.whisper_use_gpu: false`) so a Groq 429
+  with `--no-gpu --threads 12` (`stt.whisper_use_gpu: false`) so a Groq 429
   fallback does not compete with the loaded AVTR pipeline on the 10 GB GPU.
   This addresses the Android symptom where STT appeared deaf while local
   Whisper cold-started/transcribed on the GPU and AVTR render slowed to
   ~715 ms/chunk (73 s job). `whisper_use_gpu: true` restores the old GPU path.
+- **Q5 Whisper model (Build 321):** the top-level `stt.whisper_model` now
+  selects `large-v3-turbo-q5_0` (`ggml-large-v3-turbo-q5_0.bin`, 574 MB)
+  instead of the 1.6 GB full model, so CPU-only fallback is faster. Groq
+  429 cooldown is 300 s: the first 429 switches to Whisper for five minutes;
+  after expiry Groq is tried again, and another 429 starts a fresh 300-s
+  Whisper period. The cooldown lives in server memory and resets on a server
+  restart.
+- **AVTR technical reply cap (Build 321):** `max_tokens` used to be only the
+  global `llm.max_tokens: 220` (about 150-200 words), while the 2-sentence /
+  250-character limit was only prompt guidance. Both AVTR profiles now set
+  `max_tokens: 90` and `answer_max_chars: 150`; `video_worker` passes the token
+  budget through `run_turn`/`llm_stream` and hard-caps the completed reply with
+  `_limit_video_reply` at a sentence boundary before TTS/render. The AVTR
+  prompt now also says 150 characters. This caps audio length, but total wall
+  time still includes STT and LLM/provider latency.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -227,7 +242,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## QuickWins (Build 295/296)
 
 - **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
-  audio second, up to two short sentences/250 chars); SadTalker keeps its
+  audio second, hard-capped to 150 chars / two short sentences, max 90 tokens); SadTalker keeps its
   longer-render guidance. AVTR-1 bridge output (H.264/AAC, native viewport) is
   only remuxed with faststart when enhancer is `none`; no second scale/encode.
 - **Video lifecycle:** after each job WAV/reference/intermediates are removed;
@@ -376,8 +391,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 320** (`server\app.py`, `web\index.html`), tag
-  `build-320`; build changes bump both files.
+- Current build: **Build 321** (`server\app.py`, `web\index.html`), tag
+  `build-321`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

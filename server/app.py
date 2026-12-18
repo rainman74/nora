@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 320
+BUILD = 321
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -982,7 +982,8 @@ def llm_messages(user_text: str, extra_persona: str = "",
 
 async def llm_stream(user_text: str, extra_persona: str = "",
                      image: str | None = None,
-                     meta: dict | None = None) -> AsyncIterator[str]:
+                     meta: dict | None = None,
+                     max_tokens: int | None = None) -> AsyncIterator[str]:
     if not LLM_KEY:
         raise RuntimeError(f"{CFG['llm']['key_env']} missing in secrets file")
     payload = {
@@ -990,7 +991,7 @@ async def llm_stream(user_text: str, extra_persona: str = "",
         "messages": llm_messages(user_text, extra_persona, image),
         "stream": True,
         "temperature": CFG["llm"].get("temperature", 0.7),
-        "max_tokens": CFG["llm"].get("max_tokens", 240),
+        "max_tokens": int(max_tokens) if max_tokens is not None else CFG["llm"].get("max_tokens", 240),
     }
     payload.update(CFG["llm"].get("extra_body") or {})
     headers = {"Authorization": f"Bearer {LLM_KEY}", "Content-Type": "application/json"}
@@ -1254,7 +1255,8 @@ def _remember_turn(user_text: str, assistant: str) -> None:
 
 async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
                    progress_cb=None, image: str | None = None,
-                   tts: bool = True, lip_sync: bool = True) -> str:
+                   tts: bool = True, lip_sync: bool = True,
+                   max_tokens: int | None = None) -> str:
     """LLM -> one or more TTS utterances (each with lip sync) -> one segment each."""
     t0 = time.perf_counter()
     STATS.pop("first_segment_sent", None)
@@ -1270,7 +1272,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
         # once for the whole answer. Saving the turn is still required.
         meta_text: dict = {}
         pieces: list[str] = []
-        async for piece in llm_stream(user_text, extra_persona, image, meta=meta_text):
+        async for piece in llm_stream(user_text, extra_persona, image, meta=meta_text, max_tokens=max_tokens):
             pieces.append(piece)
         reply = "".join(pieces).strip()
         if meta_text.get("finish_reason") == "length":
@@ -1356,7 +1358,7 @@ async def run_turn(user_text: str, send_json, send_pcm, extra_persona: str = "",
     pending = ""
     meta: dict = {}
     try:
-        async for piece in llm_stream(user_text, extra_persona, image, meta=meta):
+        async for piece in llm_stream(user_text, extra_persona, image, meta=meta, max_tokens=max_tokens):
             if piece and "llm_first_token_ms" not in timings:
                 timings["llm_first_token_ms"] = elapsed_ms()
             buffer += piece
@@ -2053,13 +2055,31 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
             pass
 
 
+def _limit_video_reply(text: str, max_chars: int) -> str:
+    """Hard-cap the spoken video reply; prefer a sentence boundary."""
+    text = re.sub(r"\s+", " ", text or "").strip()
+    if len(text) <= max_chars:
+        return text
+    prefix = text[:max_chars + 1]
+    cut = 0
+    for match in re.finditer(r"[.!?](?=\s|$)", prefix):
+        if match.end() <= max_chars:
+            cut = match.end()
+    if cut >= max(20, int(max_chars * 0.4)):
+        return prefix[:cut].strip()
+    word_cut = prefix[:max_chars].rfind(" ")
+    if word_cut <= 0:
+        word_cut = max_chars - 1
+    return prefix[:word_cut].rstrip(" ,;:-") + "."
+
+
 def _video_extra_persona(engine: str) -> str:
     """Profile-specific answer-length guidance for video mode (V1)."""
     if engine in ("avtr1", "avtr1-win"):
         return (
             "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
             "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
-            "zwei kurzen Sätzen und insgesamt unter 250 Zeichen.")
+            "zwei kurzen Sätzen und insgesamt unter 150 Zeichen.")
     return (
         "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
         "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
@@ -2095,9 +2115,12 @@ async def video_worker(job_id: str, text: str) -> None:
 
         _eng_name, _eng_prof = video_engine()
         engine = str(_eng_prof.get("type") or _eng_name).lower()
+        max_chars = int(_eng_prof.get("answer_max_chars") or (150 if engine in ("avtr1", "avtr1-win") else 200))
         t_llm = time.perf_counter()
         reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
-                               image=vision_image, tts=False)
+                               image=vision_image, tts=False, max_tokens=_eng_prof.get("max_tokens"))
+        if engine in ("avtr1", "avtr1-win"):
+            reply = _limit_video_reply(reply, max_chars)
         job["timings"]["llm_ms"] = round((time.perf_counter() - t_llm) * 1000)
         if job.get("cancelled"):
             raise RuntimeError("cancelled by newer video turn")

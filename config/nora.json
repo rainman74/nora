@@ -71,8 +71,8 @@
     "prewarm": false,
     "whisper_server_port": 8796,
     "whisper_use_gpu": false,
-    "whisper_threads": 8,
-    "whisper_model": "../models/whisper/whisper-large-v3-turbo",
+    "whisper_threads": 12,
+    "whisper_model": "large-v3-turbo-q5_0",
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
     "vad_silence_ms": 750,
@@ -320,14 +320,18 @@
           "wsl_distro": "Ubuntu",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true
+          "prewarm": true,
+          "max_tokens": 90,
+          "answer_max_chars": 150
         },
         "avtr1-win": {
           "type": "avtr1-win",
           "url": "http://127.0.0.1:8799",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true
+          "prewarm": true,
+          "max_tokens": 90,
+          "answer_max_chars": 150
         }
       }
     }
