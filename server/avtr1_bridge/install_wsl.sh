@@ -81,4 +81,19 @@ if [ "$missing" = "1" ]; then
 else
   echo "[AVTR-1] TensorRT engines already present - skipping build"
 fi
+
+echo "[AVTR-1] validating engine files and pipeline load..."
+for e in "${ENGINES[@]}"; do
+  if [ ! -s "$e" ]; then
+    echo "[AVTR-1] engine missing or empty: $e" >&2
+    exit 1
+  fi
+done
+if [ ! -s "$ROOT_MAIN/avtr1_normalizer.safetensors" ]; then
+  echo "[AVTR-1] normalizer missing: $ROOT_MAIN/avtr1_normalizer.safetensors" >&2
+  exit 1
+fi
+# This loads the actual renderer/AVTR/HuBERT TensorRT engines.  A corrupt or
+# incompatible engine fails here instead of much later in a video job.
+"$PIXI" run python -c 'from avtr1_renderer.pipeline import Pipeline; Pipeline.from_artifacts(avatar_ids=[], out_size=(720,1280)); print("AVTR1_PIPELINE_LOAD_OK")'
 echo "[AVTR-1] installation complete. Start with scripts\\start_wsl.cmd"

@@ -212,6 +212,7 @@ Ablauf von `1st_install_all.cmd avtr1`:
    - erstellt die Linux-Umgebung mit `PIXI_HOME`, `XDG_CACHE_HOME` und `HF_HOME` **unterhalb von `server\avtr-1`**;
    - lädt die Modelle mit `HF_TOKEN` direkt per `scripts/download_artifacts.py` nach `%NORA_ROOT%\models\avtr-1`;
    - prüft die 7 Engine-Dateien und baut fehlende TensorRT-Engines mit `pixi run build-trt-engines`.
+   - prüft alle Engine-Dateien auf Existenz/Größe und lädt anschließend die echte AVTR-1-Pipeline (`Pipeline.from_artifacts(...)`) als Smoke-Test; ein fehlerhaftes/inkompatibles Engine-Format führt hier zum Abbruch.
 3. Bereits vorhandene Repos/Umgebungen/Dateien werden nicht überschrieben; der Schritt ist wiederholbar.
 4. Der Aufruf ohne `avtr1` bleibt die normale Nora-Installation.
 
@@ -227,7 +228,7 @@ Unter `D:\Apps\nora-test\avtr1_install_harness` wurde eine vollständige Nora-Te
 - `1st_install_all.cmd avtr1` (voll, gemockt): ruft nacheinander die Stub-Installer und das echte `install_avtr1_wsl.cmd` → `install_avtr1_wsl.ps1` → gefaktes `wsl.exe` auf; das gefakte `wsl.exe` protokolliert den Aufruf von `install_wsl.sh` mit dem Testwurzel-Pfad; keine echte WSL-Änderung.
 - Zusätzlich wurde das echte `install_wsl.sh` im Testwurzel-Verzeichnis mit einer **gefakten `pixi`** ausgeführt:
   - Lauf 1: `pixi install`, Modell-Download-Aufruf und Engine-Build werden ausgeführt; 7 Dummy-Engines entstehen nur unter `D:\Apps\nora-test\...`.
-  - Lauf 2: `TensorRT engines already present - skipping build`; Exitcode 0.
+  - Lauf 2: `TensorRT engines already present - skipping build`; Exitcode 0. Die echte Pipeline-Ladevalidierung des Skripts ist in der gefakten Umgebung ein Fake-Aufruf; auf der realen Installation wurde sie durch den erfolgreichen Offline-Render (195 Frames) bereits praktisch bestätigt.
 - Die Testwurzel ist von der echten Nora-Installation getrennt; der laufende Server unter `D:\Apps\nora` wurde für diese Tests nicht benutzt/neu gestartet.
 
 
