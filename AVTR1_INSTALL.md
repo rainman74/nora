@@ -86,7 +86,7 @@ Das Linux-`pixi`-Binary wurde aus `~/.pixi/bin/pixi` nach `server\avtr-1\.tools\
 
 ### 3.3 Pixi-Umgebung unter Nora
 
-Die frühere Installation in `/home/karlheinz/avtr-1` wurde nach `server\avtr-1` verlagert; die Rattler-Caches wurden nach `server\avtr-1\.cache` verschoben. Die Umgebung wurde am neuen Ort mit dem Windows-Pfad neu erstellt:
+Die frühere Installation in `~/avtr-1` wurde nach `server\avtr-1` verlagert; die Rattler-Caches wurden nach `server\avtr-1\.cache` verschoben. Die Umgebung wurde am neuen Ort mit dem Windows-Pfad neu erstellt:
 
 ```bash
 TARGET=/mnt/d/Apps/nora/server/avtr-1
