@@ -803,6 +803,9 @@
       body.reference_width = reference.width;
       body.reference_height = reference.height;
       body.reference_box = reference.box;
+      // Let the bridge load the avatar for exactly this reference while the
+      // server runs LLM/TTS outside VIDEO_LOCK (warm-up is non-blocking here).
+      sendVideoPrewarm(reference);
     }
     const unfreeze = () => { if (window.noraAvatar) window.noraAvatar.unfreeze(); };
     fetch("/api/video", {
@@ -1104,12 +1107,40 @@
         ? "Dieser Browser gibt keine Kamera frei."
         : "HTTP erlaubt keine Kamera. Öffne https://" + location.hostname + ":8443/ und installiere dort das Zertifikat.");
     }
+    // Release any stale stream from an earlier failed/aborted attempt before
+    // asking Windows for the camera again.
+    if (STATE.visionStream) {
+      try { STATE.visionStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      STATE.visionStream = null;
+    }
+    if (els.visionVideo) {
+      try { els.visionVideo.pause(); } catch (_) {}
+      els.visionVideo.srcObject = null;
+    }
+    const attempts = [
+      { video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+      { video: true, audio: false },
+    ];
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      for (const device of devices.filter((d) => d.kind === "videoinput" && d.deviceId)) {
+        attempts.push({ video: { deviceId: { exact: device.deviceId } }, audio: false });
+      }
+    } catch (_) { /* enumerateDevices may be restricted; generic attempts still work */ }
     let stream = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
+      let lastError = null;
+      for (let i = 0; i < attempts.length && !stream; i++) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(attempts[i]);
+        } catch (error) {
+          lastError = error;
+          // A denied permission cannot be fixed by trying more constraints.
+          if (error && (error.name === "NotAllowedError" || error.name === "SecurityError")) break;
+          if (i + 1 < attempts.length) await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+      if (!stream) throw lastError || new Error("Kamera konnte nicht gestartet werden.");
       const video = els.visionVideo;
       if (!video) throw new Error("Kamera-Element fehlt.");
       video.srcObject = stream;
@@ -1566,6 +1597,7 @@
       ? "Video-Modus ein."
       : "Video-Modus aus.", "Info:");
     setServerVideoMode(STATE.videoMode);
+    if (STATE.videoMode) scheduleVideoPrewarm(60);
     renderMetrics();
   });
 
@@ -1577,24 +1609,62 @@
     }).catch(() => {});
   }
 
+  let prewarmTimer = 0;
+  let prewarmBusy = false;
+  let prewarmQueuedRef = null;
+  async function sendVideoPrewarm(reference) {
+    if (!reference || !reference.width || !reference.height || !STATE.videoMode) return;
+    if (prewarmBusy) {
+      prewarmQueuedRef = reference; // always keep only the newest viewport/reference
+      return;
+    }
+    prewarmBusy = true;
+    try {
+      await fetch("/api/video/prewarm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          width: reference.width,
+          height: reference.height,
+          reference: reference.dataUrl,
+        }),
+      });
+    } catch (_) { /* prewarm is best-effort; the video job still works */ }
+    finally {
+      prewarmBusy = false;
+      const next = prewarmQueuedRef;
+      prewarmQueuedRef = null;
+      if (next && STATE.videoMode) sendVideoPrewarm(next);
+    }
+  }
   async function prewarmVideoEngine() {
+    if (!STATE.videoMode) return;
     // Wait until the avatar canvas exists, then warm AVTR-1 for the exact
-    // browser viewport dimensions the first video job will use.
+    // browser viewport dimensions and the current clean reference frame.
     for (let attempt = 0; attempt < 40; attempt++) {
+      if (!STATE.videoMode) return;
       try {
         const ref = window.noraAvatar ? window.noraAvatar.captureReference({ freeze: false }) : null;
         if (ref && ref.width && ref.height) {
-          await fetch("/api/video/prewarm", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ width: ref.width, height: ref.height }),
-          });
+          await sendVideoPrewarm(ref);
           return;
         }
       } catch (_) { /* retry while the avatar is still initializing */ }
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
+  function scheduleVideoPrewarm(delay = 500) {
+    if (prewarmTimer) clearTimeout(prewarmTimer);
+    prewarmTimer = 0;
+    if (!STATE.videoMode) return;
+    prewarmTimer = setTimeout(() => {
+      prewarmTimer = 0;
+      prewarmVideoEngine();
+    }, Math.max(0, delay));
+  }
+  window.addEventListener("resize", () => {
+    if (STATE.videoMode) scheduleVideoPrewarm(600);
+  });
 
   els.eye.addEventListener("click", async () => {
     if (STATE.visionStarting) return;
@@ -1609,7 +1679,21 @@
       log("Vision ein.", "Info:");
     } catch (e) {
       stopVision();
-      log(e && e.message ? e.message : "Kamera nicht verfügbar.", "Kamera:");
+      const kind = e && e.name;
+      const detail = e && e.message ? String(e.message) : "";
+      let message = "Kamera nicht verfügbar.";
+      if (kind === "NotAllowedError" || kind === "SecurityError") {
+        message = "Kamerazugriff wurde verweigert. Bitte die Kamera-Berechtigung im Browser erlauben.";
+      } else if (kind === "NotFoundError" || kind === "DevicesNotFoundError") {
+        message = "Keine Kamera gefunden.";
+      } else if (kind === "NotReadableError" || kind === "TrackStartError" || /could not start video source/i.test(detail)) {
+        message = "Kamera ist belegt oder konnte nicht gestartet werden. Bitte eine andere App/einen anderen Tab mit Kamerazugriff schließen und erneut versuchen.";
+      } else if (kind === "OverconstrainedError") {
+        message = "Die Kamera unterstützt die angeforderte Auflösung nicht.";
+      } else if (detail) {
+        message = detail;
+      }
+      log(message, "Kamera:");
     } finally {
       STATE.visionStarting = false;
     }
@@ -1725,7 +1809,7 @@
     // Video is the default mode (like audio being on): own the GPU and warm
     // AVTR-1 immediately. Wav2Lip is enabled only when Video is turned off.
     setServerVideoMode(true);
-    prewarmVideoEngine();
+    scheduleVideoPrewarm(0);
     prewarmMic();
     connect();
   });

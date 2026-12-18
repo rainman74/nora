@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 308
+BUILD = 309
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -758,6 +758,11 @@ async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
         except Exception as exc:  # noqa: BLE001
             # Groq rate limit / quota / network: fall back to local whisper.cpp
             STATS["last_error"] = f"stt groq: {exc}"
+            if getattr(getattr(exc, "response", None), "status_code", None) == 429:
+                # Whisper prewarm is off by default to save VRAM. The first
+                # Groq 429 is the signal to start loading it immediately.
+                if not _WHISPER_SERVER_READY:
+                    asyncio.create_task(_prewarm_whisper_server())
             if local_ready:
                 _STT_GROQ_SKIP_UNTIL = time.time() + _STT_GROQ_COOLDOWN_S
                 try:
@@ -1923,6 +1928,8 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
     url = str(profile.get("url") or default_url).rstrip("/")
     bridge_job_id = f"{job_id}_{job_suffix}"
     out_path = outdir / out_name
+    job["bridge_job_id"] = bridge_job_id
+    job["bridge_url"] = url
     payload = {
         "job_id": bridge_job_id,
         "wav": str(wav_path),
@@ -1948,6 +1955,16 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
             raise RuntimeError("AVTR-1 bridge returned invalid JSON") from exc
         if not data.get("ok"):
             raise RuntimeError(f"AVTR-1 bridge: {data.get('error') or data.get('detail')}")
+        timings = job.setdefault("timings", {})
+        for source_key, target_key in (
+            ("total_s", "bridge_total_ms"), ("seconds", "bridge_render_ms"),
+            ("pipeline_load_s", "bridge_pipeline_load_ms"),
+            ("avatar_load_s", "bridge_avatar_load_ms"),
+        ):
+            if data.get(source_key) is not None:
+                timings[target_key] = round(float(data[source_key]) * 1000)
+        if data.get("avg_chunk_ms") is not None:
+            timings["bridge_avg_chunk_ms"] = round(float(data["avg_chunk_ms"]), 1)
         candidate = Path(data.get("video") or out_path)
         if not candidate.is_file():
             raise RuntimeError("AVTR-1 bridge did not create a video")
@@ -1975,6 +1992,7 @@ def _video_extra_persona(engine: str) -> str:
 
 async def video_worker(job_id: str, text: str) -> None:
     job = VIDEO_JOBS[job_id]
+    job.setdefault("timings", {})
     reference_path = Path(job["reference"]) if job.get("reference") else None
     vision_image = None
     if job.get("vision_image"):
@@ -1986,6 +2004,7 @@ async def video_worker(job_id: str, text: str) -> None:
         except Exception:  # noqa: BLE001
             vision_image = None
     t0 = time.perf_counter()
+    gpu_t0: float | None = None
     try:
         job["status"] = "thinking"
         job["progress"] = 5
@@ -2000,16 +2019,20 @@ async def video_worker(job_id: str, text: str) -> None:
 
         _eng_name, _eng_prof = video_engine()
         engine = str(_eng_prof.get("type") or _eng_name).lower()
+        t_llm = time.perf_counter()
         reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
                                image=vision_image, tts=False)
+        job["timings"]["llm_ms"] = round((time.perf_counter() - t_llm) * 1000)
         if job.get("cancelled"):
             raise RuntimeError("cancelled by newer video turn")
         # one single Piper run for the whole answer: the per-sentence fragments
         # are fine for streaming playback but produce uneven audio in a video
+        t_tts = time.perf_counter()
         pcm = bytearray()
         async for chunk in tts_stream(reply):
             pcm.extend(chunk)
         pcm = await stretch_audio(bytes(pcm))
+        job["timings"]["tts_ms"] = round((time.perf_counter() - t_tts) * 1000)
         if not pcm:
             raise RuntimeError("no audio generated")
         job["reply"] = reply
@@ -2023,9 +2046,12 @@ async def video_worker(job_id: str, text: str) -> None:
             wf.setframerate(RATE)
             wf.writeframes(pcm)
 
+        t_lock = time.perf_counter()
         async with VIDEO_LOCK:
             if job.get("cancelled"):
                 raise RuntimeError("cancelled by newer video turn")
+            job["timings"]["lock_wait_ms"] = round((time.perf_counter() - t_lock) * 1000)
+            gpu_t0 = time.perf_counter()
 
             job["status"] = "rendering"
             job["audio_s"] = round(len(pcm) / (RATE * 2), 1)
@@ -2185,6 +2211,9 @@ async def video_worker(job_id: str, text: str) -> None:
         job["error"] = f"{type(exc).__name__}: {exc}"
     finally:
         job["finished"] = time.time()
+        if gpu_t0 is not None:
+            job["timings"]["gpu_phase_ms"] = round((time.perf_counter() - gpu_t0) * 1000)
+        job["timings"]["total_ms"] = round((time.perf_counter() - t0) * 1000)
         vision_path = job.pop("vision_image", None)
         job.pop("vision_image_mime", None)
         if vision_path:
@@ -2243,6 +2272,17 @@ def _base_face_box() -> list[int] | None:
         return None
 
 
+async def _cancel_bridge_job(job: dict) -> None:
+    url = job.get("bridge_url")
+    bridge_job_id = job.get("bridge_job_id")
+    if not url or not bridge_job_id:
+        return
+    try:
+        await http_client().post(f"{url}/cancel", json={"job_id": bridge_job_id}, timeout=3)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 @app.post("/api/video")
 async def api_video(payload: dict) -> JSONResponse:
     _prune_video_jobs()
@@ -2283,6 +2323,8 @@ async def api_video(payload: dict) -> JSONResponse:
     for old_id, old_job in VIDEO_JOBS.items():
         if old_id != job_id and old_job.get("status") in ("queued", "thinking", "rendering"):
             old_job["cancelled"] = True
+            if old_job.get("bridge_job_id"):
+                asyncio.create_task(_cancel_bridge_job(old_job))
     VIDEO_JOBS[job_id] = job
     task = asyncio.create_task(video_worker(job_id, text))
     # V6: keep a strong reference until the worker is done (and clean it up).
@@ -2329,24 +2371,41 @@ async def api_video_mode(payload: dict) -> JSONResponse:
 
 @app.post("/api/video/prewarm")
 async def api_video_prewarm(payload: dict) -> JSONResponse:
-    """Warm the active AVTR-1 pipeline with the browser viewport dimensions."""
+    """Warm the active AVTR-1 pipeline and avatar with the browser reference."""
     name, prof = video_engine()
     engine = str(prof.get("type") or name).lower()
     if engine not in ("avtr1", "avtr1-win"):
         return JSONResponse({"ok": True, "skipped": "not AVTR-1"})
     if not bool(prof.get("prewarm", False)):
         return JSONResponse({"ok": True, "skipped": "prewarm false"})
-    try:
-        width = max(8, int(payload.get("width") or 900))
-        height = max(8, int(payload.get("height") or 900))
-    except (TypeError, ValueError):
-        return JSONResponse({"ok": False, "error": "invalid viewport"}, status_code=400)
+    reference_path = None
+    reference_value = payload.get("reference")
+    if isinstance(reference_value, str) and reference_value.startswith("data:image/png;base64,"):
+        try:
+            raw = base64.b64decode(reference_value.split(",", 1)[1], validate=True)
+            dims = _reference_png(raw)
+            if dims is None or len(raw) > 16 * 1024 * 1024:
+                raise ValueError("reference must be a PNG below 16 MB")
+            width, height = dims
+            reference_path = VIDEO_DIR / f"_prewarm_reference_{width}x{height}.png"
+            reference_path.write_bytes(raw)
+        except Exception:
+            reference_path = None
+    if reference_path is None:
+        try:
+            width = max(8, int(payload.get("width") or 900))
+            height = max(8, int(payload.get("height") or 900))
+        except (TypeError, ValueError):
+            return JSONResponse({"ok": False, "error": "invalid viewport"}, status_code=400)
     width -= width % 2
     height -= height % 2
     default_url = "http://127.0.0.1:8799" if engine == "avtr1-win" else "http://127.0.0.1:8798"
     url = str(prof.get("url") or default_url).rstrip("/")
     try:
-        r = await http_client().post(f"{url}/warm", json={"width": width, "height": height}, timeout=180)
+        warm_payload = {"width": width, "height": height}
+        if reference_path is not None:
+            warm_payload["reference"] = str(reference_path)
+        r = await http_client().post(f"{url}/warm", json=warm_payload, timeout=180)
         return JSONResponse({"ok": r.status_code == 200, "status": r.status_code,
                              "width": width, "height": height})
     except Exception as exc:  # noqa: BLE001

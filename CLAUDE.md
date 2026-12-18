@@ -53,7 +53,16 @@ operation and configuration, and `licenses/README.md` for licensing.
   rendering job `cancelled`; workers check the flag after LLM, after TTS and
   before/after the bridge call, so old jobs do not start/finish new work.
   Bridge-side cancellation of an already running CUDA render is not yet
-  possible; that last running job still finishes before the lock is released.
+  possible via polling only; the bridge now exposes cooperative `/cancel`
+  requests (checked at pipeline/avatar load and each render chunk).
+- **Build 309 speed/robustness:** `/api/video/prewarm` now carries the exact
+  PNG reference and the bridge loads both pipeline and avatar; resize triggers
+  a debounced (600 ms) prewarm, and each new video turn prewarms its exact
+  reference while LLM/TTS run. Jobs expose `timings` (`llm_ms`, `tts_ms`,
+  `lock_wait_ms`, bridge pipeline/avatar/render ms, `gpu_phase_ms`, `total_ms`).
+  Local Whisper prewarm is off by default but starts immediately on the first
+  Groq HTTP 429. Vision camera acquisition retries generic and per-camera
+  constraints and reports busy/denied/missing camera distinctly.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -276,8 +285,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 308** (`server\app.py`, `web\index.html`), tag
-  `build-308`; build changes bump both files.
+- Current build: **Build 309** (`server\app.py`, `web\index.html`), tag
+  `build-309`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

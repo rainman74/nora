@@ -432,6 +432,8 @@ Video mode owns the GPU while it is active and is **on by default** (like audio 
 
 LLM streaming and TTS happen before the GPU render queue (`VIDEO_LOCK`); only the actual render/enhancement is serialized. A new video question marks older queued/waiting jobs as cancelled before the GPU phase. An already running bridge render is not aborted mid-render.
 
+AVTR prewarm loads the pipeline and the current reference avatar. Window resizing and each new video turn schedule/refresh the prewarm (resize is debounced by 600 ms); a new video turn prewarms while its LLM/TTS answer is still being prepared. Running AVTR renders can be cooperatively cancelled at chunk boundaries. Each video job records `timings` (LLM, TTS, lock wait, bridge load/render, GPU phase, total) for diagnosis.
+
 After every video job Nora removes its WAV, reference image and intermediate render files, but keeps the final MP4. Finished MP4s are retained as the newest 20 or for 7 days, whichever keeps more; older files are removed. Video job records and bridge progress entries are cleaned after one hour (and capped in count); active jobs are never removed.
 
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`

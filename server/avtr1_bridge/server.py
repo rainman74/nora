@@ -77,6 +77,7 @@ _RENDER_LOCK = threading.Lock()
 _STATE: dict = {"pipeline": None, "loader": None, "out_size": None, "avatars": {}}
 _PROGRESS: dict[str, dict] = {}
 _PROGRESS_LOCK = threading.Lock()
+_CANCEL: set[str] = set()
 _PROGRESS_TTL_S = 3600.0
 _PROGRESS_MAX = 200
 
@@ -92,6 +93,7 @@ class GenerateRequest(BaseModel):
 class WarmRequest(BaseModel):
     width: int = 900
     height: int = 900
+    reference: Optional[str] = None
 
 
 def _to_wsl_path(value: str) -> Path:
@@ -137,6 +139,21 @@ def _set_progress(job_id: str, value: int, stage: str) -> None:
             "updated": time.time(),
         }
         _prune_progress_locked()
+
+
+def _cancelled(job_id: str) -> bool:
+    with _PROGRESS_LOCK:
+        return job_id in _CANCEL
+
+
+def _raise_if_cancelled(job_id: str) -> None:
+    if _cancelled(job_id):
+        raise RuntimeError("cancelled by newer video request")
+
+
+def _clear_cancel(job_id: str) -> None:
+    with _PROGRESS_LOCK:
+        _CANCEL.discard(job_id)
 
 
 def _build_loader(out_h: int, out_w: int) -> AvatarLoader:
@@ -263,6 +280,7 @@ def _render(req: GenerateRequest) -> dict:
     wav_path = _to_wsl_path(req.wav)
     ref_path = _to_wsl_path(req.reference)
     out_path = _to_wsl_path(req.out)
+    _raise_if_cancelled(job_id)
     try:
         if not wav_path.is_file():
             raise RuntimeError(f"WAV not found: {wav_path}")
@@ -278,10 +296,17 @@ def _render(req: GenerateRequest) -> dict:
         listen = np.zeros_like(speech)
 
         with _RENDER_LOCK:
+            _raise_if_cancelled(job_id)
             _set_progress(job_id, 4, "loading pipeline")
+            t_pipeline = time.perf_counter()
             _ensure_pipeline(out_h, out_w)
+            pipeline_load_s = time.perf_counter() - t_pipeline
+            _raise_if_cancelled(job_id)
             _set_progress(job_id, 8, "loading avatar")
+            t_avatar = time.perf_counter()
             avatar = _get_avatar(prepared, digest, out_h, out_w)
+            avatar_load_s = time.perf_counter() - t_avatar
+            _raise_if_cancelled(job_id)
 
             pipeline = _STATE["pipeline"]
             window = _window(pipeline)
@@ -302,6 +327,7 @@ def _render(req: GenerateRequest) -> dict:
             render_t0 = time.perf_counter()
             try:
                 for i, (sp, ls) in enumerate(zip(speech_chunks, listen_chunks)):
+                    _raise_if_cancelled(job_id)
                     c0 = time.perf_counter()
                     state, frames_iter = pipeline.process_chunk(
                         avatar, Chunk(audio_speech=sp, audio_listen=ls), state, options)
@@ -309,6 +335,7 @@ def _render(req: GenerateRequest) -> dict:
                         writer.send(frame.data.tobytes())
                         produced += 1
                     chunk_times.append((time.perf_counter() - c0) * 1000)
+                    _raise_if_cancelled(job_id)
                     _set_progress(job_id, int(10 + 88 * (i + 1) / len(speech_chunks)),
                                   "rendering")
             finally:
@@ -316,6 +343,7 @@ def _render(req: GenerateRequest) -> dict:
             render_s = time.perf_counter() - render_t0
 
         _set_progress(job_id, 100, "done")
+        _clear_cancel(job_id)
         result = {
             "ok": True,
             "video": _to_windows_path(out_path),
@@ -326,6 +354,8 @@ def _render(req: GenerateRequest) -> dict:
             "width": out_w,
             "height": out_h,
             "avg_chunk_ms": round(sum(chunk_times) / len(chunk_times), 1) if chunk_times else 0,
+            "pipeline_load_s": round(pipeline_load_s, 3),
+            "avatar_load_s": round(avatar_load_s, 3),
         }
         return result
     except Exception as exc:  # noqa: BLE001
@@ -333,6 +363,7 @@ def _render(req: GenerateRequest) -> dict:
             _PROGRESS.setdefault(job_id, {})["error"] = f"{type(exc).__name__}: {exc}"
             _PROGRESS[job_id]["stage"] = "error"
             _PROGRESS[job_id]["updated"] = time.time()
+            _CANCEL.discard(job_id)
         raise
 
 
@@ -374,6 +405,21 @@ def generate(req: GenerateRequest) -> dict:
         raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
 
 
+class CancelRequest(BaseModel):
+    job_id: str
+
+
+@app.post("/cancel")
+def cancel(req: CancelRequest) -> dict:
+    """Cooperatively abort a running render at its next chunk boundary."""
+    with _PROGRESS_LOCK:
+        _CANCEL.add(req.job_id)
+        item = _PROGRESS.setdefault(req.job_id, {})
+        item["stage"] = "cancelling"
+        item["updated"] = time.time()
+    return {"ok": True, "job_id": req.job_id}
+
+
 @app.post("/warm")
 def warm(req: WarmRequest) -> dict:
     """Load the AVTR-1 pipeline ahead of the first job at the browser viewport."""
@@ -381,9 +427,24 @@ def warm(req: WarmRequest) -> dict:
     out_h = max(8, int(req.height))
     out_w -= out_w % 2
     out_h -= out_h % 2
+    avatar_loaded = False
+    t_pipeline = time.perf_counter()
     with _RENDER_LOCK:
         _ensure_pipeline(out_h, out_w)
-    return {"ok": True, "ready": True, "out_size": [out_h, out_w]}
+        pipeline_load_s = time.perf_counter() - t_pipeline
+        if req.reference:
+            ref_path = _to_wsl_path(req.reference)
+            if ref_path.is_file():
+                _img, prepared, digest, ref_h, ref_w = _prepare_reference(ref_path)
+                if (ref_h, ref_w) == (out_h, out_w):
+                    t_avatar = time.perf_counter()
+                    _get_avatar(prepared, digest, out_h, out_w)
+                    avatar_load_s = time.perf_counter() - t_avatar
+                    avatar_loaded = True
+    return {"ok": True, "ready": True, "out_size": [out_h, out_w],
+            "avatar_loaded": avatar_loaded,
+            "pipeline_load_s": round(pipeline_load_s, 3),
+            **({"avatar_load_s": round(avatar_load_s, 3)} if avatar_loaded else {})}
 
 
 if __name__ == "__main__":
