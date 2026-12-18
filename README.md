@@ -22,7 +22,7 @@ First installation:
 
 ```bat
 scripts\1st_install_all.cmd avtr1-win   # standard: full first installation with the native AVTR-1 main engine
-scripts\1st_install_all.cmd --dry-run   # print all steps, change nothing
+scripts\1st_install_all.cmd avtr1-win --dry-run   # print all steps, change nothing
 scripts\1st_install_all.cmd --help      # usage (also -h)
 ```
 
