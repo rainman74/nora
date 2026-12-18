@@ -29,6 +29,8 @@ downloads/
 web/nora-setup/
 web/nora-setup.zip
 web/nora-http.zip
+tests/.tmp/
+tests/*.log
 
 # Local runtime environments (not in the repo)
 venv/
