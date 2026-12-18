@@ -17,12 +17,12 @@ python = "==3.12"
 anyio = "==4.11.0"
 numpy = "==2.0"
 einops = ">=0.8.1,<0.9"
+ffmpeg = "6.*"
 
 [feature.dev.dependencies]
 cuda-nvcc = ">=12.9.86,<13"
 pytest = ">=8.3,<9"
 ruff = ">=0.13,<0.14"
-ffmpeg = "6.*"
 
 [feature.dev.pypi-dependencies]
 basedpyright = ">=1.22,<2"

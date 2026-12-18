@@ -318,7 +318,7 @@
           "wsl_distro": "Ubuntu",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": false
+          "prewarm": true
         },
         "avtr1-win": {
           "type": "avtr1-win",

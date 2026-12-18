@@ -53,6 +53,22 @@ if [ "$DRY_RUN" = "1" ]; then
 fi
 "$PIXI" install
 
+# The bridge's no-reencode faststart remux must run with a Linux ffmpeg from
+# this pixi environment (nora/server/avtr-1), never the Windows ffmpeg via
+# /mnt/d PATH. The explicit package above makes this reproducible.
+FFMPEG_ENV="$TARGET/.pixi/envs/default/bin/ffmpeg"
+if [ ! -x "$FFMPEG_ENV" ]; then
+  echo "[AVTR-1] ffmpeg missing in $TARGET/.pixi/envs/default/bin - run pixi install" >&2
+  exit 1
+fi
+FFMPEG_BIN="$TARGET/.tools/bin/ffmpeg"
+cat > "$FFMPEG_BIN" <<EOF
+#!/usr/bin/env bash
+exec "$FFMPEG_ENV" "\$@"
+EOF
+chmod +x "$FFMPEG_BIN"
+echo "[AVTR-1] ffmpeg:  $("$FFMPEG_BIN" -version 2>/dev/null | head -1)"
+
 if [ ! -s "$STORAGE/main/avtr1_normalizer.safetensors" ]; then
   echo "[AVTR-1] Bundled models missing: $STORAGE/main/avtr1_normalizer.safetensors" >&2
   echo "[AVTR-1] Run git lfs pull in the Nora checkout so models/avtr-1 is materialized." >&2

@@ -15,6 +15,7 @@ import gc
 import hashlib
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -341,6 +342,16 @@ def _render(req: GenerateRequest) -> dict:
             finally:
                 writer.close()
             render_s = time.perf_counter() - render_t0
+        # WSL writes through /mnt/d (DrvFs); letting Windows ffmpeg rewrite
+        # that just-written file can stall for tens of seconds. Do the
+        # no-reencode faststart remux in the same Linux/WSL filesystem.
+        faststart = False
+        faststart_s = 0.0
+        if os.name != "nt":
+            t_fast = time.perf_counter()
+            _faststart_remux_wsl(out_path)
+            faststart_s = time.perf_counter() - t_fast
+            faststart = True
 
         _set_progress(job_id, 100, "done")
         _clear_cancel(job_id)
@@ -356,6 +367,8 @@ def _render(req: GenerateRequest) -> dict:
             "avg_chunk_ms": round(sum(chunk_times) / len(chunk_times), 1) if chunk_times else 0,
             "pipeline_load_s": round(pipeline_load_s, 3),
             "avatar_load_s": round(avatar_load_s, 3),
+            "faststart": faststart,
+            "faststart_s": round(faststart_s, 3),
         }
         return result
     except Exception as exc:  # noqa: BLE001
@@ -365,6 +378,38 @@ def _render(req: GenerateRequest) -> dict:
             _PROGRESS[job_id]["updated"] = time.time()
             _CANCEL.discard(job_id)
         raise
+
+
+def _faststart_remux_wsl(path: Path) -> None:
+    """Copy H.264/AAC streams to a faststart MP4 inside WSL, never re-encode."""
+    # Prefer the ffmpeg explicitly installed by pixi in nora/server/avtr-1;
+    # the imageio-ffmpeg wheel is only the fallback.
+    tools_ffmpeg = ROOT / "server" / "avtr-1" / ".tools" / "bin" / "ffmpeg"
+    env_ffmpeg = ROOT / "server" / "avtr-1" / ".pixi" / "envs" / "default" / "bin" / "ffmpeg"
+    if tools_ffmpeg.is_file():
+        ffmpeg = str(tools_ffmpeg)
+    elif env_ffmpeg.is_file():
+        ffmpeg = str(env_ffmpeg)
+    else:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    tmp = path.with_name(path.stem + "_faststart" + path.suffix)
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-v", "error", "-y", "-i", str(path),
+             "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy",
+             "-movflags", "+faststart", str(tmp)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=180,
+        )
+        if proc.returncode != 0 or not tmp.is_file() or tmp.stat().st_size < 10000:
+            raise RuntimeError(
+                "AVTR-1 faststart remux failed: "
+                + proc.stderr.decode("utf-8", errors="replace")[-300:])
+        os.replace(tmp, path)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 @app.get("/health")

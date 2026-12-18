@@ -22,10 +22,10 @@ if (Test-Bridge) {
     exit 0
 }
 
-$nativeMarker = Join-Path $root 'server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine'
-if (Test-Path -LiteralPath $nativeMarker) {
-    Write-Host '[AVTR-1] Native AVTR-1 is installed - WSL bridge will not be started (use scripts\start_avtr1_win.cmd).'
-    exit 0
+# Ensure the native bridge is not left holding VRAM when the WSL engine is active.
+$nativeStop = Join-Path $PSScriptRoot 'stop_avtr1_win.ps1'
+if (Test-Path -LiteralPath $nativeStop) {
+    try { & $nativeStop } catch { }
 }
 
 try {

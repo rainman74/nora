@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 312
+BUILD = 313
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1568,7 +1568,11 @@ async def _remux_faststart(source: Path, target: Path) -> bool:
             "-movflags", "+faststart", str(target),
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
-        await proc.wait()
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=30)
+        except asyncio.TimeoutError:
+            proc.kill()
+            await proc.wait()
     except Exception:  # noqa: BLE001
         pass
     if target.exists() and target.stat().st_size >= 10000:
@@ -2071,7 +2075,8 @@ async def video_worker(job_id: str, text: str) -> None:
             progress_task = None
             if engine == "avtr1":
                 candidate = await render_avtr1(
-                    job_id, wav_path, outdir, _eng_prof, reference_path, job)
+                    job_id, wav_path, VIDEO_DIR, _eng_prof, reference_path, job,
+                    out_name=f"{job_id}.mp4")
             elif engine == "avtr1-win":
                 candidate = await render_avtr1(
                     job_id, wav_path, outdir, _eng_prof, reference_path, job,

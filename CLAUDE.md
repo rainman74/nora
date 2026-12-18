@@ -73,6 +73,23 @@ operation and configuration, and `licenses/README.md` for licensing.
   camera exists, **never** tries a virtual camera (phone/NVIDIA Broadcast/OBS)
   as a fallback. Confirmed in real Edge: LifeCam opened in <1 s with four
   devices present (LifeCam, S25 Ultra, NVIDIA Broadcast, OBS).
+- **WSL parity + comparison (Build 313):** the WSL bridge runs the same
+  `/warm` (pipeline + reference avatar), `/cancel`, timings and prewarm code as
+  native. Native `ffmpeg` faststart runs on Windows; WSL runs faststart inside
+  Linux using the explicit pixi `ffmpeg 6.1.2` installed under
+  `server/avtr-1/.pixi/envs/default/bin` and invoked through
+  `server/avtr-1/.tools/bin/ffmpeg` (created by `install_wsl.sh`). This avoids
+  a 50–95 s Windows-ffmpeg stall on freshly WSL-written MP4s. `start_all.cmd`
+  now picks the bridge from the active `video.engine.profile`; `start_wsl.ps1`
+  stops a native bridge before starting WSL. Both `avtr1` and `avtr1-win` have
+  `prewarm: true`. Independent 18-Dec-2026 measurement (RTX 3080, 900×740, same
+  reference, only one bridge at a time): native prewarm 4.71 s, warm Hallo jobs
+  total 8.26/11.44 s (render 6.17/7.65 s, avg 284/286 ms/chunk); WSL cold
+  prewarm 78.7 s, warm Hallo jobs total 7.15/7.18 s (render 4.70/4.97 s, avg
+  167/159 ms/chunk). Same fixed 5 s WAV/125 frames directly on bridge: WSL
+  render 3.93 s + faststart 0.276 s = 4.29 s total, avg 151 ms/chunk; native
+  render 7.00 s, avg 273 ms/chunk (server-side faststart excluded there).
+  WSL is clearly faster when warm, but its cold prewarm is much slower.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -299,8 +316,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 312** (`server\app.py`, `web\index.html`), tag
-  `build-312`; build changes bump both files.
+- Current build: **Build 313** (`server\app.py`, `web\index.html`), tag
+  `build-313`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
