@@ -1082,7 +1082,7 @@
       els.visionVideo.srcObject = null;
     }
     els.eye.classList.remove("on");
-    setTip(els.eye, "Vision (Webcam)");
+    setTip(els.eye, "Vision ein");
   }
 
   function captureVisionFrame() {
@@ -1406,7 +1406,8 @@
         closeMicCapture();
         MIC_PROMISE = null;
       }
-      log("Mikrofon aus.", "Info:");
+      log("Mikrofon ist aus.", "Info:");
+      setTip(els.mic, "Mikrofon ein");
       return;
     }
     if (STATE.recorder) {
@@ -1417,7 +1418,8 @@
       await startMic();
       STATE.alwaysOn = true;
       els.mic.classList.add("on");
-      log("Mikrofon ist dauerhaft an. Senden erfolgt nach einer Sprechpause.", "Info:");
+      log("Mikrofon ist aktiv.", "Info:");
+      setTip(els.mic, "Mikrofon aus");
     } catch (e) {
       log(e.message, "Mikrofon:");
     }
@@ -1427,7 +1429,7 @@
     STATE.muted = !STATE.muted;
     // Audio ist standardmäßig aktiv; nur "Audio aus" ist stumm.
     els.mute.classList.toggle("on", !STATE.muted);
-    setTip(els.mute, STATE.muted ? "Audio an" : "Sprache ein/aus");
+    setTip(els.mute, STATE.muted ? "Audio an" : "Audio aus");
     if (STATE.muted) stopPlayback();
     renderMetrics();
   });
@@ -1435,11 +1437,11 @@
   els.videoBtn.addEventListener("click", () => {
     STATE.videoMode = !STATE.videoMode;
     els.videoBtn.classList.toggle("on", STATE.videoMode);
-    setTip(els.videoBtn, STATE.videoMode ? "Video-Modus aus" : "Video",
-           STATE.videoMode ? "Video-Modus aus" : "Video-Modus");
+    setTip(els.videoBtn, STATE.videoMode ? "Video-Modus aus" : "Video-Modus ein",
+           STATE.videoMode ? "Video-Modus aus" : "Video-Modus ein");
     log(STATE.videoMode
       ? "Video-Modus ist aktiv."
-      : "Live-Modus ist aktiv.", "Info:");
+      : "Video-Modus ist aus.", "Info:");
     renderMetrics();
   });
 
