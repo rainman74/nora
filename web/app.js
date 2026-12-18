@@ -202,11 +202,9 @@
         if (j.vision.mirror !== undefined) VISION_MIRROR = !!j.vision.mirror;
       }
       if (j.progress) {
-        const legacyWav2Lip = j.progress.wad2lip;
-        const liveWav2Lip = j.progress.wav2lip !== undefined ? j.progress.wav2lip : legacyWav2Lip;
         STATE.progress = {
           video: (j.progress.video === "percent" || j.progress.video === "none") ? j.progress.video : "dots",
-          wav2lip: (liveWav2Lip === "percent" || liveWav2Lip === "none") ? liveWav2Lip : "dots"
+          wav2lip: (j.progress.wav2lip === "percent" || j.progress.wav2lip === "none") ? j.progress.wav2lip : "dots"
         };
       }
       STATE.videoFreeze = !!j.video_freeze;

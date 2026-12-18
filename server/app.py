@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 295
+BUILD = 296
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1109,7 +1109,7 @@ def progress_modes() -> dict[str, str]:
         return text if text in ("dots", "percent", "none") else "dots"
 
     return {"video": valid(node.get("video", "dots")),
-            "wav2lip": valid(node.get("wav2lip", node.get("wad2lip", "dots")))}
+            "wav2lip": valid(node.get("wav2lip", "dots"))}
 
 
 async def lipsync(pcm: bytes, progress_cb=None,

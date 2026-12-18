@@ -44,8 +44,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **Avatar appearance:** `ui.avatar_blur: 0.3`.
 - **Progress:** `progress.video: none`, `progress.wav2lip: none` (no
   dots/percent indicator). Supported values: `dots`, `percent`, `none`;
-  `progress` is a top-level config block; legacy `progress.wad2lip` is read
-  as a compatibility alias.
+  `progress` is a top-level config block.
 - **Android echo guard:** `ui.android_voice_interrupt: true` is active in Live
   mode. While the `<video>` element is playing in Video mode, Android ignores
   the microphone; tapping the mic interrupts and starts a fresh take.
@@ -98,7 +97,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 - `sitecustomize.py` installs numpy/torchvision compatibility aliases and adds
   `venv\cuda` to PATH/DLL search paths. Piper is started with `--cuda`.
 
-## QuickWins (Build 295)
+## QuickWins (Build 295/296)
 
 - **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
   audio second, up to three short sentences/500 chars); SadTalker keeps its
@@ -119,9 +118,8 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **Secrets:** Nora reads only its own `.env` (`llm.secrets_file: ../.env`);
   it currently contains only `GROQ_API_KEY` and `DEEPSEEK_API_KEY` copied from
   Hermes. No Hermes fallback exists; `.env` stays untracked.
-- **Canonical progress key:** `progress.wav2lip`; `progress.wad2lip` is still
-  accepted as a read-only compatibility alias. API and frontend emit/use
-  `wav2lip`.
+- **Progress key:** `progress.wav2lip` is the only supported spelling in
+  config/API/frontend; there is no `wad2lip` alias.
 - **Tests:** `tests\test_quickwins_helpers.py` covers prompts, latency summary,
   buffer limit, retention/cleanup and `.env` path; finding-number test names
   were replaced with descriptive names.
@@ -231,8 +229,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 295** (`server\app.py`, `web\index.html`), tag
-  `build-295`; build changes bump both files.
+- Current build: **Build 296** (`server\app.py`, `web\index.html`), tag
+  `build-296`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

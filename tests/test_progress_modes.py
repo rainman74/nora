@@ -12,9 +12,9 @@ try:
         assert app.progress_modes() == {"video": value, "wav2lip": value}, value
     app.CFG = {"progress": {"video": "invalid", "wav2lip": "NONE"}}
     assert app.progress_modes() == {"video": "dots", "wav2lip": "none"}
-    # Legacy key remains readable while the canonical output is wav2lip.
+    # Misspelled old key is not an alias; the correct key is wav2lip only.
     app.CFG = {"progress": {"video": "percent", "wad2lip": "none"}}
-    assert app.progress_modes() == {"video": "percent", "wav2lip": "none"}
+    assert app.progress_modes() == {"video": "percent", "wav2lip": "dots"}
     app.CFG = {"progress": {}}
     assert app.progress_modes() == {"video": "dots", "wav2lip": "dots"}
 finally:
