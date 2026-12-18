@@ -114,8 +114,8 @@ echo.
 echo Optional AVTR-1 prerequisites:
 echo   - WSL2 with Ubuntu 24.04.x LTS (validated: Ubuntu 24.04.3 LTS)
 echo   - NVIDIA GPU passthrough into WSL
-echo   - HuggingFace account access to avaturn-live/avtr-1 and HF_TOKEN
-echo   - no WSL2/Ubuntu installation is performed by this installer
+echo   - sources, models and engines come from the Nora repository via Git LFS
+echo   - no HuggingFace token, HF access or GitHub clone is needed
 echo   - see AVTR1_INSTALL.md for the complete validated guide
 echo.
 echo Native AVTR-1-win (main engine) prerequisites:

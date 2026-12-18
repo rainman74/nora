@@ -58,7 +58,7 @@ if [ ! -s "$STORAGE/main/avtr1_normalizer.safetensors" ]; then
   echo "[AVTR-1] Run git lfs pull in the Nora checkout so models/avtr-1 is materialized." >&2
   exit 1
 fi
-echo "[AVTR-1] using repository-bundled models in $STORAGE - skipping HuggingFace download"
+echo "[AVTR-1] using repository-bundled models in $STORAGE - no download or HF token needed"
 
 ROOT_MAIN="$STORAGE/main"
 ENGINES=(

@@ -43,9 +43,9 @@ Für beide ist kein HuggingFace-Token und kein GitHub-Clone mehr nötig: Quellco
 | Linux-`pixi` | ✅ | `pixi 0.87.0` unter `D:\Apps\nora\server\avtr-1\.tools\bin\pixi` (aus WSL ausführbar) |
 | AVTR-1-Repo unter Nora | ✅ | `D:\Apps\nora\server\avtr-1`, Commit `eb1e5a8` |
 | Pixi-Umgebung unter Nora | ✅ | `D:\Apps\nora\server\avtr-1\.pixi\envs\default`, Python 3.12.0; `pixi info` zeigt Cache/Env/Bin unter `server\avtr-1` |
-| Pixi-/HF-Caches unter Nora | ✅ | `D:\Apps\nora\server\avtr-1\.cache\rattler`, `.cache\huggingface` |
+| Pixi-Caches unter Nora | ✅ | `D:\Apps\nora\server\avtr-1\.cache\rattler`, `.cache\huggingface` |
 | Modellverzeichnis | ✅ validiert | `AVTR1_LOCAL_STORAGE=/mnt/d/Apps/nora/models/avtr-1`; Storage-Root ist `models\avtr-1\main` |
-| Modell-Download | ✅ vollständig | Nach HF-Freigabe: 2,7 GB, alle Artefakte unter `D:\Apps\nora\models\avtr-1\main` |
+| Modell-Download | ✅ vollständig | Aus dem Nora-Repo per Git LFS: 2,7 GB, alle Artefakte unter `D:\Apps\nora\models\avtr-1\main` |
 | TRT-Engine-Build | ✅ | 7 AVTR-1/Renderer/HuBERT-Engines unter `...\main\renderer_runtime_artifacts_cc` bzw. `...\speech2motion_runtime_artifacts_cc`; Gesamtgröße Modellordner jetzt 3,8 GB |
 | Offline-Test | ✅ | `--speech fe10956e358c.wav` (7,70 s), Avatar `maria`, Background `plain_white`: 195 Frames / 7,8 s MP4 erzeugt |
 | P0-Messung (kalt) | ✅ | Gesamtlauf **85,25 s** inkl. Pipeline-Laden; späte Chunks ca. **167 ms**; gemessenes GPU-Peak **5.628 MiB** |
@@ -86,7 +86,7 @@ Das Linux-`pixi`-Binary wurde aus `~/.pixi/bin/pixi` nach `server\avtr-1\.tools\
 
 ### 3.3 Pixi-Umgebung unter Nora
 
-Die frühere Installation in `/home/karlheinz/avtr-1` wurde nach `server\avtr-1` verlagert; die 15-GB-Rattler- und HuggingFace-Caches wurden nach `server\avtr-1\.cache` verschoben. Die Umgebung wurde am neuen Ort mit dem Windows-Pfad neu erstellt:
+Die frühere Installation in `/home/karlheinz/avtr-1` wurde nach `server\avtr-1` verlagert; die Rattler-Caches wurden nach `server\avtr-1\.cache` verschoben. Die Umgebung wurde am neuen Ort mit dem Windows-Pfad neu erstellt:
 
 ```bash
 TARGET=/mnt/d/Apps/nora/server/avtr-1
@@ -125,36 +125,16 @@ Die heruntergeladenen Dateien liegen unter `D:\Apps\nora\models\avtr-1\main\...`
 
 ---
 
-## 4. HuggingFace-Freigabe (erledigt)
+## 4. Modelle und Quellen aus dem Nora-Repo (kein HF-Token nötig)
 
-Nach Erteilung der HF-Freigabe funktionierte der Download mit dem Token. Zuvor waren 401/403 aufgetreten:
-
-```text
-403 Client Error: Forbidden
-GatedRepoError: ... cannot access ... avaturn-live/avtr-1
-Access ... is restricted and you are not in the authorized list.
-Visit https://huggingface.co/avaturn-live/avtr-1 to ask for access.
-```
-
-Die Freigabe wurde inzwischen erteilt; der Download ist vollständig abgeschlossen (`All artifacts ready`, 2,7 GB). Der direkte Downloadbefehl bleibt für Wiederholungen:
+Die AVTR-1-Quellen (`server\avtr-1`), die WSL-Modelle/Engines (`models\avtr-1`) und die native Runtime (`server\avtr-1-win`) werden mit dem Nora-Repo per Git LFS ausgeliefert. Ein HuggingFace-Konto, `HF_TOKEN` oder ein manueller Download sind **nicht** erforderlich. Nach einem frischen Klon genügt:
 
 ```powershell
-$env:HF_TOKEN='<token>'
-$env:WSLENV='HF_TOKEN'
-wsl.exe -d Ubuntu -- bash /mnt/d/Apps/nora-test/avtr1_p0_download_new.sh
+git lfs install
+git lfs pull
 ```
 
-Oder direkt in WSL (Token vorher als Umgebungsvariable setzen):
-
-```bash
-TARGET=/mnt/d/Apps/nora/server/avtr-1
-export PIXI_HOME="$TARGET/.tools" XDG_CACHE_HOME="$TARGET/.cache" HF_HOME="$TARGET/.cache/huggingface"
-export AVTR1_LOCAL_STORAGE=/mnt/d/Apps/nora/models/avtr-1
-cd "$TARGET"
-"$PIXI_HOME/bin/pixi" run python scripts/download_artifacts.py
-```
-
-`pixi run download` ist nicht direkt zu verwenden, weil es die interaktive Aufgabe `hf-login` als Dependency hat; der Downloader wird daher direkt mit `HF_TOKEN` aufgerufen.
+`scripts\install_avtr1_wsl.ps1` bzw. `server/avtr1_bridge/install_wsl.sh` prüfen die gebündelten Dateien und überspringen jeden externen Modell-Download. Fehlen Quellen oder Modelle, muss zuerst `git lfs pull` im Nora-Checkout ausgeführt werden. Die `HF_HOME`-Variable bleibt lediglich ein lokaler Cachepfad innerhalb von `server\avtr-1\.cache`; sie enthält kein Token und wird nicht für einen Download benötigt.
 
 ---
 

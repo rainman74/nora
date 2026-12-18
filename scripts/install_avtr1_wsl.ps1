@@ -15,17 +15,8 @@ $rest = $root.Substring(2).TrimStart('\','/').Replace('\','/')
 $wslRoot = "/mnt/$drive/$rest"
 $argsList = @()
 if ($args -contains '--dry-run') { $argsList += '--dry-run' }
-$hadToken = [bool]$env:HF_TOKEN
-$oldWslEnv = $env:WSLENV
-if ($hadToken) {
-    $env:WSLENV = (($oldWslEnv -split ':' | Where-Object { $_ -and $_ -ne 'HF_TOKEN' }) + 'HF_TOKEN') -join ':'
-}
-try {
-    & wsl.exe -d $distro -- bash "$wslRoot/server/avtr1_bridge/install_wsl.sh" $wslRoot @argsList
-    $code = $LASTEXITCODE
-} finally {
-    if ($hadToken) { $env:WSLENV = $oldWslEnv }
-}
+& wsl.exe -d $distro -- bash "$wslRoot/server/avtr1_bridge/install_wsl.sh" $wslRoot @argsList
+$code = $LASTEXITCODE
 if ($code -ne 0) {
     Write-Host "[AVTR-1] installation failed with exit code $code"
     exit $code
