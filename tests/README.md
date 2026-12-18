@@ -90,6 +90,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test_avtr1_installer_mock.
 
 The generated log is `tests\.tmp\avtr1-installer-harness\test_log.txt`.
 
+## AVTR-1-win installer mock (no real installer/venv/uv)
+
+The PowerShell test builds an isolated fake Nora tree under
+`tests\.tmp\avtr1-win-installer-harness`, copies the real
+`install_avtr1_win.*` and `1st_install_all.cmd` scripts, comments out the
+already-tested normal installer calls in the temporary copy only, and compiles
+fake `python.exe`/`uv.exe` stubs. It verifies the native `avtr1-win` dry-run and
+full mocked install path (bundled checkout, helper check, editable package
+install call, pipeline-load marker, sm86 completion message):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test_avtr1_win_installer_mock.ps1
+```
+
+The generated log is `tests\.tmp\avtr1-win-installer-harness\test_log.txt`.
+The fake python/uv only log their arguments; nothing is written outside
+`tests\.tmp` and the real venv/AVTR checkout is not touched.
+
 ## Notes
 
 - Paths are derived from the location of this `tests` folder; moving the installation or using a copied test tree works without editing scripts.
