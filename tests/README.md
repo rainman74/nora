@@ -42,7 +42,7 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 | `test_voice_barge_in_browser.py` | AudioWorklet/PC barge-in candidate: 150 ms sustained loud block produces `interrupt`, `audio_start`, `audio_chunk`; no console errors |
 | `test_interrupted_answer_browser.py` | Interrupted answer text is shown in the chat log (`Nora (unterbrochen): …`) |
 | `test_audio_fade_browser.py` | audio fade/stop and avatar state on interruption |
-| `test_android_video_mode_echo_guard.py` | Android user-agent: in Video mode echo-like mic blocks must not interrupt/record; switching to Live mode still arms the Android voice barge-in candidate |
+| `test_android_video_mode_echo_guard.py` | Android user-agent: while Video is playing, echo-like mic blocks must not interrupt/record; switching to Live mode still arms the Android voice barge-in candidate |
 
 An older browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the removed synthetic gaze layer.
 

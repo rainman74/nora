@@ -1,4 +1,4 @@
-"""Regression test: Android must not self-interrupt in Video mode; Live keeps voice barge-in armed."""
+"""Regression test: Android must ignore its own Video audio; Live keeps voice barge-in armed."""
 from playwright.sync_api import sync_playwright
 
 ANDROID_UA = (
@@ -30,9 +30,9 @@ with sync_playwright() as p:
 
     result = page.evaluate("""async () => {
       const T=window.__noraTest, S=T.STATE;
-      S.alwaysOn=true; S.speaking=true; S.micStream={}; S.micCtx={sampleRate:16000}; S.micRate=16000;
+      S.alwaysOn=true; S.speaking=false; S.micStream={}; S.micCtx={sampleRate:16000}; S.micRate=16000;
+      S.videoMode=true; S.videoPlaying=true;
       S.micRing=[]; S.micRingSamples=0; S.recorder=null; S.speechStarted=0; S.visionOn=false;
-      S.videoMode=true;
       S.androidEcho=null; S.androidEchoSamples=[]; S.androidLoudSince=0; S.androidTtsSince=0;
       const sent=[]; S.ws.send=(x)=>sent.push(JSON.parse(x));
       for (let i=0; i<10; i++) {
@@ -42,7 +42,7 @@ with sync_playwright() as p:
       }
       const videoResult={speaking:S.speaking, sent:sent.map(m=>m.type), recorder:!!S.recorder};
       // Live mode must still arm the normal Android barge-in candidate.
-      S.videoMode=false; S.speaking=true; S.recorder=null; S.speechStarted=0;
+      S.videoMode=false; S.videoPlaying=false; S.speaking=true; S.recorder=null; S.speechStarted=0;
       S.androidEcho=null; S.androidEchoSamples=[]; S.androidLoudSince=0; S.androidTtsSince=0;
       const liveBlock=new Float32Array(1024).fill(0.3);
       T.handleMicBlock(liveBlock, 0.3);

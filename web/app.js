@@ -103,6 +103,7 @@
     visionStarting: false,
     visionFrameAtSpeech: null,
     videoMode: false,
+    videoPlaying: false,
     videoFreeze: false,
     progress: { video: "dots", wad2lip: "dots" },
     thinkingMode: "dots",
@@ -854,6 +855,10 @@
     els.video.src = url + "?t=" + Date.now();
     els.video.load();
     els.video.currentTime = 0;
+    // On Android the video element's audio is not visible to the WebAudio
+    // analyser used for echo calibration. Treat video playback like Nora
+    // speaking so the microphone cannot transcribe her own video audio.
+    STATE.videoPlaying = true;
     const reveal = () => {
       requestAnimationFrame(() => {
         if (els.video.src) els.video.classList.add("on");
@@ -861,13 +866,14 @@
     };
     if (els.video.readyState >= 2) reveal();
     else els.video.addEventListener("loadeddata", reveal, {once: true});
-    els.video.play().catch(() => {});
+    els.video.play().catch(() => { STATE.videoPlaying = false; });
     if (window.noraAvatar) window.noraAvatar.unfreeze();
     if (reply) {
       log(reply, `${avatarName()} (Video):`);
       caption(reply);
     }
     els.video.onended = () => {
+      STATE.videoPlaying = false;
       els.video.classList.remove("on");
       const cleanup = () => {
         if (els.video.classList.contains("on")) return;
@@ -877,6 +883,7 @@
       if (fadeMs > 0) videoCleanupTimer = setTimeout(cleanup, fadeMs + 50);
       else cleanup();
     };
+    els.video.onerror = () => { STATE.videoPlaying = false; };
   }
 
   function send(obj) {
@@ -1269,14 +1276,14 @@
     window.__noraMic = { rms: Math.max(window.__noraMic ? window.__noraMic.rms : 0, rms),
                          cur: rms, recording: !!STATE.recorder };
     if (active && active._txStarted) sendAudioBlock(samples);
-    if (IS_ANDROID && STATE.speaking) {
+    if (IS_ANDROID && (STATE.speaking || STATE.videoPlaying)) {
       try {
         // Video playback uses the video element, not the WebAudio analyser
         // that calibrates the Android echo gate. Without this guard the
         // delayed TTS level looks like silence and Nora interrupts herself
         // on her own video audio in an endless loop. Live mode keeps the
         // existing automatic voice barge-in.
-        if (ANDROID_VOICE_INTERRUPT && !STATE.videoMode) {
+        if (ANDROID_VOICE_INTERRUPT && !STATE.videoMode && STATE.speaking) {
           maybeStartInterruptCandidate(rms, now);
           if (androidInterrupt(rms, now)) interruptSpeech();
         }
