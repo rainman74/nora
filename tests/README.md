@@ -53,6 +53,7 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 | `test_audio_fade_browser.py` | audio fade/stop and avatar state on interruption |
 | `test_android_video_mode_echo_guard.py` | Android user-agent: while Video is playing, echo-like mic blocks must not interrupt/record; switching to Live mode still arms the Android voice barge-in candidate |
 | `test_progress_display_browser.py` | thinking indicator DOM/display for `dots`, `percent`, `none` including hiding after show/hide transitions |
+| `test_video_mode_mic_guard.py` | desktop Video mode ignores speaker bleed; a mic tap stops the video and starts a clean take |
 
 An older browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the removed synthetic gaze layer.
 

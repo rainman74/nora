@@ -46,8 +46,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   dots/percent indicator). Supported values: `dots`, `percent`, `none`;
   `progress` is a top-level config block.
 - **Android echo guard:** `ui.android_voice_interrupt: true` is active in Live
-  mode. While the `<video>` element is playing in Video mode, Android ignores
-  the microphone; tapping the mic interrupts and starts a fresh take.
+  mode. While the `<video>` element is playing in Video mode, all platforms
+  ignore microphone input (including desktop speaker bleed). Tapping the mic
+  stops the video, waits 180 ms for the tail to decay, clears the pre-roll and
+  starts a fresh take; automatic video self-interruption is disabled.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -242,8 +244,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 298** (`server\app.py`, `web\index.html`), tag
-  `build-298`; build changes bump both files.
+- Current build: **Build 299** (`server\app.py`, `web\index.html`), tag
+  `build-299`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

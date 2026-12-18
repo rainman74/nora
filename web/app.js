@@ -321,6 +321,7 @@
     const rec = STATE.recorder;
     promoteInterruptCandidate();
     stopPlayback(30);
+    if (STATE.videoPlaying) stopVideoPlayback();
     send({ type: "interrupt" });
     if (rec && STATE.recorder === rec && !rec._candidate && !rec._txStarted) startAudioTx(rec);
   }
@@ -848,6 +849,13 @@
   function playVideo(url, reply) {
     showThinking(false);
     setDot("live");
+    // A still-running live take or its pre-roll must not be mixed with the
+    // video's own audio when the video starts.
+    if (STATE.recorder) discardRecording();
+    STATE.speechStarted = 0;
+    STATE.lastVoice = 0;
+    STATE.micRing = [];
+    STATE.micRingSamples = 0;
     if (videoCleanupTimer) {
       clearTimeout(videoCleanupTimer);
       videoCleanupTimer = 0;
@@ -880,6 +888,11 @@
     els.video.onended = () => {
       STATE.videoPlaying = false;
       els.video.classList.remove("on");
+      // Never let the video's own tail become the start of a microphone take.
+      STATE.micRing = [];
+      STATE.micRingSamples = 0;
+      STATE.speechStarted = 0;
+      STATE.lastVoice = 0;
       const cleanup = () => {
         if (els.video.classList.contains("on")) return;
         els.video.removeAttribute("src");
@@ -889,6 +902,28 @@
       else cleanup();
     };
     els.video.onerror = () => { STATE.videoPlaying = false; };
+  }
+
+  function stopVideoPlayback() {
+    if (!STATE.videoPlaying && !els.video.src) return;
+    STATE.videoPlaying = false;
+    els.video.onended = null;
+    els.video.onerror = null;
+    try { els.video.pause(); } catch (_) {}
+    try { els.video.currentTime = 0; } catch (_) {}
+    els.video.classList.remove("on");
+    const fadeMs = VIDEO_CROSSFADE ? VIDEO_CROSSFADE_MS : 0;
+    const cleanup = () => {
+      if (els.video.classList.contains("on")) return;
+      els.video.removeAttribute("src");
+      els.video.load();
+    };
+    if (videoCleanupTimer) {
+      clearTimeout(videoCleanupTimer);
+      videoCleanupTimer = 0;
+    }
+    if (fadeMs > 0) videoCleanupTimer = setTimeout(cleanup, fadeMs + 50);
+    else cleanup();
   }
 
   function send(obj) {
@@ -1274,6 +1309,14 @@
 
   function handleMicBlock(samples, rms) {
     if (!STATE.micStream || !STATE.alwaysOn) return;
+    // Video audio is played by the video element and can leak into the mic
+    // (especially on desktop speakers). Ignore all mic input while a video is
+    // playing; only an explicit mic tap interrupts the video and starts a
+    // fresh take after playback has stopped.
+    if (STATE.videoPlaying) {
+      if (STATE.recorder) discardRecording();
+      return;
+    }
     const now = performance.now();
     const active = STATE.recorder;
     if (active) active.blocks.push(samples);
@@ -1403,8 +1446,32 @@
     if (rec._txStarted) send({ type: "audio_cancel" });
   }
 
+  async function interruptVideoForMic() {
+    const micWasOn = STATE.alwaysOn;
+    interruptSpeech();  // stops the video element before the fresh take starts
+    if (STATE.recorder) discardRecording();
+    STATE.micRing = [];
+    STATE.micRingSamples = 0;
+    STATE.speechStarted = 0;
+    STATE.lastVoice = 0;
+    log("Video unterbrochen.", "Info:");
+    if (!micWasOn) return false;
+    // Let the speaker's buffered tail decay after pausing the video, then start
+    // a clean take without any pre-roll from the video.
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    if (STATE.alwaysOn && STATE.micCtx && !STATE.videoPlaying && !STATE.recorder) {
+      beginRecording(false);
+    }
+    return true;
+  }
+
   els.mic.addEventListener("click", async () => {
     ensureAudio();
+    if (STATE.videoPlaying) {
+      const micWasOn = STATE.alwaysOn;
+      await interruptVideoForMic();
+      if (micWasOn) return;
+    }
     if (STATE.alwaysOn && STATE.speaking) {
       // reliable fallback on phones: tapping the mic while she speaks stops
       // the answer immediately and keeps listening (voice barge-in optional)

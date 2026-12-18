@@ -299,10 +299,12 @@ own speaker without echo suppression, **automatic voice interruption on
 Android is enabled in Live mode** (`ui.android_voice_interrupt: true`), but
 **disabled while Video is playing**: video playback uses the video element
 instead of the WebAudio analyser, so the echo calibration cannot see the TTS
-level and would otherwise make Nora react to her own video audio. On Android
-the microphone is ignored while the video element is playing. In Video mode
-**tapping the microphone** interrupts immediately and starts a fresh listening
-take. In Live mode automatic Android voice interruption is calibrated against the **delayed TTS signal**
+level and would otherwise make Nora react to her own video audio. On **all
+platforms** the microphone is ignored while the video element is playing, so
+even speaker bleed containing the video's final words cannot become a user
+turn. In Video mode **tapping the microphone** stops the video immediately,
+waits 180 ms for the speaker tail to decay, clears the pre-roll and starts a
+fresh listening take. In Live mode automatic Android voice interruption is calibrated against the **delayed TTS signal**
 (`ui.android_echo_delay_ms`, default 300 ms) and enabled only after a warm-up
 phase (`ui.android_echo_warmup_ms`, 600 ms). The echo component is learned as
 the upper quartile of measurements plus a 20% safety margin; interruption only
@@ -311,7 +313,7 @@ happens when the microphone level exceeds the expected echo level by
 (0.07), is capped at `ui.android_interrupt_threshold` (0.14; 0 = no upper
 limit), and persists for `ui.android_interrupt_sustain_ms` (150 ms). **Tapping
 the microphone** still interrupts immediately. After reloading the page, the
-always-on microphone is off and must be tapped once. On iOS/desktop, the standard interruption logic applies.
+always-on microphone is off and must be tapped once. On iOS/desktop, the standard Live-mode interruption logic applies; Video mode always requires an explicit mic tap.
 
 ## Live lip-sync
 
