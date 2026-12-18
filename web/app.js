@@ -642,7 +642,7 @@
     ws.onopen = () => {
       if (STATE.ws !== ws) return;
       setDot("live");
-      log("verbunden", "WS:");
+      log("verbunden.", "WS:");
     };
     ws.onclose = () => {
       if (STATE.ws !== ws) return;
@@ -653,9 +653,9 @@
       if (lost) {
         caption("");
         STATE.turn = null;
-        log("Verbindung getrennt – die laufende Antwort ist verloren. Bitte noch einmal senden.", "WS:");
+        log("getrennt, Antwort verloren – neuer Versuch in 2 s.", "WS:");
       } else {
-        log("Verbindung getrennt, neuer Versuch in 2 s", "WS:");
+        log("getrennt, neuer Versuch in 2 s.", "WS:");
       }
       setTimeout(connect, 2000);
     };
