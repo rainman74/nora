@@ -57,6 +57,22 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 
 An older browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the removed synthetic gaze layer.
 
+## Performance-Smoke-Test (live, GPU)
+
+Run with the Nora server and native AVTR bridge running; no user turn should be
+active. It starts temporary GPU whisper-server and Piper workers on free
+ports/temporary files and does not change the production configuration:
+
+```powershell
+..\venv\Scripts\python.exe -B .\test_performance_smoke.py
+```
+
+It fails if q5 Whisper is not configured for CUDA, if the warm CUDA fallback is
+over 2 s, if Piper's first chunk is over 1 s, or if AVTR's average render chunk
+is at least 220 ms. It also checks that q5 output is non-empty/stable, Piper
+returns audio, and AVTR writes an MP4. Typical duration is 15–30 s; the
+temporary GPU workers are stopped in `finally` blocks.
+
 ## AVTR-1 tests (WSL)
 
 These need the optional AVTR-1 WSL runtime from `AVTR1_INSTALL.md` (`server\avtr-1`, `models\avtr-1`). Run them inside the WSL distro from the Nora root, e.g.:
