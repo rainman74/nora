@@ -115,7 +115,7 @@ HF_ARTIFACTS: dict[str, ArtifactSource] = {
 # ---------------------------------------------------------------------------
 
 TRT_ENGINES: dict[str, str] = {
-    "decoder":        "renderer_runtime_artifacts_cc/decoder_b5_fp32.engine",
+    "decoder":        "renderer_runtime_artifacts_cc/decoder_b5_fp16_pinned.engine",
     "warp_network":   "renderer_runtime_artifacts_cc/warp_network_b5_fp16.engine",
     "stitch_network": "renderer_runtime_artifacts_cc/stitch_network_b5_fp16.engine",
     "modnet":         "renderer_runtime_artifacts_cc/modnet_b5_fp16.engine",

@@ -90,6 +90,17 @@ operation and configuration, and `licenses/README.md` for licensing.
   render 3.93 s + faststart 0.276 s = 4.29 s total, avg 151 ms/chunk; native
   render 7.00 s, avg 273 ms/chunk (server-side faststart excluded there).
   WSL is clearly faster when warm, but its cold prewarm is much slower.
+- **Native mixed-precision decoder (Build 314, default):** the native sm86
+  artifact mapping now selects `decoder_b5_fp16_pinned.engine`. It was built
+  with the new `build_renderer_engines.py --pin-decoder-norms-fp32`: all 16
+  InstanceNormalization layers are pinned to FP32 with
+  `OBEY_PRECISION_CONSTRAINTS`, all other decoder layers stay FP16. This fixes
+  the earlier all-FP16 CUDA error 720 in `__myl_Inor`. Direct probe: 14.3 ms
+  vs 35.8 ms FP32 decoder per call, no CUDA error; full native 5-s WAV/125
+  frames: 4.12 s render / 158.2 ms per chunk (vs 7.00 s / 273.2 ms FP32) and
+  WSL 3.93 s / 151.4 ms. Frame PSNR vs FP32 37.0 dB. The original
+  `decoder_b5_fp32.engine` remains next to it as fallback; revert the mapping
+  in `artifact_configs/v1.py` to use it.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -316,8 +327,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 313** (`server\app.py`, `web\index.html`), tag
-  `build-313`; build changes bump both files.
+- Current build: **Build 314** (`server\app.py`, `web\index.html`), tag
+  `build-314`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
