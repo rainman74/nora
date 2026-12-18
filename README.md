@@ -249,7 +249,7 @@ cache stays inside the project. ONNX is the only Wav2Lip model source
 
 ## Pipeline (live)
 
-Browser microphone → VAD (silence threshold `stt.vad_silence_ms`, default 500
+Browser microphone → VAD (silence threshold `stt.vad_silence_ms`, default 750
 ms) → Opus/WebM over WebSocket → STT profile (`stt.profile`: `groq` =
 whisper-large-v3-turbo in the cloud; `whisper` = local **`whisper-server.exe`**
 on port 8796 with the model selected by `stt.whisper_model`; if Groq fails,
@@ -537,7 +537,7 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
-| `stt.vad_silence_ms` | Silence after which the browser sends the recording (500 ms; also in `/api/health`) |
+| `stt.vad_silence_ms` | Silence after which the browser sends the recording (750 ms; also in `/api/health`). Very short values split normal speech with pauses into separate user turns |
 | `piper.profile` | Voice: `kerstin-medium` (active), `eva-k`, `ramona`, `kerstin` (models in `models/voices`) |
 | `tts.speed`, `tts.whole` | Speaking rate; `whole: false` = sentence-by-sentence output (faster first sound) |
 | `tts.group_chars` | Sentence-by-sentence output collects complete sentences up to at least this character count (ini 30; 0 = short comma/word pieces) |

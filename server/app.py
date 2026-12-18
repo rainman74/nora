@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 303
+BUILD = 304
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1663,6 +1663,37 @@ def _stop_nora_listener(port: int) -> bool:
     return False
 
 
+def _nora_script_processes(script_name: str) -> list:
+    """Find only Nora-owned worker processes (including launchers still loading)."""
+    try:
+        import psutil
+
+        allowed = ((ROOT / "venv").resolve(), (ROOT / "python").resolve())
+        needle = ("/server/" + script_name).lower()
+        found = []
+        for proc in psutil.process_iter(["pid", "exe", "cmdline"]):
+            try:
+                exe = Path(proc.info.get("exe") or "").resolve()
+                if not exe or not any(exe.is_relative_to(root) for root in allowed):
+                    continue
+                cmdline = " ".join(proc.info.get("cmdline") or []).replace("\\", "/").lower()
+                if needle in cmdline:
+                    found.append(proc)
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess, OSError):
+                continue
+        return found
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _stop_nora_script_processes(script_name: str) -> None:
+    for proc in _nora_script_processes(script_name):
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def stop_sadtalker() -> None:
     """Stop by port, never by a stale pid: a reused pid once killed the lip-sync
     worker when the browser sent /api/video/bye after the service was already gone."""
@@ -1691,10 +1722,16 @@ async def sadtalker_watchdog() -> None:
 def stop_lipsync_worker() -> None:
     """The 10 GB card cannot hold SadTalker, GPEN and Wav2Lip at once."""
     _stop_nora_listener(8790)
+    # Also stop a worker that is still loading its models and therefore not yet
+    # listening on 8790. Otherwise it finishes loading beside AVTR-1 and its
+    # VRAM/RAM pressure makes the video render several times slower.
+    _stop_nora_script_processes("lipsync_worker.py")
 
 
 def start_lipsync_worker() -> None:
     try:
+        if _nora_script_processes("lipsync_worker.py"):
+            return  # already running or still loading; never spawn duplicates
         log = open(ROOT / "logs" / "lipsync.out", "ab")
         subprocess.Popen(
             f'"{SADTALKER_PY}" -u "{ROOT / "server" / "lipsync_worker.py"}"',

@@ -120,7 +120,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `VIDEO_JOBS` and AVTR bridge `_PROGRESS` entries expire after one hour and are
   capped; active jobs stay. `VIDEO_TASKS` holds a strong task reference until
   completion (V6).
-- **Live path:** `stt.vad_silence_ms` is 500; a WebSocket microphone recording is
+- **Live path:** `stt.vad_silence_ms` is 750 (500 split normal speech pauses into
+  separate turns and was reverted); a WebSocket microphone recording is
   capped at 60 seconds with a visible error. `/api/health` exposes `latency`
   (median/p95 per timing field over the latest 100 turns).
 - **TTS numbers:** normalization now covers German money (`12,50 €` → „zwölf Euro
@@ -254,8 +255,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 303** (`server\app.py`, `web\index.html`), tag
-  `build-303`; build changes bump both files.
+- Current build: **Build 304** (`server\app.py`, `web\index.html`), tag
+  `build-304`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

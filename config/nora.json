@@ -73,7 +73,7 @@
     "whisper_model": "../models/whisper/whisper-large-v3-turbo",
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
-    "vad_silence_ms": 500,
+    "vad_silence_ms": 750,
     "guard": true,
     "whisper_fallback_model": "large-v3-turbo-q5_0"
   },
