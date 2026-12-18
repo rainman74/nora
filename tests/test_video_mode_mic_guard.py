@@ -44,9 +44,10 @@ with sync_playwright() as p:
       HTMLCanvasElement.prototype.toDataURL=function(){return 'data:image/jpeg;base64,FRESHFRAME';};
       S.visionOn=true; S.visionStream={}; S.visionFrameAtSpeech=null;
       const interrupted=await T.interruptVideoForMic();
+      const recorderBeforeSpeech=!!S.recorder;
       T.handleMicBlock(new Float32Array(1024).fill(0.3), 0.3);
-      const afterTap={interrupted, videoPlaying:S.videoPlaying, recorder:!!S.recorder,
-                      micStarted:!!(S.recorder && !S.recorder._candidate), sent:sent.map(m=>m.type)};
+      const afterTap={interrupted, videoPlaying:S.videoPlaying, recorderBeforeSpeech,
+                      recorder:!!S.recorder, micStarted:!!(S.recorder && !S.recorder._candidate), sent:sent.map(m=>m.type)};
       const afterSpeech={visionFrame:S.visionFrameAtSpeech, speechStarted:!!S.speechStarted};
       CanvasRenderingContext2D.prototype.drawImage=origDraw;
       return {echoResult, afterTap, afterSpeech};
@@ -55,6 +56,7 @@ with sync_playwright() as p:
     assert result['echoResult'] == {'recorder': False, 'sent': [], 'ring': 0}, result
     assert result['afterTap']['videoPlaying'] is False, result
     assert result['afterTap']['interrupted'] is True, result
+    assert result['afterTap']['recorderBeforeSpeech'] is False, result
     assert result['afterTap']['micStarted'] is True, result
     assert result['afterTap']['recorder'] is True, result
     assert result['afterSpeech']['visionFrame'] == 'data:image/jpeg;base64,FRESHFRAME', result

@@ -1474,14 +1474,10 @@
     STATE.lastVoice = 0;
     STATE.visionFrameAtSpeech = null;
     log("Video unterbrochen.", "Info:");
-    if (!micWasOn) return false;
-    // Let the speaker's buffered tail decay after pausing the video, then start
-    // a clean take without any pre-roll from the video.
-    await new Promise((resolve) => setTimeout(resolve, 180));
-    if (STATE.alwaysOn && STATE.micCtx && !STATE.videoPlaying && !STATE.recorder) {
-      beginRecording(false);
-    }
-    return true;
+    // Do not start a recorder here: it would finalize silence after VAD and
+    // Whisper can hallucinate "Vielen Dank." from that. Wait for the first real
+    // voiced block; handleMicBlock then starts the take and captures Vision.
+    return micWasOn;
   }
 
   els.mic.addEventListener("click", async () => {
@@ -1498,12 +1494,12 @@
       interruptSpeech();
       if (!hadRecorder && STATE.micCtx && !STATE.recorder) {
         // Android has automatic voice interruption disabled (no echo
-        // cancellation). Start a fresh take after the tap, without shipping
-        // Nora's own last pre-roll block to the recognizer.
+        // cancellation). Clear the old pre-roll; the next voiced block starts
+        // the fresh take (starting one on tap would submit silence to STT).
         STATE.micRing = [];
         STATE.micRingSamples = 0;
         STATE.speechStarted = 0;
-        beginRecording(false);
+        STATE.lastVoice = 0;
       }
       log("Antwort unterbrochen.", "Info:");
       return;
