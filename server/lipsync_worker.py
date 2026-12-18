@@ -61,6 +61,35 @@ PATCH = (340, 470, 350, 300)
 PORT = 8790
 PROGRESS_LOCK = threading.Lock()
 PROGRESS: dict[str, int] = {}
+MEL_CACHE_LOCK = threading.Lock()
+MEL_CACHE: dict[tuple[bytes, int], tuple[np.ndarray, int]] = {}
+MEL_CACHE_MAX = 4
+
+
+def _mel_for_audio(pcm_i16: np.ndarray, rate: int) -> tuple[np.ndarray, int]:
+    """Return (mel padded for 16-frame windows, total output frames), cached per sentence (L-2)."""
+    cache_key = (hashlib.sha256(pcm_i16.tobytes()).digest(), int(rate))
+    with MEL_CACHE_LOCK:
+        cached = MEL_CACHE.get(cache_key)
+        if cached is not None:
+            MEL_CACHE.pop(cache_key)
+            MEL_CACHE[cache_key] = cached
+            return cached
+    wav = pcm_i16.astype(np.float32) / 32768.0
+    wav = resample(wav, rate)
+    duration_s = len(wav) / 16000.0
+    # Wav2Lip needs a 16-frame mel window per output frame. Without padding the
+    # last ~0.19 s of audio never gets its own frames; 0.25 s silence lets the
+    # windows run to the end and the mouth close in the last frames.
+    wav = np.concatenate([wav, np.zeros(int(0.25 * 16000), dtype=np.float32)])
+    mel = w2l_audio.melspectrogram(wav)
+    total_frames = int(np.ceil(duration_s * FPS))
+    result = (mel, total_frames)
+    with MEL_CACHE_LOCK:
+        MEL_CACHE[cache_key] = result
+        while len(MEL_CACHE) > MEL_CACHE_MAX:
+            MEL_CACHE.pop(next(iter(MEL_CACHE)))
+    return result
 
 
 def _set_progress(progress_id: str | None, value: int) -> None:
@@ -1016,26 +1045,16 @@ def sync(pcm_i16: np.ndarray, rate: int, progress_id: str | None = None,
     global PREV_PATCH
     PREV_PATCH = None  # never blend the first frame of a sentence with the last one
     _set_progress(progress_id, 0)
-    wav = pcm_i16.astype(np.float32) / 32768.0
-    wav = resample(wav, rate)
-    duration_s = len(wav) / 16000.0
-    # Wav2Lip needs a 16-frame mel window per output frame. Without padding the
-    # last ~0.19 s of audio never gets its own frames and the browser holds the
-    # last (often open) mouth image until the end. Padding with a little silence
-    # lets the windows run to the end and the mouth close in the last frames.
-    wav = np.concatenate([wav, np.zeros(int(0.25 * 16000), dtype=np.float32)])
-    mel = w2l_audio.melspectrogram(wav)
+    mel, total_frames = _mel_for_audio(pcm_i16, rate)
 
     chunks = []
     i = 0
-    want = int(np.ceil(duration_s * FPS))
-    while i < want:
+    while i < total_frames:
         start = int(i * 80 / FPS)
         if start + 16 > mel.shape[1]:
             break
         chunks.append(mel[:, start:start + 16])
         i += 1
-    total_frames = want
     if frame_count is not None:
         chunks = chunks[max(0, int(frame_start)):max(0, int(frame_start)) + max(1, int(frame_count))]
     if not chunks:

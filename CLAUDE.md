@@ -124,6 +124,18 @@ operation and configuration, and `licenses/README.md` for licensing.
   buffer limit, retention/cleanup and `.env` path; finding-number test names
   were replaced with descriptive names.
 
+## L-2 (Build 298)
+
+- `server\lipsync_worker.py` caches the padded mel spectrogram and total frame
+  count per sentence in `MEL_CACHE` (LRU-like bounded dict, max 4 entries),
+  keyed by SHA-256 of the complete PCM plus sample rate.
+- Every `/sync` call still receives the sentence PCM, but repeated 24-frame
+  blocks reuse the cached resampling + mel result; different audio or rate
+  cannot collide and the cache expires by eviction, not time.
+- Measured on a 1 s 44.1 kHz->16 kHz sample: cold call (including worker/mel
+  warmup in that process) ~1567 ms, cached call ~0.04 ms; full live latency and
+  end-to-end lip-sync/audio-sync still need a real browser/GPU measurement.
+
 ## Models and assets
 
 - **In Git via LFS:** `models\codeformer`, `models\gfpgan`, `models\gpen`,
@@ -230,8 +242,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 297** (`server\app.py`, `web\index.html`), tag
-  `build-297`; build changes bump both files.
+- Current build: **Build 298** (`server\app.py`, `web\index.html`), tag
+  `build-298`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
