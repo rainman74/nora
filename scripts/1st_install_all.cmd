@@ -107,7 +107,7 @@ echo Usage: scripts\1st_install_all.cmd [options] [avtr1 ^| avtr1-win]
 echo.
 echo   (no argument)     normal local Nora first installation
 echo   avtr1             additionally install the optional AVTR-1 WSL2 runtime
-echo   avtr1-win         additionally prepare the native Windows AVTR-1 runtime
+echo   avtr1-win         additionally prepare the native Windows AVTR-1 runtime (main engine)
 echo   --dry-run, -n     print the steps and change nothing
 echo   --help, -h        show this help
 echo.
@@ -118,7 +118,7 @@ echo   - HuggingFace account access to avaturn-live/avtr-1 and HF_TOKEN
 echo   - no WSL2/Ubuntu installation is performed by this installer
 echo   - see AVTR1_INSTALL.md for the complete validated guide
 echo.
-echo Optional native AVTR-1-win prerequisites:
+echo Native AVTR-1-win (main engine) prerequisites:
 echo   - Windows x64 with NVIDIA GPU, Git LFS and the shared Nora venv
 echo   - uses the sm86 engine bundle by default; AMPERE_PLUS is optional for RTX 40/50
 echo   - see AVTR1_INSTALL.md for details

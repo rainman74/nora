@@ -11,21 +11,18 @@ The main documents are this **README** (operation, configuration, layout) and
 
 ## Starting
 
+```bat
+scripts\start_all.cmd   # starts worker, server and the installed AVTR-1 bridge
+scripts\stop_all.cmd    # stops everything, including both AVTR-1 bridges
 ```
-scripts\start_all.cmd        # worker + server, without console windows
-scripts\stop_all.cmd         # hard stop: stop everything
-scripts\start_wsl.cmd        # optional AVTR-1 bridge in WSL2 (only for the avtr1 video profile)
-scripts\stop_wsl.cmd         # stop only the AVTR-1 WSL bridge
-scripts\start_avtr1_win.cmd  # native AVTR-1 bridge for avtr1-win (sm86 default on RTX 30)
-scripts\stop_avtr1_win.cmd   # stop only the native AVTR-1 bridge
-```
+
+`start_all.cmd` starts the native `avtr1-win` bridge (port 8799) when the native runtime is installed; only if it is absent does it fall back to the legacy WSL bridge `avtr1` (port 8798). `stop_all.cmd` stops worker, server and bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
 
 First installation:
 
-```
-scripts\1st_install_all.cmd
+```bat
+scripts\1st_install_all.cmd avtr1-win   # standard: full first installation with the native AVTR-1 main engine
 scripts\1st_install_all.cmd --dry-run   # print all steps, change nothing
-scripts\1st_install_all.cmd avtr1       # optional: also install the AVTR-1 WSL2 runtime
 scripts\1st_install_all.cmd --help      # usage (also -h)
 ```
 
@@ -35,25 +32,7 @@ trees and TensorRT caches), `trust_ca.cmd` and `open_firewall.cmd`. It finishes
 with read-only checks and reports missing LFS files if needed.
 See the prerequisites below before running it.
 
-**Optional AVTR-1 video profile (`avtr1`):** requires **WSL2 with Ubuntu 24.04.x LTS**
-(validated on Ubuntu 24.04.3 LTS), NVIDIA GPU passthrough into WSL, and a
-HuggingFace account with access to the gated repository
-`avaturn-live/avtr-1`. Installation of WSL2/Ubuntu itself is not described
-here. After setting `HF_TOKEN` in the environment, run:
-
-```bat
-scripts\1st_install_all.cmd avtr1
-```
-
-This runs the normal first installation and then the optional AVTR-1 WSL2
-runtime setup (clone, pixi environment, model download, TensorRT engines;
-existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
-`-h`) for the usage. The full validated instructions are in the
-[AVTR-1 installation guide](AVTR1_INSTALL.md); the bridge is started and stopped with
-`scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
-automatically when installed.
-
-**Optional native AVTR-1 Windows runtime (`avtr1-win`):** run
+**Native AVTR-1 Windows runtime (`avtr1-win`, main engine):** run
 `scripts\1st_install_all.cmd avtr1-win` (or
 `scripts\install_avtr1_win.cmd` directly). This updates
 `server\avtr-1-win`, uses the **shared Nora `venv`**, installs the AVTR-1
@@ -66,6 +45,8 @@ available on both installer entry points. When the native checkout is installed,
 `start_all.cmd` starts only the native bridge; the WSL bridge is used only when
 the native AVTR-1 installation is absent. The native bridge defaults to the
 RTX-30 `sm86` bundle; `AMPERE_PLUS` remains an optional RTX-40/50 bundle.
+
+**Legacy fallback only – AVTR-1 WSL2 runtime (`avtr1`):** this is not part of the normal first installation. If the old WSL fallback is ever needed, it requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS), NVIDIA GPU passthrough into WSL and a HuggingFace account with access to `avaturn-live/avtr-1`. Installation of WSL2/Ubuntu itself is not described here. After setting `HF_TOKEN`, optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then the WSL2 runtime setup (clone, pixi environment, models, TensorRT engines; existing parts are skipped). `start_all.cmd` starts the WSL bridge only when the native AVTR-1 runtime is absent. The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -438,8 +419,8 @@ transition.
 | Profile | Input | Note |
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
-| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; starts via `scripts\start_wsl.cmd` only when native AVTR-1 is not installed |
-| `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts via `start_all.cmd` or `scripts\start_avtr1_win.cmd` |
+| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; only started automatically by `start_all.cmd` when native AVTR-1 is not installed |
+| `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts automatically via `start_all.cmd` |
 
 For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore only remuxes the result (copy streams, add faststart) instead of scaling and encoding it again. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
 
@@ -500,9 +481,7 @@ runs in the shared Nora venv via the Windows bridge on port 8799
 (`AMPERE_PLUS` is optional for RTX 40/50). The WSL profile `avtr1` remains
 unchanged on port 8798 with its Pixi environment and source under
 `server\avtr-1`; it is not started when the native installation exists.
-`scripts\start_all.cmd` starts exactly one AVTR-1 bridge; `start_avtr1_win.cmd`
-/ `stop_avtr1_win.cmd` control the native bridge, `start_wsl.cmd` /
-`stop_wsl.cmd` the WSL fallback. Like SadTalker the active engine is
+`scripts\start_all.cmd` starts exactly one AVTR-1 bridge (native `avtr1-win` preferred; WSL fallback only when native is not installed), and `scripts\stop_all.cmd` stops it. Like SadTalker the active engine is
 activated with the Video button; while video mode is active Wav2Lip/HDTR stays
 off and the second click turns video mode off again.
 
