@@ -3,9 +3,9 @@
     pythonw.exe scripts\\launch_hidden.py [all|worker|server|sadtalker]
 
 Each service gets logs\\<name>.out / .err and runs detached (no cmd box) until
-scripts\\stop_all.cmd is run. "all" starts the lip-sync worker and the server;
-SadTalker is warmed by the server at startup (single owner, no
-duplicate processes).
+scripts\\stop_all.cmd is run. "all" starts the server and the native AVTR-1
+bridge (started by start_all); the lipsync worker stays off until Video mode is
+toggled off (or can be started explicitly with the worker argument).
 """
 from __future__ import annotations
 
@@ -42,8 +42,8 @@ def start(name: str) -> None:
 
 def main() -> None:
     target = sys.argv[1] if len(sys.argv) > 1 else "all"
-    # "all": worker + server; the server starts SadTalker itself
-    names = ["worker", "server"] if target == "all" else [target]
+    # "all": server only; lipsync starts when Video mode is turned off
+    names = ["server"] if target == "all" else [target]
     for name in names:
         if name in SERVICES:
             start(name)

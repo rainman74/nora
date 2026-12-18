@@ -13,10 +13,9 @@ cd /d "%NORA_ROOT%"
 if exist "%PYW%" (
   start "" /b "%PYW%" scripts\launch_hidden.py all >nul 2>&1
 ) else (
-  start "Nora Worker" /min cmd /c ""%NORA_ROOT%\venv\Scripts\python.exe" -u server\lipsync_worker.py >> logs\lipsync.out 2>> logs\lipsync.err"
   start "Nora Server" /min cmd /c ""%NORA_ROOT%\venv\Scripts\python.exe" server\app.py >> logs\server.out 2>> logs\server.err"
 )
-echo [Nora] Starting worker (8790) and server (8765/8443)...
+echo [Nora] Starting server (8765/8443)...
 set "BRIDGE_RC=0"
 set "AVTR1_WIN_RC=0"
 if not exist "%NORA_ROOT%\server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine" goto :try_avtr1_wsl

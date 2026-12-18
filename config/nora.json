@@ -83,7 +83,7 @@
     "group_chars": 30
   },
   "lipsync": {
-    "enabled": true,
+    "enabled": false,
     "url": "127.0.0.1:8790",
     "every_frame": true,
     "enhancer": {
@@ -325,7 +325,7 @@
           "url": "http://127.0.0.1:8799",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": false
+          "prewarm": true
         }
       }
     }

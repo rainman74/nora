@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 306
+BUILD = 307
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2302,14 +2302,43 @@ async def api_video_bye() -> JSONResponse:
 
 @app.post("/api/video/mode")
 async def api_video_mode(payload: dict) -> JSONResponse:
-    """Video mode hard-stops every lipsync worker; leaving it starts one."""
+    """Video mode hard-stops every lipsync worker; leaving it enables and starts one."""
+    global LIPSYNC_ON
     enabled = bool(payload.get("enabled"))
     if enabled:
+        LIPSYNC_ON = False
         stop_lipsync_worker()
-    elif LIPSYNC_ON:
+    else:
+        LIPSYNC_ON = True
         start_lipsync_worker()
     return JSONResponse({"ok": True, "video_mode": enabled,
                          "lipsync_workers": len(_nora_script_processes("lipsync_worker.py"))})
+
+
+@app.post("/api/video/prewarm")
+async def api_video_prewarm(payload: dict) -> JSONResponse:
+    """Warm the active AVTR-1 pipeline with the browser viewport dimensions."""
+    name, prof = video_engine()
+    engine = str(prof.get("type") or name).lower()
+    if engine not in ("avtr1", "avtr1-win"):
+        return JSONResponse({"ok": True, "skipped": "not AVTR-1"})
+    if not bool(prof.get("prewarm", False)):
+        return JSONResponse({"ok": True, "skipped": "prewarm false"})
+    try:
+        width = max(8, int(payload.get("width") or 900))
+        height = max(8, int(payload.get("height") or 900))
+    except (TypeError, ValueError):
+        return JSONResponse({"ok": False, "error": "invalid viewport"}, status_code=400)
+    width -= width % 2
+    height -= height % 2
+    default_url = "http://127.0.0.1:8799" if engine == "avtr1-win" else "http://127.0.0.1:8798"
+    url = str(prof.get("url") or default_url).rstrip("/")
+    try:
+        r = await http_client().post(f"{url}/warm", json={"width": width, "height": height}, timeout=180)
+        return JSONResponse({"ok": r.status_code == 200, "status": r.status_code,
+                             "width": width, "height": height})
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse({"ok": False, "error": str(exc)[:200]})
 
 
 @app.on_event("startup")
@@ -2391,7 +2420,7 @@ async def health() -> JSONResponse:
                        for j in VIDEO_JOBS.values())
     vname, vprof = video_enhancer()
     vtype = str(vprof.get("type") or vname)
-    lipsync = lipsync_architecture()
+    lipsync = lipsync_architecture() if LIPSYNC_ON else "off"
     # show the profile name when it is specific (gpen-1024), else the type
     vlabel = vname if vname else vtype
     enhancer = str(((CFG.get("lipsync") or {}).get("enhancer") or {}).get("profile") or "-")

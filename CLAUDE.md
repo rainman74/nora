@@ -38,6 +38,14 @@ operation and configuration, and `licenses/README.md` for licensing.
   fallback; `/api/health` reports `stt_local_model`,
   `stt_local_fallback_model` and `stt_local_fallback_active`.
 - **Lip-sync:** `lipsync.profile: wav2lip`, enhancer `hdtr-rt`.
+- **Default mode (Build 307):** the page starts with **Video mode ON** (like audio
+  being on). `lipsync.enabled` is `false`; the lipsync worker is not started by
+  `start_all`/`launch_hidden all` and stays off until Video is toggled off.
+  `/api/video/mode {enabled:false}` runtime-enables `LIPSYNC_ON` and starts one
+  worker; `{enabled:true}` disables it again and stops all. With `avtr1-win.prewarm`
+  true, the page calls `/api/video/prewarm` once with its exact viewport; the
+  server calls the native bridge `/warm`, which loads the AVTR pipeline ahead
+  of the first video job.
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -45,7 +53,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   starts exactly one worker. `start_lipsync_worker` refuses duplicates.
 - **Video:** active engine profile **`avtr1-win`** (`type: avtr1-win`,
   `url: http://127.0.0.1:8799`, `background: plain_white`, `timeout_s: 300`,
-  `prewarm: false`). The legacy WSL profile `avtr1` (`type: avtr1`, URL 8798,
+  `prewarm: true`). The legacy WSL profile `avtr1` (`type: avtr1`, URL 8798,
   `wsl_distro: Ubuntu`) remains available. SadTalker remains configured as
   `sadtalker` (`size: 512`, `preprocess: full`, `still: true`,
   `expression_scale: 1.0`); enhancer `none`.
@@ -260,8 +268,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 306** (`server\app.py`, `web\index.html`), tag
-  `build-306`; build changes bump both files.
+- Current build: **Build 307** (`server\app.py`, `web\index.html`), tag
+  `build-307`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

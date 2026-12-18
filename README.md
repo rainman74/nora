@@ -428,7 +428,7 @@ transition.
 
 For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore only remuxes the result (copy streams, add faststart) instead of scaling and encoding it again. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
 
-Video mode owns the GPU while it is active: enabling Video mode stops every lipsync worker (including one still loading); video jobs do not restart it. Leaving Video mode starts one new lipsync worker for Live mode.
+Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. With `video.engine.profiles.avtr1-win.prewarm: true`, the page requests `/api/video/prewarm` once for the current viewport and the native bridge loads the AVTR pipeline before the first question.
 
 After every video job Nora removes its WAV, reference image and intermediate render files, but keeps the final MP4. Finished MP4s are retained as the newest 20 or for 7 days, whichever keeps more; older files are removed. Video job records and bridge progress entries are cleaned after one hour (and capped in count); active jobs are never removed.
 

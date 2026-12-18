@@ -89,6 +89,11 @@ class GenerateRequest(BaseModel):
     job_id: Optional[str] = None
 
 
+class WarmRequest(BaseModel):
+    width: int = 900
+    height: int = 900
+
+
 def _to_wsl_path(value: str) -> Path:
     """"D:\\Apps\\..." and "/mnt/d/..." are both accepted from Windows."""
     if os.name == "nt":
@@ -367,6 +372,18 @@ def generate(req: GenerateRequest) -> dict:
         raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+
+
+@app.post("/warm")
+def warm(req: WarmRequest) -> dict:
+    """Load the AVTR-1 pipeline ahead of the first job at the browser viewport."""
+    out_w = max(8, int(req.width))
+    out_h = max(8, int(req.height))
+    out_w -= out_w % 2
+    out_h -= out_h % 2
+    with _RENDER_LOCK:
+        _ensure_pipeline(out_h, out_w)
+    return {"ok": True, "ready": True, "out_size": [out_h, out_w]}
 
 
 if __name__ == "__main__":

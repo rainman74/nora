@@ -1,14 +1,7 @@
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $targets = @(
-    @{ Name = 'Worker (8790)'; Url = 'http://127.0.0.1:8790/health' },
     @{ Name = 'Server (8765/8443)'; Url = 'http://127.0.0.1:8765/api/health' }
 )
-try {
-    $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'config\nora.json') | ConvertFrom-Json
-    if ($cfg.video.engine.profiles.sadtalker.prewarm) {
-        $targets += @{ Name = 'SadTalker (8792)'; Url = 'http://127.0.0.1:8792/health' }
-    }
-} catch { }
 $deadline = (Get-Date).AddSeconds(600)
 $pending = @($targets)
 while ($pending.Count -gt 0 -and (Get-Date) -lt $deadline) {
@@ -25,7 +18,7 @@ while ($pending.Count -gt 0 -and (Get-Date) -lt $deadline) {
     if ($pending.Count -gt 0) { Start-Sleep -Milliseconds 1000 }
 }
 if ($pending.Count -eq 0) {
-    Write-Host '[Nora] All workers fully started.'
+    Write-Host '[Nora] Server started (Video default; lipsync is started on demand when Video is turned off).'
     exit 0
 }
 $names = ($pending | ForEach-Object { $_.Name }) -join ', '

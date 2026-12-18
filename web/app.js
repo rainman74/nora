@@ -110,7 +110,7 @@
     visionStream: null,
     visionStarting: false,
     visionFrameAtSpeech: null,
-    videoMode: false,
+    videoMode: true,
     videoPlaying: false,
     videoFreeze: false,
     progress: { video: "dots", wav2lip: "dots" },
@@ -1577,6 +1577,25 @@
     }).catch(() => {});
   }
 
+  async function prewarmVideoEngine() {
+    // Wait until the avatar canvas exists, then warm AVTR-1 for the exact
+    // browser viewport dimensions the first video job will use.
+    for (let attempt = 0; attempt < 40; attempt++) {
+      try {
+        const ref = window.noraAvatar ? window.noraAvatar.captureReference({ freeze: false }) : null;
+        if (ref && ref.width && ref.height) {
+          await fetch("/api/video/prewarm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ width: ref.width, height: ref.height }),
+          });
+          return;
+        }
+      } catch (_) { /* retry while the avatar is still initializing */ }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
   els.eye.addEventListener("click", async () => {
     if (STATE.visionStarting) return;
     if (STATE.visionOn) {
@@ -1703,9 +1722,10 @@
   });
 
   health().then(() => {
-    // A reload always starts in Live mode: make sure one lipsync worker is
-    // available even if the previous page was left in Video mode.
-    setServerVideoMode(false);
+    // Video is the default mode (like audio being on): own the GPU and warm
+    // AVTR-1 immediately. Wav2Lip is enabled only when Video is turned off.
+    setServerVideoMode(true);
+    prewarmVideoEngine();
     prewarmMic();
     connect();
   });
