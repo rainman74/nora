@@ -68,6 +68,11 @@ operation and configuration, and `licenses/README.md` for licensing.
   attempt, and rejects a camera whose actual track label is phone-like
   (`PhoneCameraError`) instead of activating the phone. A hung driver resolves
   to a clear busy/timeout message.
+- **Camera selection (Build 312):** also recognizes German labels (`virtuelle
+  Kamera`, `S25 Ultra`, Samsung/Galaxy/Pixel brands) and, when a physical PC
+  camera exists, **never** tries a virtual camera (phone/NVIDIA Broadcast/OBS)
+  as a fallback. Confirmed in real Edge: LifeCam opened in <1 s with four
+  devices present (LifeCam, S25 Ultra, NVIDIA Broadcast, OBS).
 - **Video-mode GPU ownership (V3):** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
@@ -294,8 +299,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 311** (`server\app.py`, `web\index.html`), tag
-  `build-311`; build changes bump both files.
+- Current build: **Build 312** (`server\app.py`, `web\index.html`), tag
+  `build-312`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

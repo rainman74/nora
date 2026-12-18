@@ -1117,8 +1117,8 @@
       try { els.visionVideo.pause(); } catch (_) {}
       els.visionVideo.srcObject = null;
     }
-    const PHONE_CAMERA_RE = /(phone|handy|telefon|android|iphone|ipad|ios|link to windows|phone link|your phone|smartphone|mobil|mobile|droidcam|iriun|epoccam|camscanner|continuity|ivcam|camo)/i;
-    const VIRTUAL_CAMERA_RE = /(virtual|obs|manycam|snap camera|nvidia broadcast|broadcast|reaction|dummy)/i;
+    const PHONE_CAMERA_RE = /(phone|handy|telefon|android|iphone|ipad|ios|link to windows|phone link|your phone|smartphone|mobil|mobile|droidcam|iriun|epoccam|camscanner|continuity|ivcam|camo|samsung|galaxy|pixel|oneplus|xiaomi|huawei|honor|motorola|\bs\d{2}\b)/i;
+    const VIRTUAL_CAMERA_RE = /(virtual|virtuell|obs|manycam|snap camera|nvidia broadcast|broadcast|reaction|dummy)/i;
     let devices = [];
     try {
       devices = (await navigator.mediaDevices.enumerateDevices())
@@ -1130,8 +1130,9 @@
       phoneOnly.name = "PhoneCameraError";
       throw phoneOnly;
     }
-    usable.sort((a, b) => Number(VIRTUAL_CAMERA_RE.test(a.label || "")) - Number(VIRTUAL_CAMERA_RE.test(b.label || "")));
-    let attempts = usable.slice(0, 3).map((device) => ({
+    const physical = usable.filter((d) => !VIRTUAL_CAMERA_RE.test(d.label || ""));
+    const selected = physical.length ? physical : usable;
+    let attempts = selected.slice(0, 3).map((device) => ({
       video: { deviceId: { exact: device.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     }));
