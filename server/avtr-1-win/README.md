@@ -33,16 +33,16 @@ usage.
 
 ## Windows x64 engine bundles and GPU compatibility
 
-The public Windows repository ships a **complete offline bundle** under `artifacts/main/` via Git LFS: all model weights, ONNX/Scripted/Safetensors files, avatars/backgrounds, the normalizer, and **seven TensorRT engines**. No HuggingFace download or token is required for the standard run. Setup and offline commands are in [WINDOWS_INSTALL.md](WINDOWS_INSTALL.md).
+The public Windows repository ships a **complete offline bundle** under `artifacts/main/` via Git LFS: all model weights, ONNX/Scripted/Safetensors files, avatars/backgrounds, the normalizer, and **seven active TensorRT engines plus the FP32 fallback decoder**. No HuggingFace download or token is required for the standard run. Setup and offline commands are in [WINDOWS_INSTALL.md](WINDOWS_INSTALL.md).
 
 ### Standard bundle: sm86 (RTX 30 / RTX 3080)
 
-The **default and currently active engine bundle** is `artifacts/main/`. Its seven `.engine` files were built and verified on the **RTX 3080 (sm86)** with TensorRT 10.16.1.11 / CUDA 13.5. These are the engines used by the standard workflow and by the reference Windows render measurements; this bundle is kept and is not replaced by a compatibility build.
+The **default and currently active engine bundle** is `artifacts/main/`. Its seven active `.engine` files were built and verified on the **RTX 3080 (sm86)** with TensorRT 10.16.1.11 / CUDA 13.5; the all-FP32 decoder is kept as fallback. These are the engines used by the standard workflow and by the reference Windows render measurements; this bundle is kept and is not replaced by a compatibility build.
 
 - Default engines: `artifacts/main/renderer_runtime_artifacts_cc/` (decoder, warp, modnet, stitch) and `artifacts/main/speech2motion_runtime_artifacts_cc/` (AVTR-1 encode/decode, HuBERT)
 - Plugin DLL: `artifacts/main/renderer_runtime_artifacts/libgrid_sample_3d_plugin.dll`
 - The plugin DLL contains kernels for **sm86, sm89 and sm120** (RTX 30, RTX 40, RTX 50). The plugin alone does not make the TensorRT engines portable: the `.engine` plans are tied to their build architecture and TensorRT version.
-- The **decoder is deliberately FP32** (`decoder_b5_fp32.engine`): the FP16 decoder build triggered `CUDA error 720` with TensorRT 10.16/CUDA 13.5 on Windows. All other engines are FP16. This FP32 decoder is the validated standard build.
+- The **default decoder is mixed precision** (`decoder_b5_fp16_pinned.engine`): 16 InstanceNormalization layers and their outputs are pinned to FP32, all other decoder layers stay FP16. An all-FP16 decoder triggered `CUDA error 720` with TensorRT 10.16/CUDA 13.5 on Windows; pinning the norms avoids that failure. The all-FP32 `decoder_b5_fp32.engine` remains as fallback (change the `decoder` entry in `src/avtr1_renderer/artifact_configs/v1.py`). All other active engines are FP16.
 
 ### Optional additional bundle: AMPERE_PLUS (for RTX 30/40/50)
 
@@ -50,7 +50,8 @@ An **additional, optional** engine bundle is included:
 
 ```text
 artifacts-ampere-plus/main/renderer_runtime_artifacts_cc/
-  decoder_b5_fp32.engine
+  decoder_b5_fp16_pinned.engine
+  decoder_b5_fp32.engine          # fallback
   warp_network_b5_fp16.engine
   modnet_b5_fp16.engine
   stitch_network_b5_fp16.engine
@@ -60,7 +61,7 @@ artifacts-ampere-plus/main/speech2motion_runtime_artifacts_cc/
   hubert_lbs_fp16.engine
 ```
 
-These seven engines are built on the RTX 3080 with **`hardware_compatibility_level = AMPERE_PLUS`**. The intention is one optional bundle that can run on Ampere (RTX 30), Ada (RTX 40) and Blackwell (RTX 50), subject to actual tests on those GPUs. **Only the seven `.engine` files are duplicated**; model weights, ONNX/Safetensors, avatars, backgrounds, normalizer and plugin DLL stay in the shared `artifacts/main/` bundle.
+These eight engines (seven active plus the FP32 fallback decoder) are built on the RTX 3080 with **`hardware_compatibility_level = AMPERE_PLUS`**. The intention is one optional bundle that can run on Ampere (RTX 30), Ada (RTX 40) and Blackwell (RTX 50), subject to actual tests on those GPUs. **Only the eight `.engine` files are duplicated**; model weights, ONNX/Safetensors, avatars, backgrounds, normalizer and plugin DLL stay in the shared `artifacts/main/` bundle.
 
 The AMPERE_PLUS bundle is an **add-on, not a replacement** for the sm86 standard engines. It is optional; sm86 remains the default. Select it explicitly before starting Python:
 

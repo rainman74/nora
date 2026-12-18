@@ -40,7 +40,7 @@ $target = Join-Path $root 'server\avtr-1-win'
 $sharedPython = Join-Path $root 'venv\Scripts\python.exe'
 $engineRoot = Join-Path $target 'artifacts\main'
 $engines = @(
-    (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\decoder_b5_fp32.engine'),
+    (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\decoder_b5_fp16_pinned.engine'),
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\warp_network_b5_fp16.engine'),
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\modnet_b5_fp16.engine'),
     (Join-Path $engineRoot 'renderer_runtime_artifacts_cc\stitch_network_b5_fp16.engine'),

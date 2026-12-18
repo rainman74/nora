@@ -21,7 +21,7 @@ set "AVTR1_WIN_RC=0"
 for /f "delims=" %%P in ('powershell -NoProfile -Command "try { (Get-Content -Raw -Encoding UTF8 '%NORA_ROOT%\config\nora.json' | ConvertFrom-Json).video.engine.profile } catch { 'avtr1-win' }"') do set "AVTR_PROFILE=%%P"
 if /i "%AVTR_PROFILE%"=="avtr1" goto :try_avtr1_wsl
 if /i not "%AVTR_PROFILE%"=="avtr1-win" goto :no_avtr1
-if not exist "%NORA_ROOT%\server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine" goto :try_avtr1_wsl
+if not exist "%NORA_ROOT%\server\avtr-1-win\artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp16_pinned.engine" goto :try_avtr1_wsl
 :start_avtr1_win
 if not exist "%NORA_ROOT%\venv\Scripts\python.exe" goto :no_avtr1
 if not exist "%NORA_ROOT%\server\avtr1_bridge\server.py" goto :no_avtr1

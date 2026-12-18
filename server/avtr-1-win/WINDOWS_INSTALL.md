@@ -5,9 +5,10 @@ with the complete runtime bundle needed for an offline render:
 
 - all model weights, ONNX/Scripted/Safetensors files and avatar/background
   assets under `artifacts/main/`
-- all seven Windows TensorRT engines under
+- all seven active Windows TensorRT engines under
   `artifacts/main/renderer_runtime_artifacts_cc/` and
-  `artifacts/main/speech2motion_runtime_artifacts_cc/`
+  `artifacts/main/speech2motion_runtime_artifacts_cc/`, plus the FP32 fallback
+  decoder `decoder_b5_fp32.engine`
 - the native grid-sample TensorRT plugin DLL under
   `artifacts/main/renderer_runtime_artifacts/libgrid_sample_3d_plugin.dll`
   (source and Windows build files in `third_party/grid-sample3d-trt-plugin/`)
@@ -54,7 +55,7 @@ no `AVTR1_LOCAL_STORAGE` variable is needed. If you set it, point it at a parent
 directory whose child is `main` containing the same layout.
 
 The shipped default uses the sm86 engines. An optional AMPERE_PLUS engine
-bundle is included under `artifacts-ampere-plus/main/` (only the seven engine
+bundle is included under `artifacts-ampere-plus/main/` (only the eight engine
 files are duplicated). Select it before starting Python with
 `$env:AVTR1_ENGINE_BUNDLE = "ampere-plus"` or point `AVTR1_ENGINE_DIR` at the
 bundle root. Without that setting the sm86 engines are used. AMPERE_PLUS was
@@ -72,10 +73,16 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install --no-deps -e .
 ```
 
-The shipped standard decoder engine is **FP32** (`decoder_b5_fp32.engine`);
-the FP16 decoder build caused `CUDA error 720` with TensorRT 10.16/CUDA 13.5
-on Windows. All other standard engines are FP16. Builds and tests are expected
-to run with the CUDA/TensorRT versions above.
+The shipped default decoder is **mixed precision**
+(`decoder_b5_fp16_pinned.engine`): its 16 InstanceNormalization layers and
+their outputs are pinned to FP32, while all other decoder layers remain FP16.
+An all-FP16 decoder caused `CUDA error 720` in `__myl_Inor` with TensorRT
+10.16/CUDA 13.5 on Windows; the pinned build avoids that failure and is about
+1.7× faster than the FP32 decoder. The original all-FP32
+`decoder_b5_fp32.engine` remains next to it as a fallback; revert the decoder
+mapping in `src/avtr1_renderer/artifact_configs/v1.py` to use it. All other
+active standard engines are FP16. Builds and tests are expected to run with
+the CUDA/TensorRT versions above.
 
 Verify that the included artifacts load (this must print `PIPELINE_LOAD_OK`):
 
@@ -89,8 +96,9 @@ Verify that the included artifacts load (this must print `PIPELINE_LOAD_OK`):
 .venv\Scripts\python.exe scripts\generate_offline.py --speech example\speaker_1.ogg --avatar maria --bg plain_white --out out\maria.mp4
 ```
 
-The script uses the included models, all seven TensorRT engines and the
-included plugin DLL. It does not download weights.
+The script uses the included models, all seven active TensorRT engines (plus
+the FP32 fallback decoder) and the included plugin DLL. It does not download
+weights.
 
 ## Rebuild (optional)
 
@@ -107,5 +115,10 @@ included engines.
   `scripts\build_renderer_engines.py`, `scripts\build_avtr1_engines.py`,
   `scripts\build_hubert_engine.py`. Do not copy Linux `.engine` or `.so` files
   into this repository.
+- To rebuild the default mixed-precision decoder without touching FP32:
+  `python scripts\build_renderer_engines.py decoder --pin-decoder-norms-fp32 --out-dir artifacts\main\renderer_runtime_artifacts_cc`
+  (or `--ampere-plus` into the corresponding bundle directory). The builder
+  writes `decoder_b5_fp16_pinned.engine`; the default mapping already points
+  to it.
 - After a rebuild, put the new engines/plugin DLL into `artifacts/main/` and
   commit them with Git LFS.

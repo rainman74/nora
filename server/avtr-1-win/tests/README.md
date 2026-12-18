@@ -10,7 +10,7 @@ the Windows dependencies listed in `WINDOWS_INSTALL.md`.
 
 | Script | Purpose |
 |---|---|
-| `test_pipeline_load.py` | verifies all seven bundled engines exist and loads the full native Windows pipeline with `maria` |
+| `test_pipeline_load.py` | verifies all seven active bundled engines exist and loads the full native Windows pipeline with `maria` |
 | `test_offline_render.py` | runs one complete `generate_offline` render with `example/speaker_1.ogg`, `maria` and `plain_white`; checks the MP4 and prints `ffprobe` info when available |
 | `avtr1_warm_render_test.py` | loads the bundled pipeline once and renders several jobs to measure warm performance |
 | `avtr1_reference_900x636_test.py` | renders the bundled 900×636 browser reference at native size without crop |

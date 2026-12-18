@@ -12,11 +12,11 @@ The main documents are this **README** (operation, configuration, layout) and
 ## Starting
 
 ```bat
-scripts\start_all.cmd   # starts worker, server and the installed AVTR-1 bridge
+scripts\start_all.cmd   # starts server, Piper and the AVTR-1 bridge selected by the config
 scripts\stop_all.cmd    # stops everything, including both AVTR-1 bridges
 ```
 
-`start_all.cmd` starts the native `avtr1-win` bridge (port 8799) when the native runtime is installed; only if it is absent does it fall back to the legacy WSL bridge `avtr1` (port 8798). `stop_all.cmd` stops worker, server and bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
+`start_all.cmd` reads `video.engine.profile`: `avtr1-win` starts the native bridge (port 8799), `avtr1` starts the WSL bridge (port 8798). If the selected native runtime is absent, it falls back to WSL. Both AVTR profiles have `prewarm: true`; the browser warms the selected bridge at page load. `stop_all.cmd` stops workers, server and both bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
 
 First installation:
 
@@ -146,7 +146,7 @@ The following parts must additionally be present for video:
 |---|---|
 | `venv\`, `python\` and certificates | `scripts\install_env.cmd` (idempotent) |
 | `models\sadtalker` | **not in the repository** by default; `scripts\install_models.cmd` downloads the missing SadTalker tree from `scripts\model_sources.json`. Only needed if SadTalker is used. |
-| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven engines, plugin DLL). No HuggingFace token or clone is needed. |
+| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven active engines plus the FP32 fallback decoder, plugin DLL). No HuggingFace token or clone is needed. |
 | `ffmpeg.exe` in `PATH` | FFmpeg is used for video encoding and Whisper audio preparation. A build with CUDA/NVENC support is recommended; without it the final encode falls back to `libx264`. |
 | Enhancer/TRT models (`gpen`, `gfpgan`, `codeformer`, `restoreformer`, `hdtr`, `trt`, `torch`) | **from the repository via Git LFS**; `models\trt` can alternatively be rebuilt with `scripts\install_models.cmd --trt-only`. |
 | `models\voices` for TTS | **from the repository via Git LFS** (`models\voices\*.onnx` and `.onnx.json`). |
@@ -491,9 +491,11 @@ runs in the shared Nora venv via the Windows bridge on port 8799
 (`AMPERE_PLUS` is optional for RTX 40/50). The WSL profile `avtr1` remains
 unchanged on port 8798 with its Pixi environment and source under
 `server\avtr-1`; it is not started when the native installation exists.
-`scripts\start_all.cmd` starts exactly one AVTR-1 bridge (native `avtr1-win` preferred; WSL fallback only when native is not installed), and `scripts\stop_all.cmd` stops it. Like SadTalker the active engine is
+`scripts\start_all.cmd` starts exactly one AVTR-1 bridge selected by `video.engine.profile` (native `avtr1-win` by default; WSL `avtr1` when selected), and `scripts\stop_all.cmd` stops it. Like SadTalker the active engine is
 activated with the Video button; while video mode is active Wav2Lip/HDTR stays
 off and the second click turns video mode off again.
+
+The native default decoder is mixed precision (`decoder_b5_fp16_pinned.engine`): its InstanceNormalization layers are pinned to FP32 while the rest of the decoder runs in FP16; the all-FP32 `decoder_b5_fp32.engine` remains as fallback. WSL keeps its all-FP16 engine bundle and runs faststart ffmpeg inside its Linux pixi environment. See the [AVTR-1 installation guide](AVTR1_INSTALL.md) for the measured comparison.
 
 ## LAN / Internet access / certificates
 

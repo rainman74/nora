@@ -150,7 +150,9 @@ operation and configuration, and `licenses/README.md` for licensing.
   `venv-avtr1-win` is only a documented fallback. WSL `avtr1` keeps its Pixi
   environment. Full 60.2 s 1280Ã—720 render on the RTX 3080: sm86 95.6 s wall
   (92.1 s test), AMPERE_PLUS 131.3 s; 900Ã—636 warm native bridge render (7.7 s
-  audio, 195 frames): 10.6 s (266 ms/chunk). VRAM peak in WSL reference
+  audio, 195 frames, pre-mixed FP32 era): 10.6 s (266 ms/chunk). After Build 314's
+  mixed-precision decoder, a native 900×740 / 5 s WAV / 125-frame render takes
+  4.12 s (158.2 ms/chunk). VRAM peak in WSL reference
   ~5.6 GB.
 - Idempotent installer: `scripts\install_env.cmd` / `install_env.ps1`. It
   restores CPython, `venv`, CUDA DLLs, `sitecustomize.py`, the TensorRT builder
@@ -230,8 +232,9 @@ operation and configuration, and `licenses/README.md` for licensing.
   `models\whisper\whisper-large-v3-turbo`,
   `models\whisper\ggml-large-v3-turbo-q5_0.bin`,
   `models\whisper\ggml-silero-v6.2.0.bin`, `models\avtr-1`,
-  `server\avtr-1` and `server\avtr-1-win` (source, models, seven sm86
-  engines, optional seven AMPERE_PLUS engines, Windows plugin DLL).
+  `server\avtr-1` and `server\avtr-1-win` (source, models, seven active sm86
+  engines plus the FP32 fallback decoder, optional eight AMPERE_PLUS engine
+  files, Windows plugin DLL).
 - **Not in the repository:** `models\sadtalker`,
   generated AVTR runtime caches
   (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
@@ -278,7 +281,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **AVTR-1 (native active, WSL fallback):** the native Windows port lives in
   `server\avtr-1-win`; models/engines are under its `artifacts/main` and
   `artifacts-ampere-plus/main` (also mirrored for WSL under `models\avtr-1`).
-  Source, model bundle, plugin DLL and all seven engines are part of Nora's
+  Source, model bundle, plugin DLL, seven active engines plus the FP32 fallback decoder are part of Nora's
   Git LFS repository. The native bridge uses the shared venv, port 8799 and
   defaults to sm86 (`AVTR1_ENGINE_BUNDLE=sm86`); AMPERE_PLUS remains an
   optional bundle for RTX 40/50. No HuggingFace token or engine rebuild is
@@ -306,7 +309,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 
 ## Open topics
 
-1. **AVTR-1 Windows native (`avtr1-win`):** integrated as Build 293: active native profile on port 8799, shared Nora venv, sm86 bundle, WSL fallback retained, exclusive bridge start. Bundled source/models/engines + helpers are committed. Open: native 900Ã—636 warm render is ~10.6 s / 266 ms per chunk versus WSL reference ~6.1â€“7.1 s / 152â€“174 ms (remaining gap likely FP32 decoder vs WSL FP16 and TRT 10.16/CUDA13 vs 10.11/CUDA12); AMPERE_PLUS tested on RTX 3080 only, RTX 40/50 still need hardware validation. Fixed 1280Ã—720 full render on RTX 3080: 92.1 s test / 95.6 s wall (sm86) with 0 CUDA-720 errors; 640Ã—240 native output confirmed but per-chunk cost is nearly resolution-independent.
+1. **AVTR-1 Windows native (`avtr1-win`):** integrated as Build 293 and mixed-precision decoder default since Build 314: active native profile on port 8799, shared Nora venv, sm86 bundle (plus FP32 decoder fallback), WSL fallback retained, exclusive bridge start. The earlier native warm gap is resolved: 900×740 / 5 s WAV is 158.2 ms/chunk native (mixed) versus 151.4 ms/chunk WSL, compared with 273.2 ms with the FP32 decoder. Open: AMPERE_PLUS mixed decoder was built but only the RTX 3080 was tested; RTX 40/50 hardware validation is still pending. The pre-mixed FP32 1280Ã—720 full render was 92.1 s test / 95.6 s wall (sm86) with 0 CUDA-720 errors; a full-length mixed-precision endurance test is still recommended.
 2. **STT:** Groq's daily 429 limit remains a recurring trigger for the local
    fallback. The local fallback is covered by VAD (`stt.vad: true`) and the
    marker-based guard. Open: a no-speech check for Groq (e.g. `verbose_json` /

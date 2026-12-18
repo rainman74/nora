@@ -11,7 +11,7 @@ from avtr1_renderer.pipeline import Pipeline  # noqa: E402
 engines = [
     ROOT / "artifacts/main/renderer_runtime_artifacts_cc" / name
     for name in (
-        "decoder_b5_fp32.engine",
+        "decoder_b5_fp16_pinned.engine",
         "warp_network_b5_fp16.engine",
         "modnet_b5_fp16.engine",
         "stitch_network_b5_fp16.engine",

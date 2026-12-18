@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $fakeNora 'server\avtr-1-wi
 Set-Content -Encoding utf8 -LiteralPath (Join-Path $fakeNora 'server\avtr-1-win\src\avtr1_renderer\pipeline.py') -Value '# isolated fake marker'
 
 $runtimeFiles = @(
-    'artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp32.engine',
+    'artifacts\main\renderer_runtime_artifacts_cc\decoder_b5_fp16_pinned.engine',
     'artifacts\main\renderer_runtime_artifacts_cc\warp_network_b5_fp16.engine',
     'artifacts\main\renderer_runtime_artifacts_cc\modnet_b5_fp16.engine',
     'artifacts\main\renderer_runtime_artifacts_cc\stitch_network_b5_fp16.engine',
