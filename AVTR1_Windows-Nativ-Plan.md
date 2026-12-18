@@ -121,44 +121,40 @@ Das neue venv wird mit der vorhandenen CPython-3.12.15-Basis erstellt. Die AVTR-
 
 Die Renderer-Warp-Engine benötigt `libgrid_sample_3d_plugin.so` aus <https://github.com/SeanWangJS/grid-sample3d-trt-plugin> (Apache-2.0). Das Binary ist Linux-x64/CUDA 12/TensorRT 10.
 
-**Variante A – zuerst ohne Plugin (schneller Proof-of-Concept):**
-
-- Nur die zwingenden AVTR-1-Encode/Decode-TRT-Engines bauen.
-- Renderer-Fallback von `pipeline.py` nutzen: fehlt die Warp-TRT-Engine, wird das Warp-Netz per ONNX Runtime ausgeführt.
-- Decoder/ModNet/Stitch/HuBERT können optional bereits als TRT-Engines gebaut werden, sofern sie kein Plugin benötigen.
-- Messen, ob Latenz/Quality akzeptabel sind. Qualität bleibt gleich; nur Laufzeit kann sich ändern.
-
-**Variante B – volle TRT-Leistung mit Plugin-DLL:**
+**Verbindliche Leistungsanforderung: Die Windows-Plugin-DLL und die native Warp-TensorRT-Engine sind ein MUSS.** Es gibt im Zielzustand keinen ONNX-Runtime-Warp. Der ONNX-Fallback darf höchstens zur Fehlersuche dienen und ist kein Abnahmepfad.
 
 - Apache-2.0-Quellcode des Plugins herunterladen und als Windows-x64-DLL bauen.
-- Benötigt einmalig Visual Studio Build Tools (MSVC), CMake und CUDA-12.9-`nvcc` (vorhandenes Toolkit `v12.9`; aktuell ist `cl` nicht auf PATH, VS Build Tools müssten installiert werden).
+- Die benötigten Build-Werkzeuge sind bereits installiert: **Visual Studio Community 2026** bzw. die Visual Studio Build Tools 2022/2026 (MSVC x64) unter `C:\Program Files\Microsoft Visual Studio\18\Community` bzw. `C:\Program Files (x86)\Microsoft Visual Studio\...`. `cl` ist nur nicht auf dem normalen PATH; für den Plugin-Build wird eine Developer-Umgebung (`VsDevCmd.bat`/`vcvarsall.bat x64`) oder der passende Visual-Studio-CMake-Generator verwendet.
+- Ebenfalls vorhanden: CMake (`D:\Apps\CMake\bin\cmake.exe`) und CUDA-12.9 (`C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.9`); `nvcc` muss für den Build ggf. explizit aus diesem Toolkit genommen werden, da auf PATH derzeit CUDA 13.5 zeigt. Es muss also **nichts zusätzlich installiert werden** – nur die Build-Umgebung korrekt gewählt werden.
 - Plugin gegen dieselbe TensorRT-Version und CUDA-Version bauen, die später die Engines erzeugt/lädt.
 - In `avtr-1-win` anpassen:
   - Artifact-/Pfaddefinition von `.so` auf `.dll`,
   - `ctypes`/`trt.init_libnvinfer_plugins`-Pfad,
-  - Build-Skript `build_renderer_engines.py`/`build_engines.py` für Windows-Plugin und optionales Überspringen des Warp-Builds.
+  - Build-Skript `build_renderer_engines.py`/`build_engines.py` muss den Windows-Plugin-Build und den Warp-TRT-Build **zwingend** ausführen; ein fehlendes Plugin ist ein harter Fehler, kein optionaler Skip.
 - Plugin-Unit-Test: DLL per `ctypes` laden, Creator registrieren, Warp-Engine bauen und deserialisieren.
-
+- Warp-Engine muss nach dem Bau im echten AVTR-1-Pipeline-Load geladen werden; der Laufzeitpfad `find_engine_or_onnx("warp_network", ...)` muss im Erfolgsfall die `.engine` verwenden, nicht ONNX.
+- **Abnahmekriterium:** `warp_network_b5_fp16.engine` existiert, wird mit dem Windows-Plugin geladen und der Warm-Render erreicht das Leistungsziel (siehe Abschnitt 4).
 **Engine-Regel:** Bestehende WSL-`.engine`-Dateien nicht nach Windows kopieren. Sie sind an Linux/CUDA/TensorRT-ABI und das Linux-Plugin gebunden. Auf Windows neu bauen mit genau der späteren TensorRT-Version.
 
 ### AP4 – Engines auf Windows bauen
 
 Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter `AVTR1_LOCAL_STORAGE`).
 
-| Engine | Pflicht für AVTR-1? | Plugin nötig? |
+| Engine | Pflicht im Zielzustand? | Plugin nötig? |
 |---|---:|---:|
-| `avtr1_encode_fp16.engine` | ja | nein |
-| `avtr1_decode_fp16.engine` | ja | nein |
-| `decoder_b5_fp16.engine` | TRT optional; sonst ONNX | nein |
-| `modnet_b5_fp16.engine` | TRT optional; sonst ONNX | nein |
-| `stitch_network_b5_fp16.engine` | TRT optional; sonst ONNX | nein |
-| `hubert_lbs_fp16.engine` | TRT optional; sonst ONNX | nein |
-| `warp_network_b5_fp16.engine` | TRT optional; sonst ONNX | ja |
+| `avtr1_encode_fp16.engine` | ja (Pflicht) | nein |
+| `avtr1_decode_fp16.engine` | ja (Pflicht) | nein |
+| `decoder_b5_fp16.engine` | ja (Pflicht) | nein |
+| `modnet_b5_fp16.engine` | ja (Pflicht) | nein |
+| `stitch_network_b5_fp16.engine` | ja (Pflicht) | nein |
+| `hubert_lbs_fp16.engine` | ja (Pflicht) | nein |
+| `warp_network_b5_fp16.engine` | ja (Pflicht) | ja (Windows-Plugin-DLL) |
 
-- `avtr1_encode`/`avtr1_decode` sind Pflicht; AVTR-1 hat keinen ONNX-Fallback.
+- **Alle sieben TensorRT-Engines sind Pflicht.** Für maximale Leistung wird ausschließlich der TRT-Pfad abgenommen; ONNX Runtime bleibt nur Diagnose-/Notfallpfad für die Fehlersuche und ist kein akzeptierter Produktivbetrieb.
+- `avtr1_encode`/`avtr1_decode` sind ohnehin zwingend; AVTR-1 hat keinen ONNX-Fallback.
 - Modellgewichte/ONNX/Safetensors können aus dem HF-Cache bzw. den vorhandenen Modellen genutzt bzw. neu geladen werden; die Windows-Engines entstehen ausschließlich lokal.
-- Build-Skripte so anpassen, dass `build_renderer_engines.py` einzelne Engines bauen kann und `build_engines.py` mit/ohne Warp-Plugin funktioniert.
-- Nach jedem Build alle Dateien auf Größe und Pipeline-Ladbarkeit prüfen (wie im AVTR-1-WSL-Installer).
+- Build-Skripte so anpassen, dass `build_renderer_engines.py` alle erforderlichen Engines inklusive Warp-TRT und `build_engines.py` die vollständige Pipeline baut; fehlende Engine-Dateien oder ein fehlendes Plugin müssen den Build mit Fehler beenden.
+- Nach jedem Build alle sieben Dateien auf Größe und den kompletten `Pipeline.from_artifacts`-Load prüfen; Warp muss als TRT-Engine geladen werden.
 
 ### AP5 – Bridge native machen
 
@@ -179,7 +175,7 @@ Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter 
   - `venv-avtr1` anlegen/aktualisieren,
   - `avtr-1-win` klonen/aktualisieren, Abhängigkeiten installieren,
   - Modelle nach `models\avtr-1-win` laden,
-  - Engines bauen (Plugin nur wenn verfügbar/gewünscht),
+  - Plugin-DLL und alle sieben TensorRT-Engines bauen (Plugin/Warp-TRT zwingend; Abbruch bei Fehler),
   - keine WSL2-/Ubuntu-Voraussetzung mehr im nativen Pfad; MSVC/CMake nur für den Plugin-Build,
   - `--dry-run`/`--help` bleiben erhalten,
   - Idempotenz: vorhandene venv/Modelle/Engines werden nicht unnötig neu gebaut.
@@ -193,8 +189,8 @@ Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter 
 ### Teststufen
 
 1. **Import-/Versionscheck:** venv, Torch-CUDA, TensorRT/CUDA-12, ONNX Runtime CUDA Provider.
-2. **Plugin-Test (falls Variante B):** DLL laden, Warp-Engine bauen/deserialisieren, ein Warp-Inferenzvergleich gegen ONNX.
-3. **Engine-Test:** alle sieben Engine-Dateien nicht leer; `Pipeline.from_artifacts` lädt ohne Fehler.
+2. **Plugin-/Warp-Test (Pflicht):** DLL laden, Creator registrieren, Warp-Engine bauen/deserialisieren, Warp-Inferenz gegen ONNX-Referenz vergleichen und sicherstellen, dass die Pipeline die Warp-TRT-Engine nutzt.
+3. **Engine-Test (Pflicht):** alle sieben Engine-Dateien nicht leer; `Pipeline.from_artifacts` lädt die vollständige TRT-Pipeline ohne Fehler; Warp-TRT wird nicht durch ONNX ersetzt.
 4. **Offline-Render:** `generate_offline` mit `maria`/`plain_white`, vorhandenes Test-Audio; Dauer/VRAM messen.
 5. **Referenztest:** `tests\avtr1_reference_900x636_test.py` mit der 900×636-Referenz; Ausgabe nativ 900×636 ohne Verzerrung/Background-Verlust.
 6. **Bridge-Test:** `/health`, `/generate`, `/progress`; Job inkl. Fortschritt bis 100 %.
@@ -222,10 +218,10 @@ Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter 
 
 | Risiko | Wirkung | Gegenmaßnahme |
 |---|---|---|
-| Windows-Plugin-DLL baut mit MSVC/TensorRT 10 nicht sofort | kein Warp-TRT | Variante A (ONNX-Warp) als Fallback; Plugin als separates Arbeitspaket |
+| Windows-Plugin-DLL baut mit MSVC/TensorRT 10 nicht sofort | kein akzeptierter Full-Speed-Betrieb | zuerst mit Developer-Umgebung/richtigem Generator und TensorRT/CUDA-Matching debuggen; ONNX-Warp ist nur Diagnose; WSL-Fallback bis dahin behalten |
 | TensorRT-Versionen/CUDA-13/12 mischen sich | Ladefehler, cuDNN-Konflikte | separates venv/Prozess; explizite DLL-Suche; keine Kopien aus Hauptvenv |
 | Linux-Engines werden versehentlich kopiert | Deserialisierungsfehler | getrennter `models\avtr-1-win`-Speicher; nur Windows-Neubau zulassen |
-| Windows-Renderer ist langsamer (v. a. Warp-ONNX) | UX-Regression | Benchmark nach PoC; Plugin-DLL priorisieren, falls nötig |
+| Windows-Renderer bleibt hinter WSL zurück | UX-Regression | Plugin-DLL und alle sieben TRT-Engines vor Abnahme messen; Warm-Render-Ziel definieren; keine ONNX-Abnahme |
 | Upstream-Abweichung | Updates schwer integrierbar | `avtr-1-win` als klar dokumentierter Fork; kleine Patches; regelmäßiger Abgleich mit `avtr-1-custom` |
 | GPU-Speicher / parallele Jobs | OOM | Bridges bleiben single-job; Peak messen; andere GPU-Jobs nicht während AVTR-1-Rendering starten |
 | Lizenz-/Third-Party-Pflichten | rechtlich | bestehende AVTR-1-/Apache-2.0-Hinweise mitnehmen, Plugin-Herkunft dokumentieren |
@@ -238,14 +234,14 @@ Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter 
 | Phase | Inhalt | Grober Aufwand | Abbruch-/Weiterpunkt |
 |---|---|---:|---|
 | 0 | `avtr-1-win` aus `avtr-1-custom` anlegen; lokale Struktur/venv vorbereiten | 0,25 Tag | Repo + saubere Trennung von WSL |
-| 1 | Windows-venv + TensorRT/CUDA12; AVTR-1-Encode/Decode-Engines; Warp per ONNX Runtime; Offline-Render | 0,5–1 Tag | wenn kein lauffähiger Offline-Render: WSL behalten |
-| 2 | Warp-Plugin-DLL bauen, Warp-TRT-Engine, volle TRT-Pipeline | 1–2 Tage | wenn Plugin-Build scheitert: Variante A weiterverfolgen |
+| 1 | Windows-venv + TensorRT/CUDA12; **Windows-Plugin-DLL bauen und unit-testen** | 1–2 Tage | **harte Voraussetzung**: ohne Plugin-DLL kein Full-Speed-Ziel |
+| 2 | **alle sieben TRT-Engines inklusive Warp-TRT bauen**; `Pipeline.from_artifacts` und Offline-Render | 0,5–1 Tag | wenn Engine/Pipeline-Load scheitert: debuggen, nicht per ONNX abnehmen |
 | 3 | Nora-Bridge/Start/Stop/Installer/Konfiguration/Doku | 0,5–1 Tag | Start/Stop idempotent, kein WSL-Zwang |
-| 4 | Testmatrix, Messungen, Abnahme, Cutover | 0,5–1 Tag | Abnahme gegen WSL-Referenz |
+| 4 | Testmatrix, Leistungsmessungen, Abnahme, Cutover | 0,5–1 Tag | Abnahme gegen WSL-Referenz; nur Full-TRT-Pfad |
 
 **Gesamt:** grob 2–4 Tage, abhängig fast ausschließlich davon, wie reibungslos der Plugin-Build mit MSVC/TensorRT 10 gelingt.
 
-**Zuerst umsetzen:** Phase 0 + Phase 1 (ohne Plugin). Das liefert schnell Klarheit über Machbarkeit und Leistung, ohne dass Nora-Betrieb oder WSL-Fallback gefährdet werden.
+**Zuerst umsetzen:** Phase 0 + Phase 1. Die Windows-Plugin-DLL und danach die Warp-TRT-Engine sind der erste harte technische Gate; ohne sie wird die Portierung nicht als erfolgreich abgenommen. Der WSL-Fallback bleibt bis zur Abnahme erhalten, wird aber nicht als Zielarchitektur weiterentwickelt.
 
 ---
 
@@ -260,6 +256,6 @@ Zielspeicher: `models\avtr-1-win\main` (oder vergleichbarer, von WSL getrennter 
 ## 8. Offene Entscheidungen vor der Umsetzung
 
 - Wird `rainman74/avtr-1-win` öffentlich oder privat angelegt?
-- Wird zuerst Variante A (Warp per ONNX Runtime) oder direkt Variante B (Plugin-DLL) umgesetzt?
+- Mit welcher Visual-Studio-Developer-Umgebung/Generator (MSVC x64 + CUDA 12.9 + TensorRT-Version) wird die Plugin-DLL gebaut? (MUSS-Kriterium, keine ONNX-Option)
 - Soll der native AVTR-1-Installer `venv-avtr1` immer neu aufbauen oder wie bisher inkrementell ergänzen?
 - Soll das alte WSL-Installationsskript langfristig als optionaler Fallback bleiben oder nach der Abnahme entfernt werden?
