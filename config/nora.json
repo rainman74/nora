@@ -310,7 +310,7 @@
           "expression_scale": 1.0,
           "batch_size": 2,
           "still": true,
-          "prewarm": true
+          "prewarm": false
         },
         "avtr1": {
           "type": "avtr1",
