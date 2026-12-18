@@ -173,7 +173,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   access to `avaturn-live/avtr-1`. The Windows-native port is being prepared
   separately from this repository; the public repo
   <https://github.com/rainman74/avtr-1-win> exists as an initial mirror of
-  `rainman74/avtr-1-custom` (`main`, `eb1e5a8`).
+  `rainman74/avtr-1-custom` (`main`, `eb1e5a8`). Target state: the public repo
+  contains the mandatory Windows plugin DLL and all seven TensorRT engines
+  (large engine files via Git LFS) together with its own standalone Windows
+  guide; no Nora-specific setup in that repo.
 
 ## License status
 
@@ -194,12 +197,14 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## Open topics
 
 1. **AVTR-1 Windows native (`avtr1-win`):** the public initial-mirror repo
-   exists; migration is planned outside this repository. Requirements:
-   standalone public port with its own Windows guide; new Nora profile
-   `avtr1-win` (port 8799, own scripts/venv fallback/models) leaving `avtr1`
-   untouched; Windows plugin DLL and Warp TensorRT are mandatory; all seven
-   TensorRT engines; the shared Nora venv is preferred, a separate
-   `venv-avtr1-win` only as documented fallback.
+   exists; migration is planned outside this repository.
+   - **Standalone `avtr-1-win` requirements:** mandatory native Windows plugin
+     DLL and native Warp TensorRT engine; all seven TensorRT engines are
+     published in the public repo (large files via Git LFS); its own Windows
+     guide; no Nora references.
+   - **Nora integration only (not part of `avtr-1-win`):** new Nora profile
+     `avtr1-win` (port 8799, own scripts) leaving `avtr1` untouched; shared
+     Nora venv preferred, separate `venv-avtr1-win` only documented fallback.
 2. **STT:** Groq's daily 429 limit remains a recurring trigger for the local
    fallback. The local fallback is covered by VAD (`stt.vad: true`) and the
    marker-based guard. Open: a no-speech check for Groq (e.g. `verbose_json` /

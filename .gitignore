@@ -6,7 +6,6 @@ models/whisper/
 models/avtr-1/
 server/avtr-1/
 server/avtr-1-win/
-local-docs/
 
 # Certificates / keys
 .env*
