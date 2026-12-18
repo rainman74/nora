@@ -41,6 +41,7 @@
     return VISION_INTENT_RE.test(String(text || ""));
   }
   let videoCleanupTimer = 0;
+  let videoTurnSeq = 0;
   const els = {
     dot: document.getElementById("statusDot"),
     metrics: document.getElementById("metrics"),
@@ -777,6 +778,9 @@
 
   function startVideoTurn(text, image = null) {
     if (!text) return;
+    const turnSeq = ++videoTurnSeq;
+    const currentTurn = () => turnSeq === videoTurnSeq;
+    if (STATE.videoPlaying) stopVideoPlayback();
     STATE.thinkingPercent = 0;
     showThinking(true, progressMode("video"));
     setDot("busy");
@@ -801,13 +805,16 @@
       body: JSON.stringify(body)
     }).then((r) => r.json()).then(({ job, error }) => {
       if (error || !job) throw new Error(error || "kein Auftrag");
+      if (!currentTurn()) return;
       const poll = async () => {
+        if (!currentTurn()) return;
         let s;
         try {
           const res = await fetch("/api/video/" + job);
           if (res.status === 404) throw new Error("Auftrag verloren");
           s = await res.json();
         } catch (e) {
+          if (!currentTurn()) return;
           showThinking(false);
           setDot("err");
           caption("");
@@ -815,6 +822,7 @@
           log("Das Rendering wurde unterbrochen (Server neu gestartet oder Verbindung weg). Bitte noch einmal senden.", "Fehler:");
           return;
         }
+        if (!currentTurn()) return;
         if (s.status === "done") {
           playVideo(s.video, s.reply);
           health();
@@ -833,11 +841,12 @@
         const secs = Math.round((performance.now() - started) / 1000);
         caption(`${avatarName()} rendert ein Video … ${secs} s`, true);
         health();
-        setTimeout(poll, 1500);
+        setTimeout(() => { if (currentTurn()) poll(); }, 1500);
       };
       setTimeout(poll, 1500);
       health();
     }).catch((e) => {
+      if (!currentTurn()) return;
       showThinking(false);
       setDot("err");
       caption("");
@@ -1430,7 +1439,7 @@
         const d = await r.json();
         if (d.text) {
           log(d.text, "Du:");
-          startVideoTurn(d.text, image && visionIntent(d.text) ? image : null);
+          startVideoTurn(d.text, image);
         }
       } catch (e) {
         log(e.message, "Fehler:");
@@ -1584,7 +1593,7 @@
     if (!text) return;
     ensureAudio();
     els.input.value = "";
-    const image = visionIntent(text) ? captureVisionFrame() : null;
+    const image = STATE.visionOn ? captureVisionFrame() : null;
     const sendButton = els.form.querySelector("button.send");
     if (sendButton) {
       sendButton.classList.add("flash");

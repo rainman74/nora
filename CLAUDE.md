@@ -19,7 +19,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   enhancer/encoder. Video jobs and intermediates are under `videos/` (outside
   the cleaned logs).
 - **Vision:** the eye is a toggle. While enabled, a fresh webcam image is sent to
-  the LLM as a data URL on every turn.
+  the LLM as a data URL on every turn; there is no keyword/intent gate on the
+  client or server (the prompt still tells the LLM to use it only when the
+  question relates and never invent details). A future text turn waits for its
+  own video job: stale video poll loops are invalidated by a turn sequence.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local fallback
   configured via `stt.whisper_server_port: 8796`,
@@ -247,8 +250,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 300** (`server\app.py`, `web\index.html`), tag
-  `build-300`; build changes bump both files.
+- Current build: **Build 301** (`server\app.py`, `web\index.html`), tag
+  `build-301`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

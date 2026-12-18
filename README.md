@@ -518,6 +518,10 @@ has no login; port forwarding exposes the app (including LLM keys and video
 rendering) to anyone who can reach it — WireGuard VPN in the FRITZ!Box is safer
 for single-user access.
 
+## Vision
+
+With the eye toggle on, Nora captures a fresh webcam frame at speech onset (or when text is sent) and attaches it to the turn. There is no keyword list deciding whether the image is sent: the prompt tells the LLM to use the attached image only when the question refers to it, and never to invent details. With Vision off, no frame is captured or sent.
+
 ## Configuration (`config\nora.json`)
 
 | Key | Meaning |

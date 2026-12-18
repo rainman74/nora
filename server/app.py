@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 300
+BUILD = 301
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2547,7 +2547,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                                  "turn": turn_id})
                 return
             image = None
-            if image_raw and wants_vision(user_text):
+            if image_raw:
                 try:
                     image = _vision_image(image_raw)[0]
                 except Exception as exc:  # noqa: BLE001
@@ -2655,7 +2655,7 @@ async def ws_endpoint(ws: WebSocket) -> None:
                                      "turn": state["turn_id"]})
                     continue
                 image_data = None
-                if msg.get("image") and wants_vision(user_text):
+                if msg.get("image"):
                     try:
                         image_data = _vision_image(msg.get("image"))[0]
                     except Exception as exc:  # noqa: BLE001
