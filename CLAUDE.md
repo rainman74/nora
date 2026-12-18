@@ -128,6 +128,12 @@ operation and configuration, and `licenses/README.md` for licensing.
   vision frame is captured on the first spoken block of that tap-started take
   (not tied to `!speechStarted`) so the current image is attached; stale
   `visionFrameAtSpeech` is cleared at video start/end and on discard.
+- **Video mic guard recovery (Build 315):** `videoPlaying` is cleared by
+  `onended`, `onerror`, pause-after-play and a duration watchdog, so a missed
+  ended event or backgrounded mobile browser cannot leave the microphone
+  latched off. The mic block handler also self-heals if the video is already
+  ended/paused. While a video is actively playing, speech is still ignored by
+  design; tap the mic to interrupt, or wait for the video to end.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -330,8 +336,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 314** (`server\app.py`, `web\index.html`), tag
-  `build-314`; build changes bump both files.
+- Current build: **Build 315** (`server\app.py`, `web\index.html`), tag
+  `build-315`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

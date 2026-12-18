@@ -41,6 +41,7 @@
     return VISION_INTENT_RE.test(String(text || ""));
   }
   let videoCleanupTimer = 0;
+  let videoGuardTimer = 0;
   let videoTurnSeq = 0;
   const els = {
     dot: document.getElementById("statusDot"),
@@ -879,10 +880,16 @@
       clearTimeout(videoCleanupTimer);
       videoCleanupTimer = 0;
     }
+    if (videoGuardTimer) {
+      clearTimeout(videoGuardTimer);
+      videoGuardTimer = 0;
+    }
     const fadeMs = VIDEO_CROSSFADE ? VIDEO_CROSSFADE_MS : 0;
     els.video.style.setProperty("--video-crossfade", fadeMs + "ms");
     els.video.classList.remove("on");
     els.video.onended = null;
+    els.video.onerror = null;
+    els.video.onpause = null;
     els.video.onloadeddata = null;
     els.video.src = url + "?t=" + Date.now();
     els.video.load();
@@ -898,30 +905,66 @@
     };
     if (els.video.readyState >= 2) reveal();
     else els.video.addEventListener("loadeddata", reveal, {once: true});
-    els.video.play().catch(() => { STATE.videoPlaying = false; });
+    els.video.onended = finishVideoPlayback;
+    els.video.onerror = finishVideoPlayback;
+    els.video.onpause = () => {
+      // Some mobile browsers pause instead of firing ended when the app is
+      // backgrounded. Once audio actually played, a pause must release the
+      // microphone guard; otherwise Nora would appear deaf forever.
+      if (STATE.videoPlaying && (els.video.ended || els.video.currentTime > 0.05)) {
+        finishVideoPlayback();
+      }
+    };
+    const armVideoGuard = () => {
+      if (videoGuardTimer) clearTimeout(videoGuardTimer);
+      const duration = Number.isFinite(els.video.duration) && els.video.duration > 0
+        ? els.video.duration : 30;
+      videoGuardTimer = setTimeout(() => {
+        const v = els.video;
+        if (!STATE.videoPlaying) return;
+        if (v.ended || v.paused || !Number.isFinite(v.duration) ||
+            v.currentTime >= v.duration - 0.1) {
+          finishVideoPlayback();
+        }
+      }, duration * 1000 + 2500);
+    };
+    els.video.addEventListener("loadedmetadata", armVideoGuard, { once: true });
+    els.video.play().then(armVideoGuard).catch(() => {
+      finishVideoPlayback();
+    });
     if (window.noraAvatar) window.noraAvatar.unfreeze();
     if (reply) {
       log(reply, `${avatarName()} (Video):`);
       caption(reply);
     }
-    els.video.onended = () => {
-      STATE.videoPlaying = false;
-      els.video.classList.remove("on");
-      // Never let the video's own tail become the start of a microphone take.
-      STATE.micRing = [];
-      STATE.micRingSamples = 0;
-      STATE.speechStarted = 0;
-      STATE.lastVoice = 0;
-      STATE.visionFrameAtSpeech = null;
-      const cleanup = () => {
-        if (els.video.classList.contains("on")) return;
-        els.video.removeAttribute("src");
-        els.video.load();
-      };
-      if (fadeMs > 0) videoCleanupTimer = setTimeout(cleanup, fadeMs + 50);
-      else cleanup();
+  }
+
+  function finishVideoPlayback() {
+    if (!STATE.videoPlaying && !els.video.classList.contains("on")) return;
+    STATE.videoPlaying = false;
+    if (videoGuardTimer) {
+      clearTimeout(videoGuardTimer);
+      videoGuardTimer = 0;
+    }
+    els.video.onended = null;
+    els.video.onerror = null;
+    els.video.onpause = null;
+    els.video.classList.remove("on");
+    // Never let the video's own tail become the start of a microphone take.
+    STATE.micRing = [];
+    STATE.micRingSamples = 0;
+    STATE.speechStarted = 0;
+    STATE.lastVoice = 0;
+    STATE.visionFrameAtSpeech = null;
+    const fadeMs = VIDEO_CROSSFADE ? VIDEO_CROSSFADE_MS : 0;
+    const cleanup = () => {
+      if (els.video.classList.contains("on")) return;
+      els.video.removeAttribute("src");
+      els.video.load();
     };
-    els.video.onerror = () => { STATE.videoPlaying = false; };
+    if (videoCleanupTimer) clearTimeout(videoCleanupTimer);
+    if (fadeMs > 0) videoCleanupTimer = setTimeout(cleanup, fadeMs + 50);
+    else cleanup();
   }
 
   function stopVideoPlayback() {
@@ -929,6 +972,11 @@
     STATE.videoPlaying = false;
     els.video.onended = null;
     els.video.onerror = null;
+    els.video.onpause = null;
+    if (videoGuardTimer) {
+      clearTimeout(videoGuardTimer);
+      videoGuardTimer = 0;
+    }
     try { els.video.pause(); } catch (_) {}
     try { els.video.currentTime = 0; } catch (_) {}
     els.video.classList.remove("on");
@@ -1407,6 +1455,12 @@
     // (especially on desktop speakers). Ignore all mic input while a video is
     // playing; only an explicit mic tap interrupts the video and starts a
     // fresh take after playback has stopped.
+    if (STATE.videoPlaying && els.video &&
+        (els.video.ended || (els.video.paused && els.video.currentTime > 0.05))) {
+      // Safety net: an ended/paused video must never keep the microphone
+      // guard latched if an ended event was missed by the browser.
+      finishVideoPlayback();
+    }
     if (STATE.videoPlaying) {
       if (STATE.recorder) discardRecording();
       return;
