@@ -1418,7 +1418,7 @@
       await startMic();
       STATE.alwaysOn = true;
       els.mic.classList.add("on");
-      log("Mikrofon ist aktiv.", "Info:");
+      log("Mikrofon ist ein.", "Info:");
       setTip(els.mic, "Mikrofon aus");
     } catch (e) {
       log(e.message, "Mikrofon:");
@@ -1429,7 +1429,7 @@
     STATE.muted = !STATE.muted;
     // Audio ist standardmäßig aktiv; nur "Audio aus" ist stumm.
     els.mute.classList.toggle("on", !STATE.muted);
-    setTip(els.mute, STATE.muted ? "Audio an" : "Audio aus");
+    setTip(els.mute, STATE.muted ? "Audio ein" : "Audio aus");
     if (STATE.muted) stopPlayback();
     renderMetrics();
     log(STATE.muted ? "Audio aus." : "Audio ein.", "Info:");
