@@ -27,7 +27,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   own video job: stale video poll loops are invalidated by a turn sequence.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: false` (default; local Whisper starts on demand), `stt.vad: true`,
-  `stt.guard: true`; local fallback
+  `stt.guard: true`; local fallback starts CPU-only by default
+  (`stt.whisper_use_gpu: false`, `whisper_threads: 8`) so it never competes with
+  the loaded AVTR pipeline for VRAM/GPU; set `whisper_use_gpu: true` to restore
+  CUDA. Local fallback
   configured via `stt.whisper_server_port: 8796`,
   `stt.whisper_model: "../models/whisper/whisper-large-v3-turbo"` (bundled
   full main model via Git LFS) and
@@ -164,6 +167,12 @@ operation and configuration, and `licenses/README.md` for licensing.
   checks the precomputed result and `_stt_accept(..., metrics)` reuses it for
   the known-hallucination phrase gate. No thresholds or guard layers were
   removed; only duplicate scans were eliminated.
+- **CPU Whisper fallback (Build 320):** local `whisper-server.exe` is started
+  with `--no-gpu --threads 8` (`stt.whisper_use_gpu: false`) so a Groq 429
+  fallback does not compete with the loaded AVTR pipeline on the 10 GB GPU.
+  This addresses the Android symptom where STT appeared deaf while local
+  Whisper cold-started/transcribed on the GPU and AVTR render slowed to
+  ~715 ms/chunk (73 s job). `whisper_use_gpu: true` restores the old GPU path.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -367,8 +376,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 319** (`server\app.py`, `web\index.html`), tag
-  `build-319`; build changes bump both files.
+- Current build: **Build 320** (`server\app.py`, `web\index.html`), tag
+  `build-320`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

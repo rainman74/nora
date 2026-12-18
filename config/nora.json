@@ -70,6 +70,8 @@
     "fallback_profile": "whisper",
     "prewarm": false,
     "whisper_server_port": 8796,
+    "whisper_use_gpu": false,
+    "whisper_threads": 8,
     "whisper_model": "../models/whisper/whisper-large-v3-turbo",
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",

@@ -557,6 +557,8 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (default `false`; starts it only on the first local STT fallback) |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
+| `stt.whisper_use_gpu` | Let the local Whisper fallback use CUDA (`false` default: CPU-only, so it cannot compete with the loaded AVTR pipeline for VRAM; first Groq 429 fallback took 5.4 s cold and 0.7 s warm for a 5 s clip in testing) |
+| `stt.whisper_threads` | CPU threads for local Whisper when GPU is off (default `8`) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |
 | `stt.guard` | Marker guard: when bracketed markers are mixed with normal text, only the marker remains (currently `true`, independent of VAD) |
 | `stt.vad_silence_ms` | Silence after which the browser sends the recording (750 ms; also in `/api/health`). Very short values split normal speech with pauses into separate user turns |

@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 319
+BUILD = 320
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -540,6 +540,8 @@ WHISPER_SERVER_EXE = str(resolve_path(
 WHISPER_SERVER_PORT = int(STT_NODE.get("whisper_server_port") or 8796)
 WHISPER_SERVER_URL = f"http://127.0.0.1:{WHISPER_SERVER_PORT}"
 STT_PREWARM = bool(STT_NODE.get("prewarm", False))
+STT_WHISPER_GPU = bool(STT_NODE.get("whisper_use_gpu", False))
+STT_WHISPER_THREADS = int(STT_NODE.get("whisper_threads") or min(8, os.cpu_count() or 4))
 WHISPER_MODEL = _whisper_model_path(STT_LOCAL, STT_NODE.get("whisper_model"))
 WHISPER_FALLBACK_MODEL = _whisper_model_path(
     STT_LOCAL,
@@ -653,6 +655,8 @@ async def ensure_whisper_server() -> None:
                     "--inference-path", "/inference"]
             if STT_VAD:
                 args += ["--vad", "-vm", STT_VAD_MODEL]
+            if not STT_WHISPER_GPU:
+                args += ["--no-gpu", "--threads", str(STT_WHISPER_THREADS)]
             log = open(_WHISPER_SERVER_LOG, "ab")
             try:
                 proc = await asyncio.create_subprocess_exec(
