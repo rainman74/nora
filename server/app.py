@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 272
+BUILD = 273
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1592,13 +1592,30 @@ async def render_latentsync(job_id: str, wav_path: Path, outdir: Path, prof: dic
     return out if out.exists() and out.stat().st_size > 10000 else None
 
 
-async def _video_progress_ticker(job: dict, expected_s: float) -> None:
-    """Approximate the SadTalker phase while the HTTP call blocks."""
-    started = time.perf_counter()
+async def _video_progress_ticker(job: dict, log_path: Path | None = None,
+                                 start_offset: int = 0) -> None:
+    """Follow the real SadTalker tqdm percentages in its stdout log.
+
+    The render itself has no HTTP progress callback. SadTalker writes its
+    `Face Renderer:: NN%` / `seamlessClone:: NN%` bars to the worker log, so
+    reading only bytes appended after this job starts gives the UI real motion
+    instead of an estimate that sticks at 80 % for minutes.
+    """
+    offset = max(0, start_offset)
     while True:
-        elapsed = time.perf_counter() - started
-        pct = 20 + int(60 * min(1.0, elapsed / max(1.0, expected_s)))
-        job["progress"] = max(int(job.get("progress", 20)), min(80, pct))
+        try:
+            if log_path is not None and log_path.exists() and log_path.stat().st_size > offset:
+                with open(log_path, "rb") as fh:
+                    fh.seek(offset)
+                    raw = fh.read()
+                offset += len(raw)
+                matches = re.findall(rb"(\d{1,3})%", raw)
+                if matches:
+                    percent = max(0, min(100, int(matches[-1])))
+                    job["progress"] = max(int(job.get("progress", 20)),
+                                          20 + int(percent * 0.6))
+        except Exception:  # noqa: BLE001
+            pass
         await asyncio.sleep(1.0)
 
 
@@ -1703,10 +1720,16 @@ async def video_worker(job_id: str, text: str) -> None:
             if engine == "latentsync":
                 candidate = await render_latentsync(job_id, wav_path, outdir, _eng_prof)
             else:
-                # SadTalker has no progress callback; use its known render cost
-                # (~8 s per audio second) for a smooth, monotonic estimate.
-                expected_s = max(6.0, min(240.0, float(job.get("audio_s") or 1.0) * 8.0 + 4.0))
-                progress_task = asyncio.create_task(_video_progress_ticker(job, expected_s))
+                # SadTalker has no HTTP progress callback; its tqdm bars go to
+                # logs/sadtalker.out. Read only the part written after this job
+                # starts so progress cannot be confused with an older render.
+                try:
+                    st_log = ROOT / "logs" / "sadtalker.out"
+                    st_start = st_log.stat().st_size if st_log.exists() else 0
+                except Exception:  # noqa: BLE001
+                    st_log, st_start = None, 0
+                progress_task = asyncio.create_task(
+                    _video_progress_ticker(job, st_log, st_start))
             try:
                 if engine != "latentsync" and (await sadtalker_healthy() or await start_sadtalker()):
                     try:
