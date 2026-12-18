@@ -181,6 +181,13 @@ operation and configuration, and `licenses/README.md` for licensing.
   Whisper period. The cooldown lives in server memory and resets on a server
   restart.
 - **Reply-cap revert (Build 322):** the Build-321 hard `answer_max_chars: 150` / `max_tokens: 90` AVTR cap was removed again because it was added without explicit approval. AVTR again has only the global `llm.max_tokens: 220` and the 2-sentence / 250-character prompt guidance; no AVTR-specific hard cap is configured.
+- **Junction-safe roots (Build 323):** `server/app.py`, `avtr1_bridge/server.py`,
+  `lipsync_worker.py` and `sadtalker_worker.py` derive `ROOT` from
+  `Path(os.path.abspath(__file__))` instead of `Path(__file__).resolve()`.
+  `resolve()` follows the `D:\Apps\nora\server` junction to
+  `C:\ProgramData\nora\server` and made the server look for `scripts/config`
+  beside the ProgramData store; `abspath()` keeps `D:\Apps\nora` as root while
+  all junctions remain unchanged.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -384,8 +391,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 322** (`server\app.py`, `web\index.html`), tag
-  `build-322`; build changes bump both files.
+- Current build: **Build 323** (`server\app.py`, `web\index.html`), tag
+  `build-323`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

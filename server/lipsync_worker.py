@@ -14,6 +14,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import sys
 import threading
 import time
@@ -25,7 +26,7 @@ import cv2
 import numpy as np
 import torch
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.path.abspath(__file__)).parent.parent
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 from hide_windows import install as _hide_windows  # noqa: E402

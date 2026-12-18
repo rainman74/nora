@@ -32,7 +32,7 @@ import torch
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.path.abspath(__file__)).parents[2]
 if os.name == "nt":
     AVTR1_REPO = ROOT / "server" / "avtr-1-win"
     os.environ.setdefault("AVTR1_LOCAL_STORAGE", str(AVTR1_REPO / "artifacts"))
