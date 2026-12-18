@@ -159,6 +159,11 @@ operation and configuration, and `licenses/README.md` for licensing.
   etc.) are dropped when the clip has under 400 ms voiced evidence. Audio
   metrics are exposed as `stats.last_stt_audio`; skipped counts as
   `stt_skipped_silence` / `stt_skipped_hallucination`.
+- **Single metrics scan (Build 319):** `stt_from_bytes` computes
+  `_wav_voice_metrics(data)` once per request; `_wav_metrics_has_speech`
+  checks the precomputed result and `_stt_accept(..., metrics)` reuses it for
+  the known-hallucination phrase gate. No thresholds or guard layers were
+  removed; only duplicate scans were eliminated.
 - **Piper:** `kerstin-medium` (other profiles exist).
 - **TORCH_HOME:** `models\torch` (set in `scripts\nora_paths.py`).
 - **FFMPEG:** `ffmpeg.exe` is resolved from `PATH` (CUDA/NVENC build recommended;
@@ -361,8 +366,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 318** (`server\app.py`, `web\index.html`), tag
-  `build-318`; build changes bump both files.
+- Current build: **Build 319** (`server\app.py`, `web\index.html`), tag
+  `build-319`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.
