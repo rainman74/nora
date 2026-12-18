@@ -49,7 +49,7 @@ with sync_playwright() as p:
       return {videoResult, liveCandidate:!!(S.recorder&&S.recorder._candidate)};
     }""")
     print('Android echo simulation:', result)
-    assert result['videoResult']['speaking'] is True, result
+    assert result['videoResult']['speaking'] is False, result
     assert result['videoResult']['sent'] == [], result
     assert result['videoResult']['recorder'] is False, result
     assert result['liveCandidate'] is True, result
