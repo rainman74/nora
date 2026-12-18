@@ -78,9 +78,19 @@ Windows-side AVTR-1 integration test (server must be running):
 
 It posts the 900×636 reference from `tests\assets\avtr1_ref_900x636.png` to `POST /api/video` and polls the job until `done`/`error`.
 
+## AVTR-1 WSL installer mock (no real WSL)
+
+The PowerShell test builds a complete fake Nora tree under `tests\.tmp\avtr1-installer-harness`, copies the real main/AVTR-1 installer scripts, stubs `install_env`/`install_models`/`trust_ca`/`open_firewall` and compiles a fake `wsl.exe`. It verifies `--help`/`-h`, `avtr1 --dry-run`, the unchanged plain dry-run and the full mocked `avtr1` call chain without running a real installer, WSL command or system change:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test_avtr1_installer_mock.ps1
+```
+
+The generated log is `tests\.tmp\avtr1-installer-harness\test_log.txt`.
+
 ## Notes
 
 - Paths are derived from the location of this `tests` folder; moving the installation or using a copied test tree works without editing scripts.
 - AVTR-1 tests should be run only when the optional runtime is installed; they may use the GPU. Don't run them while another heavy GPU job is active.
 - Test logs from a run stay next to the scripts; delete them freely before committing.
-- Mocked installer tests remain isolated under the temporary test tree (`avtr1_install_harness`) and are not needed for runtime tests here.
+- The mocked installer test recreates its isolated temporary tree on every run; it never uses or needs the old `nora-test` tree.
