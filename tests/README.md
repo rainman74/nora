@@ -16,6 +16,7 @@ Run with the Nora venv; no running server is required:
 ..\venv\Scripts\python.exe -B .\test_video_and_history_helpers.py
 ..\venv\Scripts\python.exe -B .\test_speech_text_and_vision_helpers.py
 ..\venv\Scripts\python.exe -B .\test_process_path_guard.py
+..\venv\Scripts\python.exe -B .\test_progress_modes.py
 ```
 
 | Script | Covers |
@@ -24,6 +25,7 @@ Run with the Nora venv; no running server is required:
 | `test_video_and_history_helpers.py` | text-only video turn, first sentence, interrupted history, STT guard, soxr resampling |
 | `test_speech_text_and_vision_helpers.py` | text normalization/sentence splitting, vision intent, sentence gaps |
 | `test_process_path_guard.py` | process path guard (own venv/python allowed, foreign executable rejected) |
+| `test_progress_modes.py` | server progress-mode parsing: `dots`, `percent`, `none`; invalid falls back to `dots` |
 
 ## Browser tests
 
@@ -35,6 +37,7 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 ..\venv\Scripts\python.exe -B .\test_interrupted_answer_browser.py
 ..\venv\Scripts\python.exe -B .\test_audio_fade_browser.py
 ..\venv\Scripts\python.exe -B .\test_android_video_mode_echo_guard.py
+..\venv\Scripts\python.exe -B .\test_progress_display_browser.py
 ```
 
 | Script | Covers |
@@ -43,6 +46,7 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 | `test_interrupted_answer_browser.py` | Interrupted answer text is shown in the chat log (`Nora (unterbrochen): …`) |
 | `test_audio_fade_browser.py` | audio fade/stop and avatar state on interruption |
 | `test_android_video_mode_echo_guard.py` | Android user-agent: while Video is playing, echo-like mic blocks must not interrupt/record; switching to Live mode still arms the Android voice barge-in candidate |
+| `test_progress_display_browser.py` | thinking indicator DOM/display for `dots`, `percent`, `none` including hiding after show/hide transitions |
 
 An older browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the removed synthetic gaze layer.
 

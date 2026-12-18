@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 289
+BUILD = 290
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -918,14 +918,14 @@ LIPSYNC_ON = bool((CFG.get("lipsync") or {}).get("enabled", True))
 
 
 def progress_modes() -> dict[str, str]:
-    """UI progress style: video and the live Wav2Lip turn (dots or percent)."""
+    """UI progress style: video and the live Wav2Lip turn (dots, percent or none)."""
     node = CFG.get("progress") or {}
     if not isinstance(node, dict):
         node = {}
 
     def valid(value: object) -> str:
         text = str(value or "dots").lower()
-        return text if text in ("dots", "percent") else "dots"
+        return text if text in ("dots", "percent", "none") else "dots"
 
     return {"video": valid(node.get("video", "dots")),
             "wad2lip": valid(node.get("wad2lip", node.get("wav2lip", "dots")))}

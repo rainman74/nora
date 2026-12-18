@@ -363,8 +363,8 @@
     }
   },
   "progress": {
-    "video": "dots",
-    "wad2lip": "dots"
+    "video": "none",
+    "wad2lip": "none"
   },
   "vision": {
     "max_side": 1024,

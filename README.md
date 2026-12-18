@@ -51,6 +51,9 @@ existing parts are skipped). Use `scripts\1st_install_all.cmd --help` (or
 `scripts\start_wsl.cmd` / `scripts\stop_wsl.cmd`, and `start_all.cmd` starts it
 automatically when installed.
 
+The planned native Windows x64 variant (without WSL2 at runtime) is described
+in the [AVTR-1 Windows native plan](AVTR1_Windows-Nativ-Plan.md).
+
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
 `scripts\install_env.ps1`) restores missing CPython 3.12.15 runtime, the shared
@@ -542,7 +545,7 @@ for single-user access.
 | `ui.prewarm_mic` | Warm up the desktop microphone so the first words are not lost right after clicking (default `true`; the browser shows its microphone icon, but nothing is recorded; `false` = no pre-warm) |
 | `vision.max_side`, `vision.jpeg_quality` | Webcam image: longest edge (1024 px) and JPEG quality (0.8) for the LLM request |
 | `vision.max_bytes`, `vision.mirror` | Maximum server-side image size (4,000,000 bytes) and optional mirroring (default `false`) |
-| `progress.video`, `progress.wad2lip` | Progress display instead of the three dots: `dots` or `percent`; applies to video mode and live Wav2Lip (`progress` is a top-level block) |
+| `progress.video`, `progress.wad2lip` | Progress indicator while waiting/rendering: `dots` (three animated dots, default), `percent` (percentage, with server progress updates for video and live Wav2Lip) or `none` (hide the indicator completely; status captions are unaffected). Applies to video mode and live Wav2Lip; `progress` is a top-level block |
 | `ui.android_voice_interrupt` | Automatic voice interruption on Android in Live mode (default `true`; in Video mode disabled because the video audio bypasses the WebAudio echo calibration; tap the mic in Video mode to interrupt and start a fresh take) |
 | `ui.android_echo_delay_ms`, `android_echo_warmup_ms` | Delay of the TTS level for echo matching (300 ms) and warm-up before enabling voice interruption (600 ms) |
 | `ui.android_interrupt_margin`, `android_interrupt_min`, `android_interrupt_sustain_ms` | Android voice interruption: factor above measured echo (1.35), minimum RMS (0.07), duration above threshold (150 ms) |
@@ -614,7 +617,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=289`) — change both together, otherwise the browser
+  `web\index.html` (`?v=290`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -631,4 +634,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 289** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 290** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

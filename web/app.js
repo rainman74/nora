@@ -200,8 +200,8 @@
         if (j.vision.mirror !== undefined) VISION_MIRROR = !!j.vision.mirror;
       }
       if (j.progress) STATE.progress = {
-        video: j.progress.video === "percent" ? "percent" : "dots",
-        wad2lip: j.progress.wad2lip === "percent" ? "percent" : "dots"
+        video: (j.progress.video === "percent" || j.progress.video === "none") ? j.progress.video : "dots",
+        wad2lip: (j.progress.wad2lip === "percent" || j.progress.wad2lip === "none") ? j.progress.wad2lip : "dots"
       };
       STATE.videoFreeze = !!j.video_freeze;
       if (j.object_fit) {
@@ -607,6 +607,7 @@
     if (mode) STATE.thinkingMode = mode;
     els.thinking.classList.toggle("on", on);
     els.thinking.classList.toggle("percent", STATE.thinkingMode === "percent");
+    els.thinking.classList.toggle("none", STATE.thinkingMode === "none");
     if (on && STATE.thinkingMode === "percent") setProgress(STATE.thinkingPercent);
   }
 
