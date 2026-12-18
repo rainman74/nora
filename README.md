@@ -505,7 +505,7 @@ for single-user access.
 | `piper.profile` | Voice: `kerstin-medium` (active), `eva-k`, `ramona`, `kerstin` (models in `models/voices`) |
 | `tts.speed`, `tts.whole` | Speaking rate; `whole: false` = sentence-by-sentence output (faster first sound) |
 | `tts.group_chars` | Sentence-by-sentence output collects complete sentences up to at least this character count (ini 30; 0 = short comma/word pieces) |
-| `ui.avatar_blur` | Slight blur of **static avatar images** (base, blink, mouth states) at 1024 px; Wav2Lip mouth frames remain unchanged (ini 0.7; 0 = off) |
+| `ui.avatar_blur` | Slight blur of **static avatar images** (base, blink, mouth states) at 1024 px; Wav2Lip mouth frames remain unchanged (ini 0.3; 0 = off) |
 | `lipsync.profiles.wav2lip.mouth_width` / `wav2lip-hq.mouth_width` | Horizontal mouth scale (`wav2lip` 0.93, `wav2lip-hq` 0.88); base mouth width 154 px, measured 153–154 px; overridable per enhancer |
 | `lipsync.profiles.wav2lip.lip_match` / `wav2lip-hq.lip_match` | 0–1: matches the **lip color/texture** of the Wav2Lip patch to the base (Lab mean/spread of the lips, target = base with `ui.avatar_blur`); teeth, skin and mouth movement stay unchanged. Default 0, active 1.0; needs HDTR landmarks; overridable per enhancer |
 | `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to the `.env` with API keys |
@@ -595,7 +595,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=279`) — change both together, otherwise the browser
+  `web\index.html` (`?v=280`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -612,4 +612,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 279** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 280** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

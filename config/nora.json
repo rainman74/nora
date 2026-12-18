@@ -6,7 +6,7 @@
     "android_interrupt_min": 0.07,
     "android_interrupt_sustain_ms": 150,
     "avatar_name": "Nora",
-    "avatar_blur": 1.2,
+    "avatar_blur": 0.3,
     "crossfade": true,
     "crossfade_duration": 750,
     "android_voice_interrupt": true,
@@ -363,7 +363,7 @@
     }
   },
   "progress": {
-    "video": "percent",
+    "video": "dots",
     "wad2lip": "dots"
   },
   "vision": {
