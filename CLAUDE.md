@@ -170,8 +170,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   produces an empty crop and `cv2.error: !ssize.empty()`.
 - **AVTR-1 (WSL):** repository/Pixi/caches under `server\avtr-1`, models and
   locally built TensorRT engines under `models\avtr-1`. Requires HuggingFace
-  access to `avaturn-live/avtr-1`. The Windows-native port is planned in
-  [AVTR1_Windows-Nativ-Plan.md](AVTR1_Windows-Nativ-Plan.md); the public repo
+  access to `avaturn-live/avtr-1`. The Windows-native port is being prepared
+  separately from this repository; the public repo
   <https://github.com/rainman74/avtr-1-win> exists as an initial mirror of
   `rainman74/avtr-1-custom` (`main`, `eb1e5a8`).
 
@@ -194,7 +194,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 ## Open topics
 
 1. **AVTR-1 Windows native (`avtr1-win`):** the public initial-mirror repo
-   exists; migration is planned in `AVTR1_Windows-Nativ-Plan.md`. Requirements:
+   exists; migration is planned outside this repository. Requirements:
    standalone public port with its own Windows guide; new Nora profile
    `avtr1-win` (port 8799, own scripts/venv fallback/models) leaving `avtr1`
    untouched; Windows plugin DLL and Warp TensorRT are mandatory; all seven

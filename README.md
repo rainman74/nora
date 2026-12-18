@@ -60,8 +60,8 @@ been created as the standalone Windows port of AVTR-1 and currently mirrors
 `avtr1` above remains the working, validated path and stays unchanged. The
 Windows migration uses a mandatory native plugin DLL and Warp TensorRT engine,
 all seven TensorRT engines, the shared Nora venv as primary target (separate
-`venv-avtr1-win` only as fallback), and its own Nora profile/port. Details and
-phases are in the [AVTR-1 Windows native plan](AVTR1_Windows-Nativ-Plan.md).
+`venv-avtr1-win` only as fallback), and its own Nora profile/port. The
+migration plan is kept outside this repository.
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
