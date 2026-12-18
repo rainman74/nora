@@ -18,6 +18,7 @@ Run with the Nora venv; no running server is required:
 ..\venv\Scripts\python.exe -B .\test_process_path_guard.py
 ..\venv\Scripts\python.exe -B .\test_progress_modes.py
 ..\venv\Scripts\python.exe -B .\test_history_memory.py
+..\venv\Scripts\python.exe -B .\test_whisper_models.py
 ```
 
 | Script | Covers |
@@ -28,6 +29,7 @@ Run with the Nora venv; no running server is required:
 | `test_process_path_guard.py` | process path guard (own venv/python allowed, foreign executable rejected) |
 | `test_progress_modes.py` | server progress-mode parsing: `dots`, `percent`, `none`; invalid falls back to `dots` |
 | `test_history_memory.py` | separate history retention/prompt-window limits, >12-turn context, complete-pair trimming under the 64000-token budget |
+| `test_whisper_models.py` | bundled Whisper bundle: main model, q5_0 fallback and Silero VAD present; candidate order main → fallback |
 
 ## Browser tests
 

@@ -22,10 +22,16 @@ operation and configuration, and `licenses/README.md` for licensing.
   the LLM as a data URL on every turn.
 - **STT:** `stt.profile: groq`, `stt.fallback_profile: whisper`,
   `stt.prewarm: true`, `stt.vad: true`, `stt.guard: true`; local fallback
-  configured via `stt.whisper_server_port: 8796` and
+  configured via `stt.whisper_server_port: 8796`,
   `stt.whisper_model: "../models/whisper/whisper-large-v3-turbo"` (bundled
-  full model via Git LFS); VAD model `ggml-silero-v6.2.0.bin`. The top-level
-  `whisper_model` overrides `stt.profiles.whisper.whisper_model`.
+  full main model via Git LFS) and
+  `stt.whisper_fallback_model: "large-v3-turbo-q5_0"` (bundled fallback
+  `../models/whisper/ggml-large-v3-turbo-q5_0.bin`); VAD model
+  `ggml-silero-v6.2.0.bin`. The top-level `whisper_model` overrides
+  `stt.profiles.whisper.whisper_model`. If server startup/load with the main
+  model fails, `ensure_whisper_server()` retries automatically with the
+  fallback; `/api/health` reports `stt_local_model`,
+  `stt_local_fallback_model` and `stt_local_fallback_active`.
 - **Lip-sync:** `lipsync.profile: wav2lip`, enhancer `hdtr-rt`.
 - **Video:** active engine profile **`avtr1-win`** (`type: avtr1-win`,
   `url: http://127.0.0.1:8799`, `background: plain_white`, `timeout_s: 300`,
@@ -98,11 +104,12 @@ operation and configuration, and `licenses/README.md` for licensing.
   `models\voices`, `models\wav2lip`, `server\whisper\` (`whisper-server.exe`
   plus 18 DLLs, whisper.cpp 1.9.6 build, Windows x64/CUDA),
   `models\whisper\whisper-large-v3-turbo`,
+  `models\whisper\ggml-large-v3-turbo-q5_0.bin`,
   `models\whisper\ggml-silero-v6.2.0.bin`, `models\avtr-1`,
   `server\avtr-1` and `server\avtr-1-win` (source, models, seven sm86
   engines, optional seven AMPERE_PLUS engines, Windows plugin DLL).
-- **Not in the repository:** `models\latentsync`, `models\sadtalker`, the
-  other (optional) Whisper variants, generated AVTR runtime caches
+- **Not in the repository:** `models\latentsync`, `models\sadtalker`,
+  generated AVTR runtime caches
   (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
   `server\avtr-1-win\.cache`), `venv\`, `python\`, certificates and logs.
 
@@ -117,9 +124,10 @@ operation and configuration, and `licenses/README.md` for licensing.
   `SadTalker_V0.0.2_512.safetensors` are installed under
   `models\sadtalker\checkpoints`; the active render size is 512.
 - **Runtime models not in the repo:** `models\sadtalker` and
-  `models\latentsync` are fetched by `install_models.cmd`; other optional
-  Whisper variants can also be downloaded, while the required
-  `whisper-large-v3-turbo` and Silero VAD are bundled via Git LFS. The Whisper
+  `models\latentsync` are fetched by `install_models.cmd`; the complete
+  Whisper bundle (`whisper-large-v3-turbo` main,
+  `ggml-large-v3-turbo-q5_0.bin` fallback, Silero VAD) is bundled via Git LFS.
+  All other Whisper variants were removed. The Whisper
   server binaries (`server\whisper\`, whisper.cpp 1.9.6, Windows x64/CUDA)
   are in Git LFS. `ffmpeg.exe` must be in `PATH`.
 
@@ -194,8 +202,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 293** (`server\app.py`, `web\index.html`), tag
-  `build-293`, docs commit `adf2d35` (code bundle `f3c0c36`); build changes bump both files.
+- Current build: **Build 294** (`server\app.py`, `web\index.html`), tag
+  `build-294`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

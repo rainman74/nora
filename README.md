@@ -130,9 +130,10 @@ directly usable after a complete LFS pull:
 `models\codeformer`, `models\gfpgan`, `models\gpen`, `models\hdtr`,
 `models\restoreformer`, `models\torch`, `models\trt`, `models\voices`,
 `models\wav2lip`, `server\whisper\` (`whisper-server.exe` plus 18 DLLs,
-whisper.cpp 1.9.6 build, Windows x64/CUDA), the required Whisper fallback
-files `models\whisper\whisper-large-v3-turbo` and
-`models\whisper\ggml-silero-v6.2.0.bin`, and the AVTR-1 runtime
+whisper.cpp 1.9.6 build, Windows x64/CUDA), the complete required Whisper
+bundle (`models\whisper\whisper-large-v3-turbo` main model,
+`models\whisper\ggml-large-v3-turbo-q5_0.bin` fallback and
+`models\whisper\ggml-silero-v6.2.0.bin` VAD), and the AVTR-1 runtime
 (`models\avtr-1`, `server\avtr-1`, `server\avtr-1-win` with its Windows
 plugin/DLLs and sm86 + optional AMPERE_PLUS engines).
 
@@ -150,8 +151,7 @@ engine caches are in the repository; if they are missing or incomplete,
 `scripts\install_models.cmd --trt-only` rebuilds them.
 
 **Not in the repository** (excluded by `.gitignore`): `models\latentsync`,
-`models\sadtalker`, the other (optional) Whisper variants under
-`models\whisper`, generated AVTR runtime caches
+`models\sadtalker`, generated AVTR runtime caches
 (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
 `server\avtr-1-win\.cache`), as well as `venv\`,
 `python\`, `certs\*.key`, `certs\*.srl`, `certs\ca.crt`, `certs\server.crt`,
@@ -184,16 +184,20 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 
 | Required | Source |
 |---|---|
-| `models\whisper\whisper-large-v3-turbo` and `models\whisper\ggml-silero-v6.2.0.bin` | **from the repository via Git LFS**; the other ggml variants are optional and can still be downloaded by `scripts\install_models.cmd --download-only`. |
+| `models\whisper\whisper-large-v3-turbo` (main), `models\whisper\ggml-large-v3-turbo-q5_0.bin` (fallback) and `models\whisper\ggml-silero-v6.2.0.bin` (VAD) | **from the repository via Git LFS**; all other Whisper variants were removed. The fallback is used automatically if the main model fails to start/load. |
 | `server\whisper\` with `whisper-server.exe` and the DLLs | **from the repository via Git LFS**: `whisper-server.exe` and 18 DLLs (whisper.cpp 1.9.6 build, Windows x64/CUDA). |
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
 
 `stt.prewarm: true` starts `server\whisper\whisper-server.exe` during Nora
-startup; `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. If
-the bundled `server\whisper`, `models\whisper\whisper-large-v3-turbo` or
-`models\whisper\ggml-silero-v6.2.0.bin` is missing,
-the local fallback cannot start, even if the rest of the Nora server is running.
+startup; `stt.vad: true` uses `models\whisper\ggml-silero-v6.2.0.bin`. Nora
+tries the main model first (`whisper-large-v3-turbo`); if its server startup or
+load fails, it starts the local server automatically with
+`ggml-large-v3-turbo-q5_0.bin` (`stt.whisper_fallback_model`). If the bundled
+`server\whisper`, both bundled models or the VAD file are missing, the local
+fallback cannot start, even if the rest of the Nora server is running. Health
+reports the active local model (`stt_local_model`), the fallback name and
+whether the fallback is active.
 
 ## Licenses
 
@@ -544,8 +548,9 @@ for single-user access.
 |---|---|
 | `stt.profile` | `groq` or `whisper` (profiles with backend/model; on Groq errors such as 429, recognition automatically falls back to the local whisper-server) |
 | `stt.fallback_profile` | Local fallback profile (default `whisper`); also used for fallback when `stt.profile: groq` is active |
-| `stt.whisper_model` | Direct path or `whisper_models` name of the local fallback model (for example `../models/whisper/whisper-large-v3-turbo`, bundled via Git LFS). Overrides the profile-level model name. |
-| `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level fallback model name and relative paths of local ggml models (the other variants are optional; the bundled full model is `whisper-large-v3-turbo`) |
+| `stt.whisper_model` | Direct path or `whisper_models` name of the main local model (`../models/whisper/whisper-large-v3-turbo`, bundled via Git LFS). Overrides the profile-level model name. |
+| `stt.whisper_fallback_model` | Fallback model used automatically when the main local Whisper server fails to start/load (`large-v3-turbo-q5_0` → `../models/whisper/ggml-large-v3-turbo-q5_0.bin`). |
+| `stt.profiles.whisper.whisper_model` / `whisper_models` | Profile-level local model and mapping; contains only main (`large-v3-turbo`) and fallback (`large-v3-turbo-q5_0`) |
 | `stt.prewarm` | Preload the local `whisper-server.exe` at Nora startup (currently `true`); `false` starts it only on the first local STT fallback |
 | `stt.whisper_server_port` | Port of the local Whisper server (default `8796`; localhost only) |
 | `stt.vad`, `stt.vad_model` | Enable/disable Silero VAD for the local whisper-server and its relative model path (currently `true`) |

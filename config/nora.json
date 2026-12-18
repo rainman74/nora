@@ -56,23 +56,8 @@
         "language": "de",
         "whisper_model": "large-v3-turbo-q5_0",
         "whisper_models": {
-          "base-q5_1": "../models/whisper/ggml-base-q5_1.bin",
-          "base-q8_0": "../models/whisper/ggml-base-q8_0.bin",
-          "base": "../models/whisper/ggml-base.bin",
-          "large-v3-q5_0": "../models/whisper/ggml-large-v3-q5_0.bin",
           "large-v3-turbo-q5_0": "../models/whisper/ggml-large-v3-turbo-q5_0.bin",
-          "large-v3-turbo-q8_0": "../models/whisper/ggml-large-v3-turbo-q8_0.bin",
-          "large-v3-turbo": "../models/whisper/whisper-large-v3-turbo",
-          "large-v3": "../models/whisper/ggml-large-v3.bin",
-          "medium-q5_0": "../models/whisper/ggml-medium-q5_0.bin",
-          "medium-q8_0": "../models/whisper/ggml-medium-q8_0.bin",
-          "medium": "../models/whisper/ggml-medium.bin",
-          "small-q5_1": "../models/whisper/ggml-small-q5_1.bin",
-          "small-q8_0": "../models/whisper/ggml-small-q8_0.bin",
-          "small": "../models/whisper/ggml-small.bin",
-          "tiny-q5_1": "../models/whisper/ggml-tiny-q5_1.bin",
-          "tiny-q8_0": "../models/whisper/ggml-tiny-q8_0.bin",
-          "tiny": "../models/whisper/ggml-tiny.bin"
+          "large-v3-turbo": "../models/whisper/whisper-large-v3-turbo"
         },
         "whisper_server_exe": "../server/whisper/whisper-server.exe"
       },
@@ -89,7 +74,8 @@
     "vad": true,
     "vad_model": "../models/whisper/ggml-silero-v6.2.0.bin",
     "vad_silence_ms": 750,
-    "guard": true
+    "guard": true,
+    "whisper_fallback_model": "large-v3-turbo-q5_0"
   },
   "tts": {
     "speed": 1.0,

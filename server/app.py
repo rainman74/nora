@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 293
+BUILD = 294
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -453,7 +453,22 @@ WHISPER_SERVER_PORT = int(STT_NODE.get("whisper_server_port") or 8796)
 WHISPER_SERVER_URL = f"http://127.0.0.1:{WHISPER_SERVER_PORT}"
 STT_PREWARM = bool(STT_NODE.get("prewarm", True))
 WHISPER_MODEL = _whisper_model_path(STT_LOCAL, STT_NODE.get("whisper_model"))
+WHISPER_FALLBACK_MODEL = _whisper_model_path(
+    STT_LOCAL,
+    STT_NODE.get("whisper_fallback_model") or STT_LOCAL.get("whisper_fallback_model")
+    or "large-v3-turbo-q5_0",
+)
+WHISPER_ACTIVE_MODEL = WHISPER_MODEL
 STT_LOCAL_MODEL_NAME = Path(WHISPER_MODEL).stem
+
+
+def _whisper_model_candidates() -> list[str]:
+    """Main model first, then the quantized fallback if it exists."""
+    found: list[str] = []
+    for candidate in (WHISPER_MODEL, WHISPER_FALLBACK_MODEL):
+        if candidate and candidate not in found and Path(candidate).is_file():
+            found.append(candidate)
+    return found
 STT_LANGUAGE = str(STT.get("language") or CFG["stt"].get("language") or "de")
 STT_LOCAL_LANGUAGE = str(STT_LOCAL.get("language") or STT_LANGUAGE or "de")
 _STT_GROQ_SKIP_UNTIL = 0.0
@@ -505,7 +520,7 @@ async def _wait_whisper_server(proc: asyncio.subprocess.Process | None,
 
 async def ensure_whisper_server() -> None:
     """Start the persistent whisper.cpp server once; reuse it for every STT."""
-    global _WHISPER_SERVER_PROC, _WHISPER_SERVER_READY, _WHISPER_SERVER_ERROR
+    global _WHISPER_SERVER_PROC, _WHISPER_SERVER_READY, _WHISPER_SERVER_ERROR, WHISPER_ACTIVE_MODEL
     if await _whisper_server_healthy():
         _WHISPER_SERVER_READY = True
         _WHISPER_SERVER_ERROR = ""
@@ -531,38 +546,52 @@ async def ensure_whisper_server() -> None:
         if not Path(WHISPER_SERVER_EXE).exists():
             _WHISPER_SERVER_ERROR = f"whisper-server missing: {WHISPER_SERVER_EXE}"
             raise RuntimeError(_WHISPER_SERVER_ERROR)
-        if not Path(WHISPER_MODEL).exists():
-            _WHISPER_SERVER_ERROR = f"Whisper model missing: {WHISPER_MODEL}"
+        candidates = _whisper_model_candidates()
+        if not candidates:
+            _WHISPER_SERVER_ERROR = (
+                f"Whisper model missing: {WHISPER_MODEL} (fallback {WHISPER_FALLBACK_MODEL})"
+            )
             raise RuntimeError(_WHISPER_SERVER_ERROR)
-        args = [WHISPER_SERVER_EXE, "--host", "127.0.0.1",
-                "--port", str(WHISPER_SERVER_PORT),
-                "--model", WHISPER_MODEL,
-                "--language", STT_LOCAL_LANGUAGE,
-                "--inference-path", "/inference"]
-        if STT_VAD:
-            if not Path(STT_VAD_MODEL).exists():
-                _WHISPER_SERVER_ERROR = f"VAD model missing: {STT_VAD_MODEL}"
-                raise RuntimeError(_WHISPER_SERVER_ERROR)
-            args += ["--vad", "-vm", STT_VAD_MODEL]
+        if STT_VAD and not Path(STT_VAD_MODEL).exists():
+            _WHISPER_SERVER_ERROR = f"VAD model missing: {STT_VAD_MODEL}"
+            raise RuntimeError(_WHISPER_SERVER_ERROR)
         _WHISPER_SERVER_LOG.parent.mkdir(exist_ok=True)
-        log = open(_WHISPER_SERVER_LOG, "ab")
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                *args, cwd=str(Path(WHISPER_SERVER_EXE).parent),
-                stdin=asyncio.subprocess.DEVNULL, stdout=log, stderr=log,
-                creationflags=CREATE_NO_WINDOW)
-        finally:
-            log.close()
-        _WHISPER_SERVER_PROC = proc
-        _WHISPER_SERVER_READY = False
-        if not await _wait_whisper_server(proc, 180):
+        last_error = ""
+        for model_path in candidates:
+            args = [WHISPER_SERVER_EXE, "--host", "127.0.0.1",
+                    "--port", str(WHISPER_SERVER_PORT),
+                    "--model", model_path,
+                    "--language", STT_LOCAL_LANGUAGE,
+                    "--inference-path", "/inference"]
+            if STT_VAD:
+                args += ["--vad", "-vm", STT_VAD_MODEL]
+            log = open(_WHISPER_SERVER_LOG, "ab")
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    *args, cwd=str(Path(WHISPER_SERVER_EXE).parent),
+                    stdin=asyncio.subprocess.DEVNULL, stdout=log, stderr=log,
+                    creationflags=CREATE_NO_WINDOW)
+            finally:
+                log.close()
+            _WHISPER_SERVER_PROC = proc
+            _WHISPER_SERVER_READY = False
+            if await _wait_whisper_server(proc, 180):
+                WHISPER_ACTIVE_MODEL = model_path
+                _WHISPER_SERVER_READY = True
+                _WHISPER_SERVER_ERROR = ""
+                return
             tail = _whisper_server_tail()
-            proc.kill()
+            try:
+                proc.kill()
+            except Exception:
+                pass
             _WHISPER_SERVER_PROC = None
-            _WHISPER_SERVER_ERROR = f"whisper-server not ready: {tail[-500:]}"
-            raise RuntimeError(_WHISPER_SERVER_ERROR)
-        _WHISPER_SERVER_READY = True
-        _WHISPER_SERVER_ERROR = ""
+            last_error = (
+                f"whisper-server not ready with {Path(model_path).name}: {tail[-500:]}"
+            )
+            print(f"[whisper-server] {Path(model_path).name} failed, trying next model", flush=True)
+        _WHISPER_SERVER_ERROR = last_error or "whisper-server not ready"
+        raise RuntimeError(_WHISPER_SERVER_ERROR)
 
 
 async def _prewarm_whisper_server() -> None:
@@ -631,7 +660,7 @@ async def stt_local(data: bytes, mime: str, filename: str) -> str:
 async def stt_from_bytes(data: bytes, mime: str, filename: str) -> str:
     global _STT_GROQ_SKIP_UNTIL
     if STT_BACKEND == "groq":
-        local_ready = Path(WHISPER_SERVER_EXE).exists() and Path(WHISPER_MODEL).exists()
+        local_ready = Path(WHISPER_SERVER_EXE).exists() and bool(_whisper_model_candidates())
         if local_ready and time.time() < _STT_GROQ_SKIP_UNTIL:
             try:
                 return _stt_guard(await stt_local(data, mime, filename))
@@ -2214,7 +2243,9 @@ async def health() -> JSONResponse:
         "llm_key": bool(LLM_KEY),
         "stt": _active_stt_name(),
         "stt_backend": STT_BACKEND,
-        "stt_local_model": STT_LOCAL_MODEL_NAME,
+        "stt_local_model": Path(WHISPER_ACTIVE_MODEL).stem,
+        "stt_local_fallback_model": Path(WHISPER_FALLBACK_MODEL).stem,
+        "stt_local_fallback_active": WHISPER_ACTIVE_MODEL != WHISPER_MODEL,
         "stt_prewarm": STT_PREWARM,
         "stt_server_port": WHISPER_SERVER_PORT,
         "stt_server_ready": _WHISPER_SERVER_READY,
