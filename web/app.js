@@ -1406,7 +1406,7 @@
         closeMicCapture();
         MIC_PROMISE = null;
       }
-      log("Mikrofon aus", "Info:");
+      log("Mikrofon aus.", "Info:");
       return;
     }
     if (STATE.recorder) {
@@ -1438,8 +1438,8 @@
     setTip(els.videoBtn, STATE.videoMode ? "Video-Modus aus" : "Video",
            STATE.videoMode ? "Video-Modus aus" : "Video-Modus");
     log(STATE.videoMode
-      ? "Video-Modus aktiv. Antwort-Rendering dauert 1 bis 3 Minuten."
-      : "Live-Modus: Antwort in unter zwei Sekunden.", "Info:");
+      ? "Video-Modus ist aktiv."
+      : "Live-Modus ist aktiv.", "Info:");
     renderMetrics();
   });
 
