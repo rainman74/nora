@@ -1392,7 +1392,7 @@
       // reliable fallback on phones: tapping the mic while she speaks stops
       // the answer immediately and keeps listening (voice barge-in optional)
       interruptSpeech();
-      log("Antwort unterbrochen", "Info:");
+      log("Antwort unterbrochen.", "Info:");
       return;
     }
     if (STATE.alwaysOn) {
@@ -1406,7 +1406,7 @@
         closeMicCapture();
         MIC_PROMISE = null;
       }
-      log("Mikrofon ist aus.", "Info:");
+      log("Mikrofon aus.", "Info:");
       setTip(els.mic, "Mikrofon ein");
       return;
     }
@@ -1418,7 +1418,7 @@
       await startMic();
       STATE.alwaysOn = true;
       els.mic.classList.add("on");
-      log("Mikrofon ist ein.", "Info:");
+      log("Mikrofon ein.", "Info:");
       setTip(els.mic, "Mikrofon aus");
     } catch (e) {
       log(e.message, "Mikrofon:");
@@ -1441,8 +1441,8 @@
     setTip(els.videoBtn, STATE.videoMode ? "Video-Modus aus" : "Video-Modus ein",
            STATE.videoMode ? "Video-Modus aus" : "Video-Modus ein");
     log(STATE.videoMode
-      ? "Video-Modus ist aktiv."
-      : "Video-Modus ist aus.", "Info:");
+      ? "Video-Modus ein."
+      : "Video-Modus aus.", "Info:");
     renderMetrics();
   });
 
