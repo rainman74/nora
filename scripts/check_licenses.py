@@ -19,7 +19,7 @@ PROJECT_EXACT = {
     "LICENSE", "COMMERCIAL-LICENSE.md",
 }
 PROJECT_PREFIXES = ("assets/", "certs/", "config/", "scripts/", "web/")
-PROJECT_SERVER = {"server/app.py", "server/latentsync_worker.py", "server/sadtalker_worker.py", "server/lipsync_worker.py"}
+PROJECT_SERVER = {"server/app.py", "server/sadtalker_worker.py", "server/lipsync_worker.py"}
 WHISPER_CUDA = {
     "cublas64_12.dll", "cublaslt64_12.dll", "cudart64_12.dll",
     "nvrtc64_120_0.dll", "nvrtc-builtins64_124.dll",

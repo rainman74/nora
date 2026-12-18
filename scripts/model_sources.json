@@ -177,42 +177,6 @@
       "url": "https://huggingface.co/camenduru/SadTalker/resolve/main/new/checkpoints/SadTalker_V0.0.2_512.safetensors"
     },
     {
-      "path": "latentsync/src/checkpoints/latentsync_unet.pt",
-      "url": "https://huggingface.co/ByteDance/LatentSync-1.5/resolve/main/latentsync_unet.pt"
-    },
-    {
-      "path": "latentsync/src/checkpoints/whisper/tiny.pt",
-      "url": "https://huggingface.co/ByteDance/LatentSync-1.5/resolve/main/whisper/tiny.pt"
-    },
-    {
-      "path": "latentsync/sd-vae-ft-mse/config.json",
-      "url": "https://huggingface.co/stabilityai/sd-vae-ft-mse/resolve/main/config.json"
-    },
-    {
-      "path": "latentsync/sd-vae-ft-mse/diffusion_pytorch_model.safetensors",
-      "url": "https://huggingface.co/stabilityai/sd-vae-ft-mse/resolve/main/diffusion_pytorch_model.safetensors"
-    },
-    {
-      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/1k3d68.onnx",
-      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/1k3d68.onnx"
-    },
-    {
-      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/2d106det.onnx",
-      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/2d106det.onnx"
-    },
-    {
-      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/det_10g.onnx",
-      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/det_10g.onnx"
-    },
-    {
-      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/genderage.onnx",
-      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/genderage.onnx"
-    },
-    {
-      "path": "latentsync/src/checkpoints/auxiliary/models/buffalo_l/w600k_r50.onnx",
-      "url": "https://huggingface.co/hacksider/deep-live-cam/resolve/main/buffalo_l/buffalo_l/w600k_r50.onnx"
-    },
-    {
       "path": "gfpgan/weights/alignment_WFLW_4HG.pth",
       "url": "https://github.com/xinntao/facexlib/releases/download/v0.1.0/alignment_WFLW_4HG.pth"
     },
@@ -242,18 +206,6 @@
         "examples",
         "docs",
         "gfpgan/weights"
-      ]
-    },
-    {
-      "path": "latentsync/src",
-      "sentinel": "predict.py",
-      "url": "https://github.com/bytedance/LatentSync/archive/a229c3948406bc2cf6eaf4873e662e70c6a04746.zip",
-      "exclude": [
-        ".git",
-        "docs",
-        "assets",
-        "eval",
-        "temp"
       ]
     }
   ],

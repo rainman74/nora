@@ -312,16 +312,6 @@
           "still": true,
           "prewarm": true
         },
-        "latentsync": {
-          "type": "latentsync",
-          "checkpoint": "../models/latentsync/src/checkpoints/latentsync_unet.pt",
-          "vae": "../models/latentsync/sd-vae-ft-mse",
-          "reference": "../assets/src/avatar_base.png",
-          "steps": 15,
-          "guidance": 1.0,
-          "deepcache": false,
-          "prewarm": false
-        },
         "avtr1": {
           "type": "avtr1",
           "url": "http://127.0.0.1:8798",

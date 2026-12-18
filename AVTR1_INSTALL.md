@@ -171,7 +171,7 @@ cd "$TARGET"
 ### 5.2 P2 – Nora-Profil
 
 - `config\nora.json` enthält `video.engine.profiles.avtr1` (`type: avtr1`, `url: http://127.0.0.1:8798`, `wsl_distro: Ubuntu`, `background: plain_white`, `timeout_s: 300`).
-- Für den Test ist `video.engine.profile` auf **`avtr1`** gestellt; SadTalker und LatentSync bleiben als Profile erhalten. Der bestehende Video-Button startet das konfigurierte Profil; am Video-Modus-/Wav2Lip-Lebenszyklus wurde nichts geändert.
+- Für den Test ist `video.engine.profile` auf **`avtr1`** gestellt; SadTalker bleibt als Profil erhalten. Der bestehende Video-Button startet das konfigurierte Profil; am Video-Modus-/Wav2Lip-Lebenszyklus wurde nichts geändert.
 - `server\app.py`: `render_avtr1()` + Engine-Weiche; nutzt **`job["reference"]`** und `reference_width/height`; der AVTR-Pfad verwendet keine Wav2Lip-/HDTR-Komponenten. SadTalker-Bedingungen wurden auf `engine == "sadtalker"` eingeengt, damit AVTR-1 nicht versehentlich den SadTalker-Fallback startet.
 - Fortschritt: Bridge `/progress` wird auf Noras 20–80 %-Band abgebildet; Status/Fehler bleiben im bestehenden `VIDEO_JOBS`-Schema.
 - End-to-End getestet über `POST /api/video` mit Browser-Referenz 900×636: Job `63f39dadf114` → `status: done`, 900×636, 19,2 s inklusive erstem Pipeline-Laden; ein vorheriger Warm-Job war in 11,6 s fertig.

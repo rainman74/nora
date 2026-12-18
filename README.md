@@ -89,7 +89,7 @@ supplemented from `tensorrt_libs`; see `CLAUDE.md` for details.
 
 **`scripts\install_models.cmd`** (PowerShell core: `scripts\install_models.ps1`)
 idempotently downloads missing files from `scripts\model_sources.json` into
-`models\`, adds the SadTalker/LatentSync source trees and builds missing
+`models\`, adds the SadTalker source tree and builds missing
 TensorRT engines under `models\trt\cache`. The model path is independent of the
 venv; the installer uses the existing `venv\Scripts\python.exe`, and missing
 components are downloaded as `.part` files and only renamed after a complete
@@ -98,10 +98,10 @@ Existing models are never deleted. TensorRT engine generation occupies the GPU;
 run `scripts\stop_all.cmd` during the build.
 
 `start_all.cmd` waits until the worker (8790) and server (8765/8443) respond.
-SadTalker (8792) and LatentSync (8794) are only awaited when their profile in
-the ini has `prewarm: true` (`video.engine.profiles.sadtalker` or
-`…latentsync`); after that it prints its completion message (timeout 600 s,
-otherwise a warning listing the missing services). `stop_all.cmd` only prints a
+SadTalker (8792) is only awaited when its profile in the ini has
+`prewarm: true` (`video.engine.profiles.sadtalker`); after that it prints its
+completion message (timeout 600 s, otherwise a warning listing the missing
+services). `stop_all.cmd` only prints a
 stop confirmation.
 
 Then open in the browser: `https://<LAN-IP>:8443/` (LAN) or
@@ -110,14 +110,12 @@ redirected to HTTPS (the microphone requires a secure context). Without a
 worker, live mode runs without model frames.
 
 The services stay warm until `stop_all` runs: the server starts SadTalker only
-when `video.engine.profiles.sadtalker.prewarm` is `true`, and LatentSync only
-when `video.engine.profiles.latentsync.prewarm` is `true`. Otherwise the video
-services stay off — they are not needed for live mode — and start on demand
-when a video job needs one. The lip-sync worker keeps Wav2Lip/the enhancer
+when `video.engine.profiles.sadtalker.prewarm` is `true`. Otherwise the video
+service stays off — it is not needed for live mode — and starts on demand
+when a video job needs it. The lip-sync worker keeps Wav2Lip/the enhancer
 loaded. Closing the browser stops nothing. Start through `scripts\launch_hidden.py` with `pythonw.exe`
 — no console windows, no terminal tabs. Logs: `logs\worker.out|err`,
-`logs\server.out|err`, `logs\sadtalker.out|err`, `logs\latentsync.out|err`,
-`logs\whisper-server.log`. **`start_all.cmd` clears `logs\` on every call** (log
+`logs\server.out|err`, `logs\sadtalker.out|err`, `logs\whisper-server.log`. **`start_all.cmd` clears `logs\` on every call** (log
 files and subfolders); the folder itself remains.
 
 ## Repository contents, Git LFS and missing parts
@@ -150,8 +148,8 @@ functional. Do not use a "Download ZIP" archive. For `models\trt`: the ready
 engine caches are in the repository; if they are missing or incomplete,
 `scripts\install_models.cmd --trt-only` rebuilds them.
 
-**Not in the repository** (excluded by `.gitignore`): `models\latentsync`,
-`models\sadtalker`, generated AVTR runtime caches
+**Not in the repository** (excluded by `.gitignore`): `models\sadtalker`,
+generated AVTR runtime caches
 (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
 `server\avtr-1-win\.cache`), as well as `venv\`,
 `python\`, `certs\*.key`, `certs\*.srl`, `certs\ca.crt`, `certs\server.crt`,
@@ -166,7 +164,7 @@ The following parts must additionally be present for video:
 | Required | Source |
 |---|---|
 | `venv\`, `python\` and certificates | `scripts\install_env.cmd` (idempotent) |
-| `models\sadtalker` and `models\latentsync` | **not in the repository** by default; `scripts\install_models.cmd` downloads both missing trees from `scripts\model_sources.json`. Only the folder for the active `video.engine.profile` is required; the installer always downloads both. |
+| `models\sadtalker` | **not in the repository** by default; `scripts\install_models.cmd` downloads the missing SadTalker tree from `scripts\model_sources.json`. Only needed if SadTalker is used. |
 | AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven engines, plugin DLL). No HuggingFace token or clone is needed. |
 | `ffmpeg.exe` in `PATH` | FFmpeg is used for video encoding and Whisper audio preparation. A build with CUDA/NVENC support is recommended; without it the final encode falls back to `libx264`. |
 | Enhancer/TRT models (`gpen`, `gfpgan`, `codeformer`, `restoreformer`, `hdtr`, `trt`, `torch`) | **from the repository via Git LFS**; `models\trt` can alternatively be rebuilt with `scripts\install_models.cmd --trt-only`. |
@@ -220,7 +218,6 @@ must be clarified before publication.
 | Main server (HTTP/HTTPS + WebSocket) | `http://127.0.0.1:8765`, `https://<LAN-IP>:8443` | `server\app.py` (venv) |
 | Lip-sync worker (Wav2Lip + enhancer) | `127.0.0.1:8790` | `server\lipsync_worker.py` (venv) |
 | SadTalker service (video, persistent) | `127.0.0.1:8792` | `server\sadtalker_worker.py` (venv) |
-| LatentSync service (video, persistent) | `127.0.0.1:8794` | `server\latentsync_worker.py` (venv) |
 | Local Whisper server (STT fallback) | `http://127.0.0.1:8796` | `server\whisper\whisper-server.exe` (managed by the main server; `stt.prewarm`) |
 
 `stop_all.cmd` stops everything (process patterns + ports
@@ -233,7 +230,7 @@ quotes.
 nora\
 ├─ server\        app.py (FastAPI: HTTP/HTTPS, WS, STT, LLM, Piper, video jobs),
 │                 lipsync_worker.py (Wav2Lip 96/256 + enhancer), wav2lip256.py,
-│                 sadtalker_worker.py, latentsync_worker.py, whisper\ (whisper-server.exe + DLLs,
+│                 sadtalker_worker.py, whisper\ (whisper-server.exe + DLLs,
 │                 via Git LFS), wav2lip_src\ (audio.py, hparams.py, models\ — Wav2Lip source)
 ├─ web\           index.html, app.js, avatar.js, style.css
 ├─ assets\        portrait, eye/mouth states, masks; sources in assets\src
@@ -242,10 +239,10 @@ nora\
 │                 nora_paths.py, install_env.cmd/.ps1 + requirements/ + install_support/,
 │                 install_models.cmd/.ps1 + install_models.py + model_sources.json,
 │                 certificates (make_certs.sh, trust_ca.cmd,
-│                 open_firewall.cmd), gpen_video.py, gfpgan_video.py, latentsync_video.py
+│                 open_firewall.cmd), gpen_video.py, gfpgan_video.py
 ├─ certs\         ca.crt, server.crt/.key, openssl.cnf
 ├─ models\        (mostly via LFS) wav2lip\, gpen\, gfpgan\ (incl. weights\), codeformer\,
-│                 restoreformer\, hdtr\, sadtalker\, latentsync\, whisper\, torch\, trt\, voices\
+│                 restoreformer\, hdtr\, sadtalker\, whisper\, torch\, trt\, voices\
 ├─ logs\          runtime logs, video jobs (not in the repo; cleared on start)
 ├─ venv\          shared runtime for server, GPU workers and Piper (not in the repo)
 ├─ python\        CPython 3.12.15 runtime (not in the repo)
@@ -259,10 +256,10 @@ Models in detail: `models\wav2lip\` (`wav2lip96.onnx`, `wav2lip256.onnx`),
 `models\hdtr\` (`lip-clarity-model.pth` 191 MB, HDTR-Net; `lip-clarity-model.onnx`
 62 MB, exported from it; `landmarks.json` cache of the 68-point landmarks of
 the base and wide-open portrait),
-`models\sadtalker\`, `models\latentsync\` (src, `latentsync_unet.pt`,
-`sd-vae-ft-mse`, `checkpoints\auxiliary` InsightFace, `checkpoints\whisper`),
-`models\whisper\` (`whisper-large-v3-turbo` and `ggml-silero-v6.2.0.bin`
-are bundled; further ggml variants are optional local downloads),
+`models\sadtalker\` (only needed for the optional SadTalker engine),
+`models\whisper\` (`whisper-large-v3-turbo` main, `ggml-large-v3-turbo-q5_0.bin`
+fallback and `ggml-silero-v6.2.0.bin` VAD are bundled; other Whisper variants
+were removed),
 `models\torch\hub\checkpoints\` (`s3fd-619a316812.pth`, `2DFAN4-11f355bf06.pth.tar`
 for `face_alignment`) and `models\trt\cache\` (TensorRT engines).
 `TORCH_HOME` is set to `models\torch` in `scripts\nora_paths.py`, so the model
@@ -441,7 +438,6 @@ transition.
 | Profile | Input | Note |
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
-| `latentsync` | 1 s reference clip + audio | persistent service 8794; LatentSync 1.5 (256 px, 15 steps, guidance 1.0, DeepCache off); weights local in `models\latentsync` |
 | `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; starts via `scripts\start_wsl.cmd` only when native AVTR-1 is not installed |
 | `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts via `start_all.cmd` or `scripts\start_avtr1_win.cmd` |
 
@@ -452,9 +448,7 @@ After every video job Nora removes its WAV, reference image and intermediate ren
 SadTalker is not a diffusion model: `vae`, `steps`, `guidance` and `deepcache`
 do not exist there. Instead `checkpoint` (directory), `reference` (source
 image), `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size` and
-`still` are configurable. LatentSync always uses `venv\Scripts\pythonw.exe`,
-`scripts\latentsync_video.py` and `configs/unet/stage2.yaml`; these three are
-fixed pipeline constants, not ini keys.
+`still` are configurable.
 
 SadTalker itself runs with **PyTorch/CUDA** (no TensorRT/ONNX Runtime);
 TensorRT is used in video only by the downstream enhancer. `checkpoint` is a
@@ -485,16 +479,13 @@ final encode scales to the target size in a single pass. No additional
 encoding pass. `video.engine.profiles.sadtalker.reference` remains the fallback
 for calls without a client reference.
 
-For LatentSync, a 1-second clip is generated from the portrait; the model
-returns 900×900. The service loads the model on the first video request and
-keeps it; `scripts\latentsync_video.py` remains as a one-shot fallback. Then
 `video.enhancer` is applied (profiles `gfpgan`, `gpen-256/512/1024`, `none` and
 `gfpgan-rt`, `gpen-256-rt`, `gpen-512-rt`, `gfpgan-1024-rt`, `restoreformer-rt`,
 `codeformer-rt`): `gpen-*`, `gfpgan-rt`, `gfpgan-1024-rt`, `restoreformer-rt`,
 `codeformer-rt` via `scripts\gpen_video.py` (TensorRT FP16, engine cache;
 `codeformer-rt` with `--fidelity`), `gfpgan` via `scripts\gfpgan_video.py`
-(PyTorch GFPGANer), `none` = raw. Both renderers run without their own
-enhancer. During rendering the lip-sync worker is stopped and restarted
+(PyTorch GFPGANer), `none` = raw. SadTalker runs without its own enhancer.
+During rendering the lip-sync worker is stopped and restarted
 afterwards (GPU). Video jobs are in `videos\`.
 
 **AVTR-1 (`avtr1-win` native, active; `avtr1` WSL, fallback):** Both use the
@@ -511,7 +502,7 @@ unchanged on port 8798 with its Pixi environment and source under
 `server\avtr-1`; it is not started when the native installation exists.
 `scripts\start_all.cmd` starts exactly one AVTR-1 bridge; `start_avtr1_win.cmd`
 / `stop_avtr1_win.cmd` control the native bridge, `start_wsl.cmd` /
-`stop_wsl.cmd` the WSL fallback. Like SadTalker/LatentSync the active engine is
+`stop_wsl.cmd` the WSL fallback. Like SadTalker the active engine is
 activated with the Video button; while video mode is active Wav2Lip/HDTR stays
 off and the second click turns video mode off again.
 
@@ -572,7 +563,7 @@ for single-user access.
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
 | `lipsync.smooth_temporal`, `interpolation_weight`, `sharpness`, `hf_detail`, `exposure_match` | Temporal smoothing (0 = off; 0.2–0.3 for jitter; `interpolation_weight` = alias with precedence), sharpening after the enhancer (0..2, sigma 3), high-frequency portrait details (default 0.85, only without enhancer), brightness matching (0..1, 96 px only) |
-| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`, `latentsync`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`; LatentSync: `checkpoint`, `vae`, `reference`, `steps` 15, `guidance` 1.0, `deepcache`, `prewarm` (start on demand, default). `python`, `script`, `config` are pipeline constants (not in the ini) |
+| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`. SadTalker is configured via its checkpoint/reference/size/preprocess/pose_style/expression_scale/batch_size/still/prewarm keys. |
 | `video.enhancer.profile`, `…profiles` | Video post-processing (like `lipsync.enhancer`, without `every_frame`) |
 | `ui.captions`, `ui.object_fit` | Subtitles; `cover`/`contain` for display |
 | `ui.video_freeze` | `true` freezes the canvas while waiting for a video; `false` keeps the avatar moving (currently `false`; ini change requires a server restart) |
@@ -604,9 +595,6 @@ Notes:
   additionally `fidelity` (`w`).
 - **Wav2Lip-256** has its own architecture (`server\wav2lip256.py`) and a larger
   face crop.
-- **LatentSync 1.5** is a video engine profile, not a lip-sync profile;
-  `deepcache` is `false` (DeepCache made runs stall), `prewarm: false` (model
-  loads on first job; 10 GB VRAM is not enough for everything at once).
 - The **worker** reads `lipsync.*` only at startup, and the **server** reads all
   other blocks only at startup — after changes run `stop_all.cmd` +
   `start_all.cmd`.
@@ -627,8 +615,7 @@ directory**) or use the placeholder syntax:
 Resolution happens centrally in `scripts\nora_paths.py` (`ROOT` = `scripts\..`,
 `APPPATH` = `scripts\..\..`; `APPPATH` and `TORCH_HOME` are set as environment
 variables). The start script (`start_all.cmd`) also sets `APPPATH` and derives
-its paths from `%~dp0..`. Inside the LatentSync repository its own relative
-configuration applies (`configs/unet/stage2.yaml`).
+its paths from `%~dp0..`.
 
 ## Changing the portrait images
 
@@ -669,7 +656,6 @@ torch/face_alignment):
 curl -s 127.0.0.1:8765/api/health          # build, voice, rate, enhancer, worker provider
 curl -s 127.0.0.1:8790/health              # GPU worker
 curl -s 127.0.0.1:8792/health              # SadTalker
-curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 

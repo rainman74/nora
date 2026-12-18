@@ -1,10 +1,10 @@
 """Start Nora services without a console window (used by start_all.cmd).
 
-    pythonw.exe scripts\\launch_hidden.py [all|worker|server|sadtalker|latentsync]
+    pythonw.exe scripts\\launch_hidden.py [all|worker|server|sadtalker]
 
 Each service gets logs\\<name>.out / .err and runs detached (no cmd box) until
 scripts\\stop_all.cmd is run. "all" starts the lip-sync worker and the server;
-SadTalker and LatentSync are warmed by the server at startup (single owner, no
+SadTalker is warmed by the server at startup (single owner, no
 duplicate processes).
 """
 from __future__ import annotations
@@ -23,7 +23,6 @@ SERVICES = {
     "worker": (ROOT / "venv" / "Scripts" / "pythonw.exe", str(ROOT / "server" / "lipsync_worker.py")),
     "server": (ROOT / "venv" / "Scripts" / "pythonw.exe", str(ROOT / "server" / "app.py")),
     "sadtalker": (ROOT / "venv" / "Scripts" / "pythonw.exe", str(ROOT / "server" / "sadtalker_worker.py")),
-    "latentsync": (ROOT / "venv" / "Scripts" / "pythonw.exe", str(ROOT / "server" / "latentsync_worker.py")),
 }
 
 
@@ -43,13 +42,13 @@ def start(name: str) -> None:
 
 def main() -> None:
     target = sys.argv[1] if len(sys.argv) > 1 else "all"
-    # "all": worker + server; the server starts SadTalker and LatentSync itself
+    # "all": worker + server; the server starts SadTalker itself
     names = ["worker", "server"] if target == "all" else [target]
     for name in names:
         if name in SERVICES:
             start(name)
         else:
-            print(f"[Nora] unknown: {name} (all|worker|server|sadtalker|latentsync)")
+            print(f"[Nora] unknown: {name} (all|worker|server|sadtalker)")
 
 
 if __name__ == "__main__":

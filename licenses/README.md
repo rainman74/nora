@@ -39,11 +39,9 @@
 | FFmpeg (`ffmpeg.exe` in `PATH`) | External prerequisite, not bundled or installed by Nora. The applicable license depends on the selected FFmpeg build (LGPL/GPL and optional components; check `ffmpeg -version`). To obtain the tested FFmpeg 9.1 full build, download from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-full_build.7z). | No bundled license text; verify the installed build. |
 | Piper 1.9.2 (`piper-tts==1.9.2`, piper1-gpl) | **GPL-3.0-or-later**; installed in `venv` by `install_env` | `python/piper-tts/licenses/COPYING`, `upstream/OHF-Voice-piper1-gpl/COPYING` |
 | SadTalker | **Apache 2.0** (Tencent; observe third-party components); HF model card vinthony additionally MIT | `upstream/OpenTalker-SadTalker/LICENSE`, `upstream/vinthony-SadTalker/README.md` |
-| LatentSync 1.5 | Code **Apache 2.0**; model card **OpenRAIL++** | `upstream/bytedance-LatentSync/LICENSE`, `upstream/ByteDance-LatentSync-1.5/CreativeML-OpenRAIL++-M.txt`, `upstream/ByteDance-LatentSync-1.5/README.md` |
 | Whisper models (installed separately) | OpenAI Whisper **MIT** (ggml conversion; whisper.cpp runtime is in the repository) | `upstream/openai-whisper/LICENSE` |
 | Silero VAD | **MIT** | `upstream/snakers4-silero-vad/LICENSE` |
 | InsightFace / Buffalo-L | Code **MIT**; model weights are limited to non-commercial research unless a commercial license is obtained (see upstream README) | `upstream/deepinsight-insightface/README.md` |
-| sd-vae-ft-mse | **MIT** | `upstream/stabilityai-sd-vae-ft-mse/README.md` |
 
 ## Code Components and Python Dependencies
 

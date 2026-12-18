@@ -416,7 +416,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 296
+BUILD = 297
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1545,7 +1545,7 @@ def _prune_video_files() -> None:
             if path.is_dir():
                 shutil.rmtree(path, ignore_errors=True)
             elif (path.suffix.lower() in (".wav", ".png")
-                  or path.name.endswith(("_raw.mp4", "_gpen.mp4", "_gfpgan.mp4", "_latentsync.mp4"))):
+                  or path.name.endswith(("_raw.mp4", "_gpen.mp4", "_gfpgan.mp4"))):
                 path.unlink(missing_ok=True)
         except OSError:
             pass
@@ -1577,12 +1577,6 @@ async def _remux_faststart(source: Path, target: Path) -> bool:
 
 # --- cached SadTalker service (models stay loaded while the browser is open) ---
 SADTALKER_URL = "http://127.0.0.1:8792"
-LATENTSYNC_URL = "http://127.0.0.1:8794"
-# Optional service: preloading is controlled by the existing
-# video.engine.profiles.latentsync.prewarm flag (false = not started at server
-# boot; the service can still be started on demand for a LatentSync video job).
-_LATENTSYNC_PROFILE = (((CFG.get("video") or {}).get("engine") or {}).get("profiles") or {}).get("latentsync") or {}
-LATENTSYNC_PREWARM = bool(_LATENTSYNC_PROFILE.get("prewarm", False))
 # SadTalker is only needed for video mode; prewarm: false keeps it off until a
 # video job actually needs it (live mode only uses lipsync_worker + server).
 _SADTALKER_PROFILE = (((CFG.get("video") or {}).get("engine") or {}).get("profiles") or {}).get("sadtalker") or {}
@@ -1694,34 +1688,6 @@ async def sadtalker_watchdog() -> None:
     return
 
 
-async def latentsync_healthy() -> bool:
-    try:
-        r = await http_client().get(LATENTSYNC_URL + "/health", timeout=1.5)
-        return r.status_code == 200 and r.json().get("ok") is True
-    except Exception:  # noqa: BLE001
-        return False
-
-
-async def start_latentsync() -> bool:
-    """Start the persistent LatentSync service once (models load on first job)."""
-    if await latentsync_healthy():
-        return True
-    try:
-        log = open(ROOT / "logs" / "latentsync_worker.out", "ab")
-        subprocess.Popen(
-            f'"{SADTALKER_PY}" -u "{ROOT / "server" / "latentsync_worker.py"}"',
-            cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT,
-            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
-                                   | CREATE_NO_WINDOW))
-    except Exception:  # noqa: BLE001
-        return False
-    for _ in range(90):
-        await asyncio.sleep(2)
-        if await latentsync_healthy():
-            return True
-    return False
-
-
 def stop_lipsync_worker() -> None:
     """The 10 GB card cannot hold SadTalker, GPEN and Wav2Lip at once."""
     _stop_nora_listener(8790)
@@ -1820,55 +1786,6 @@ def sadtalker_cmd(wav: Path, outdir: Path, prof: dict | None = None,
     if prof.get("batch_size") is not None:
         args += ["--batch_size", str(int(prof["batch_size"]))]
     return args
-
-
-async def render_latentsync(job_id: str, wav_path: Path, outdir: Path, prof: dict) -> Path | None:
-    """Video mode with LatentSync 1.5 through the persistent service (8794);
-    falls back to the one-shot script when the service is unavailable."""
-    out = VIDEO_DIR / f"{job_id}_latentsync.mp4"
-    if await latentsync_healthy() or await start_latentsync():
-        try:
-            resp = await http_client().post(
-                LATENTSYNC_URL + "/generate",
-                json={"audio": str(wav_path), "out": str(out)}, timeout=3600)
-            data = resp.json()
-            if data.get("ok") and Path(str(data.get("video", ""))).exists():
-                return Path(data["video"])
-        except Exception:  # noqa: BLE001
-            pass
-    # fallback: the one-shot CLI (loads the 5 GB model again)
-    ffmpeg = FFMPEG
-    ref = outdir / "reference.mp4"
-    image = resolve_path(prof.get("reference") or (ROOT / "assets" / "src" / "avatar_base.png"))
-    mk = await asyncio.create_subprocess_exec(
-        ffmpeg, "-v", "error", "-y", "-loop", "1", "-i", str(image),
-        "-vf", "scale=900:900", "-t", "1", "-r", "25",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(ref),
-        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-        creationflags=CREATE_NO_WINDOW)
-    await mk.wait()
-    if not ref.exists():
-        return None
-    out = VIDEO_DIR / f"{job_id}_latentsync.mp4"
-    # python/script/config are pipeline constants, not per-profile settings.
-    py = str(ROOT / "venv" / "Scripts" / "pythonw.exe")
-    script = str(ROOT / "scripts" / "latentsync_video.py")
-    args = [py, script, "--video", str(ref), "--audio", str(wav_path), "--out", str(out)]
-    if prof.get("checkpoint"):
-        args += ["--ckpt", str(resolve_path(prof["checkpoint"]))]
-    if prof.get("vae"):
-        args += ["--vae", str(resolve_path(prof["vae"]))]
-    if prof.get("steps") is not None:
-        args += ["--steps", str(prof["steps"])]
-    if prof.get("guidance") is not None:
-        args += ["--guidance", str(prof["guidance"])]
-    log = open(ROOT / "logs" / "latentsync.out", "ab")
-    proc = await asyncio.create_subprocess_exec(
-        *args, cwd=str(ROOT), stdout=log, stderr=log,
-        creationflags=CREATE_NO_WINDOW)
-    await proc.wait()
-    log.close()
-    return out if out.exists() and out.stat().st_size > 10000 else None
 
 
 async def _video_progress_ticker(job: dict, log_path: Path | None = None,
@@ -2080,9 +1997,7 @@ async def video_worker(job_id: str, text: str) -> None:
                 ensure_gfpgan_weights(_enh_prof.get("model"))
             candidate: Path | None = None
             progress_task = None
-            if engine == "latentsync":
-                candidate = await render_latentsync(job_id, wav_path, outdir, _eng_prof)
-            elif engine == "avtr1":
+            if engine == "avtr1":
                 candidate = await render_avtr1(
                     job_id, wav_path, outdir, _eng_prof, reference_path, job)
             elif engine == "avtr1-win":
@@ -2362,8 +2277,6 @@ async def _startup() -> None:
     _WARMED = True
     if SADTALKER_PREWARM:
         asyncio.create_task(start_sadtalker())
-    if LATENTSYNC_PREWARM:
-        asyncio.create_task(start_latentsync())
     if STT_PREWARM:
         asyncio.create_task(_prewarm_whisper_server())
     asyncio.create_task(_prewarm_piper())
@@ -2492,7 +2405,6 @@ async def health() -> JSONResponse:
         "android_echo_delay_ms": (CFG.get("ui") or {}).get("android_echo_delay_ms", 300),
         "android_echo_warmup_ms": (CFG.get("ui") or {}).get("android_echo_warmup_ms", 600),
         "object_fit": str((CFG.get("ui") or {}).get("object_fit") or "contain"),
-    "latentsync_prewarm": LATENTSYNC_PREWARM,
     "sadtalker_prewarm": SADTALKER_PREWARM,
     "android_interrupt_margin": float((CFG.get("ui") or {}).get("android_interrupt_margin", 1.35)),
     "android_interrupt_min": float((CFG.get("ui") or {}).get("android_interrupt_min", 0.07)),

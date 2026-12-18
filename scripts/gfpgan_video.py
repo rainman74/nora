@@ -2,7 +2,7 @@
 
 Same restorer and settings as the live worker (GFPGANer, weight 0.8, input crop
 resized to 320 px). Used by the video mode for enhancer profiles of type
-`gfpgan`, for both SadTalker and LatentSync output.
+`gfpgan`, for SadTalker output.
 
     venv\\Scripts\\python.exe scripts\\gfpgan_video.py in.mp4 out.mp4
 

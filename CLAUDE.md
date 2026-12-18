@@ -15,7 +15,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   RTX 40/50). The legacy `avtr1` WSL profile on port 8798 remains untouched as
   fallback. AVTR-1 receives the current browser reference per job and renders
   at the reference's native viewport size; Wav2Lip/HDTR is not used while
-  video mode is active. SadTalker/LatentSync still use the configured
+  video mode is active. SadTalker still uses the configured
   enhancer/encoder. Video jobs and intermediates are under `videos/` (outside
   the cleaned logs).
 - **Vision:** the eye is a toggle. While enabled, a fresh webcam image is sent to
@@ -135,7 +135,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   `models\whisper\ggml-silero-v6.2.0.bin`, `models\avtr-1`,
   `server\avtr-1` and `server\avtr-1-win` (source, models, seven sm86
   engines, optional seven AMPERE_PLUS engines, Windows plugin DLL).
-- **Not in the repository:** `models\latentsync`, `models\sadtalker`,
+- **Not in the repository:** `models\sadtalker`,
   generated AVTR runtime caches
   (`server\avtr-1\.cache`, `.pixi`, `.tools`, `.wsl-home`,
   `server\avtr-1-win\.cache`), `venv\`, `python\`, certificates and logs.
@@ -143,15 +143,15 @@ operation and configuration, and `licenses/README.md` for licensing.
 - After cloning run `git lfs install` and `git lfs pull`; without an LFS pull
   the model files are only pointers. Do not use a download ZIP for LFS models.
 - **Model installer:** `scripts\install_models.cmd` / `.ps1` →
-  `install_models.py` + `model_sources.json` (73 file entries, two source
-  archives, HDTR checkpoint via Google Drive). It downloads missing files
+  `install_models.py` + `model_sources.json` (49 file entries, one source
+  archive, HDTR checkpoint via Google Drive). It downloads missing files
   atomically as `.part`, never deletes existing models, and builds missing
   TensorRT engines. Options: `--download-only`, `--trt-only`, `--dry-run`.
 - **SadTalker checkpoints:** `SadTalker_V0.0.2_256.safetensors` and
   `SadTalker_V0.0.2_512.safetensors` are installed under
   `models\sadtalker\checkpoints`; the active render size is 512.
-- **Runtime models not in the repo:** `models\sadtalker` and
-  `models\latentsync` are fetched by `install_models.cmd`; the complete
+- **Runtime models not in the repo:** `models\sadtalker` is fetched by
+  `install_models.cmd`; the complete
   Whisper bundle (`whisper-large-v3-turbo` main,
   `ggml-large-v3-turbo-q5_0.bin` fallback, Silero VAD) is bundled via Git LFS.
   All other Whisper variants were removed. The Whisper
@@ -172,8 +172,9 @@ operation and configuration, and `licenses/README.md` for licensing.
   `assets/avatar_src.jpg` is not versioned. For new images:
   `install_variants.py` → `classify_frames.py` → `align_assets.py` →
   `sync_assets.py` → `make_masks.py`, then restart the worker.
-- **Video:** the weights for SadTalker and LatentSync are not in the repository;
-  see the installer. The SadTalker worker and CLI fallback patch RetinaFace
+- **Video:** the weights for SadTalker are not in the repository; see the installer.
+  LatentSync was completely removed in Build 297 (models, worker, one-shot script,
+  config profile, installer sources and licenses). The SadTalker worker and CLI fallback patch RetinaFace
   detection through `scripts\sadtalker_bounds.py`: detection boxes are clamped
   to image bounds, otherwise a dynamic browser reference with negative `y1`
   produces an empty crop and `cv2.error: !ssize.empty()`.
@@ -229,8 +230,8 @@ operation and configuration, and `licenses/README.md` for licensing.
   `rainman74/avtr-1-win` remains upstream. Nested `.git` metadata was moved
   out to `D:\Apps\nora-test\git-backups` so Nora tracks the files directly.
 
-- Current build: **Build 296** (`server\app.py`, `web\index.html`), tag
-  `build-296`; build changes bump both files.
+- Current build: **Build 297** (`server\app.py`, `web\index.html`), tag
+  `build-297`; build changes bump both files.
 
 - The build number lives in `server/app.py` (`BUILD`) and as cache-buster in
   `web/index.html` (`?v=`); bump both together.

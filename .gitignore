@@ -1,7 +1,6 @@
 # Models: latent-sync and SadTalker stay local; the complete required
 # Whisper bundle (main, fallback, VAD) and AVTR-1 are tracked through Git LFS
 # (see .gitattributes).
-models/latentsync/
 models/sadtalker/
 
 # AVTR-1 sources, models and native bundle are part of the online repo.

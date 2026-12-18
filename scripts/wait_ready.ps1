@@ -8,9 +8,6 @@ try {
     if ($cfg.video.engine.profiles.sadtalker.prewarm) {
         $targets += @{ Name = 'SadTalker (8792)'; Url = 'http://127.0.0.1:8792/health' }
     }
-    if ($cfg.video.engine.profiles.latentsync.prewarm) {
-        $targets += @{ Name = 'LatentSync (8794)'; Url = 'http://127.0.0.1:8794/health' }
-    }
 } catch { }
 $deadline = (Get-Date).AddSeconds(600)
 $pending = @($targets)

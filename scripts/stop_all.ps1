@@ -4,7 +4,6 @@ $patterns = @(
     (Join-Path $root 'server\app.py'),
     (Join-Path $root 'server\lipsync_worker.py'),
     (Join-Path $root 'server\sadtalker_worker.py'),
-    (Join-Path $root 'server\latentsync_worker.py'),
     (Join-Path $root 'server\piper_worker.py'),
     (Join-Path $root 'models\sadtalker\src\inference.py')
 )
@@ -20,7 +19,7 @@ foreach ($p in $procs) {
 Get-CimInstance Win32_Process -Filter "Name='whisper-server.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-foreach ($port in 8765, 8443, 8790, 8792, 8794, 8796) {
+foreach ($port in 8765, 8443, 8790, 8792, 8796) {
     $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     if ($conn) {
         $pid2 = ($conn | Select-Object -First 1).OwningProcess
