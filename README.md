@@ -290,7 +290,10 @@ in media mode and the volume buttons control **media volume** (with processing
 enabled, Chrome on Android switches to “call” mode, the buttons control call
 volume and the sound stays fixed/too loud). Because the microphone hears Nora's
 own speaker without echo suppression, **automatic voice interruption on
-Android** is calibrated against the **delayed TTS signal**
+Android is disabled by default** (`ui.android_voice_interrupt: false`): Nora
+must not react to her own playback. **Tapping the microphone** interrupts
+immediately and starts a fresh listening take. If automatic Android voice
+interruption is enabled explicitly, it is calibrated against the **delayed TTS signal**
 (`ui.android_echo_delay_ms`, default 300 ms) and enabled only after a warm-up
 phase (`ui.android_echo_warmup_ms`, 600 ms). The echo component is learned as
 the upper quartile of measurements plus a 20% safety margin; interruption only
@@ -537,7 +540,7 @@ for single-user access.
 | `vision.max_side`, `vision.jpeg_quality` | Webcam image: longest edge (1024 px) and JPEG quality (0.8) for the LLM request |
 | `vision.max_bytes`, `vision.mirror` | Maximum server-side image size (4,000,000 bytes) and optional mirroring (default `false`) |
 | `progress.video`, `progress.wad2lip` | Progress display instead of the three dots: `dots` or `percent`; applies to video mode and live Wav2Lip (`progress` is a top-level block) |
-| `ui.android_voice_interrupt` | Automatic voice interruption on Android (default `true`; uses delayed echo calibration; tapping the mic always interrupts) |
+| `ui.android_voice_interrupt` | Automatic voice interruption on Android (default `false`; tap the mic to interrupt and start a fresh take; if enabled explicitly, uses delayed echo calibration) |
 | `ui.android_echo_delay_ms`, `android_echo_warmup_ms` | Delay of the TTS level for echo matching (300 ms) and warm-up before enabling voice interruption (600 ms) |
 | `ui.android_interrupt_margin`, `android_interrupt_min`, `android_interrupt_sustain_ms` | Android voice interruption: factor above measured echo (1.35), minimum RMS (0.07), duration above threshold (150 ms) |
 | `ui.android_interrupt_threshold` | Absolute upper bound of the Android RMS threshold (0.14; `0` = only adaptive echo threshold). Lower = more sensitive; Android only |
@@ -608,7 +611,7 @@ torch/face_alignment):
 ## Git and builds
 
 - **Build number:** in `server\app.py` (`"build": 265`) and as cache-buster in
-  `web\index.html` (`?v=286`) — change both together, otherwise the browser
+  `web\index.html` (`?v=287`) — change both together, otherwise the browser
   uses a cached UI. The build is always last in the header.
 - **Tags:** current builds are tagged `build-XX`.
 - **Repo:** `origin` = `https://github.com/rainman74/nora.git` (public), branch
@@ -625,4 +628,4 @@ curl -s 127.0.0.1:8794/health              # LatentSync
 curl -s 127.0.0.1:8796/health              # local whisper-server (only when started)
 ```
 
-Status: **Build 286** (18.12.2026). Technical status and open topics: `CLAUDE.md`.
+Status: **Build 287** (18.12.2026). Technical status and open topics: `CLAUDE.md`.

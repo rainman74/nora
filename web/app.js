@@ -24,7 +24,7 @@
   let ANDROID_ECHO_DELAY_MS = 300;
   let ANDROID_ECHO_WARMUP_MS = 600;
   let ANDROID_ECHO_SAMPLES = 14;
-  let ANDROID_VOICE_INTERRUPT = true;
+  let ANDROID_VOICE_INTERRUPT = false;
   let PREWARM_MIC = true;
   let MIC_PROMISE = null;
   let VISION_MAX_SIDE = 1024;
@@ -1391,7 +1391,17 @@
     if (STATE.alwaysOn && STATE.speaking) {
       // reliable fallback on phones: tapping the mic while she speaks stops
       // the answer immediately and keeps listening (voice barge-in optional)
+      const hadRecorder = !!STATE.recorder;
       interruptSpeech();
+      if (!hadRecorder && STATE.micCtx && !STATE.recorder) {
+        // Android has automatic voice interruption disabled (no echo
+        // cancellation). Start a fresh take after the tap, without shipping
+        // Nora's own last pre-roll block to the recognizer.
+        STATE.micRing = [];
+        STATE.micRingSamples = 0;
+        STATE.speechStarted = 0;
+        beginRecording(false);
+      }
       log("Antwort unterbrochen.", "Info:");
       return;
     }

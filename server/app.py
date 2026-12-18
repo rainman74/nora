@@ -361,7 +361,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 286
+BUILD = 287
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2175,7 +2175,7 @@ async def health() -> JSONResponse:
         "base_box": _base_face_box(),
         "avatar_blur": float((CFG.get("ui") or {}).get("avatar_blur", 0.0) or 0.0),
         "avatar_name": _avatar_name(),
-        "android_voice_interrupt": bool((CFG.get("ui") or {}).get("android_voice_interrupt", True)),
+        "android_voice_interrupt": bool((CFG.get("ui") or {}).get("android_voice_interrupt", False)),
         "android_echo_delay_ms": (CFG.get("ui") or {}).get("android_echo_delay_ms", 300),
         "android_echo_warmup_ms": (CFG.get("ui") or {}).get("android_echo_warmup_ms", 600),
         "object_fit": str((CFG.get("ui") or {}).get("object_fit") or "contain"),
