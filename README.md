@@ -38,14 +38,14 @@ See the prerequisites below before running it.
 `server\avtr-1-win`, uses the **shared Nora `venv`**, installs the AVTR-1
 helper packages additively, and validates the native **sm86** engine bundle
 (`AMPERE_PLUS` remains available as an optional bundle for RTX 40/50).
-It needs no WSL and no HuggingFace token; its models, engines and native
+It needs no WSL. A HuggingFace account, token or access is not required; its models, engines and native
 plugin arrive with the public repository via Git LFS. The existing `avtr1`
 WSL profile/installer remains untouched. `--dry-run` and `--help` are
 available on both installer entry points. `start_all.cmd` starts the bridge
 selected by `video.engine.profile`; the native bridge defaults to the
 RTX-30 `sm86` bundle; `AMPERE_PLUS` remains an optional RTX-40/50 bundle.
 
-**Optional WSL2 fallback – AVTR-1 (`avtr1`):** this is not part of the normal first installation. It requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **no HuggingFace token, HuggingFace access or GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge when the active `video.engine.profile` is `avtr1` (or when the selected native runtime is absent). The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
+**Optional WSL2 fallback – AVTR-1 (`avtr1`):** this is not part of the normal first installation. It requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **a HuggingFace account, token or access is not required, and no GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge when the active `video.engine.profile` is `avtr1` (or when the selected native runtime is absent). The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -145,7 +145,7 @@ The following parts must additionally be present for video:
 |---|---|
 | `venv\`, `python\` and certificates | `scripts\install_env.cmd` (idempotent) |
 | `models\sadtalker` | **not in the repository** by default; `scripts\install_models.cmd` downloads the missing SadTalker tree from `scripts\model_sources.json`. Only needed if SadTalker is used. |
-| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven active engines plus the FP32 fallback decoder, plugin DLL). No HuggingFace token or clone is needed. |
+| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven active engines plus the FP32 fallback decoder, plugin DLL). A HuggingFace account, token or access is not required; no clone is needed. |
 | `ffmpeg.exe` in `PATH` | FFmpeg is used for video encoding and Whisper audio preparation. A build with CUDA/NVENC support is recommended; without it the final encode falls back to `libx264`. |
 | Enhancer/TRT models (`gpen`, `gfpgan`, `codeformer`, `restoreformer`, `hdtr`, `trt`, `torch`) | **from the repository via Git LFS**; `models\trt` can alternatively be rebuilt with `scripts\install_models.cmd --trt-only`. |
 | `models\voices` for TTS | **from the repository via Git LFS** (`models\voices\*.onnx` and `.onnx.json`). |
@@ -270,8 +270,7 @@ hard-wired `venv/Scripts/piper.exe --output-raw -m <voice>`; the native 1.9
 CLI is used directly. Each voice profile contains only
 `"voice": "./models/voices/<name>.onnx"` (relative to the project root) and
 optionally `speaker`. Available profiles: `kerstin-medium` (active), `eva-k`, `ramona`,
-`kerstin`. More Piper voices for many languages are available at
-<https://huggingface.co/rhasspy/piper-voices/tree/main>.
+`kerstin`.
 The server starts Piper with `PYTHONUTF8=1` and
 `PYTHONIOENCODING=utf-8` so that German umlauts and the sharp s are read directly from UTF-8 (the
 Windows cp1252 trap). CUDA: `onnxruntime-gpu==1.32.0` in the venv; the server

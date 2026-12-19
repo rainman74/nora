@@ -14,7 +14,7 @@ scripts\1st_install_all.cmd avtr1-win   :: native default (recommended)
 scripts\1st_install_all.cmd avtr1       :: WSL2 fallback
 ```
 
-Neither requires a HuggingFace token or a GitHub clone: source code, models and engines are delivered through Git LFS from the Nora repository. Help is available with `scripts\1st_install_all.cmd --help` or `-h`.
+Neither requires a HuggingFace account, HuggingFace access or a GitHub clone: source code, models and engines are delivered through Git LFS from the Nora repository. Help is available with `scripts\1st_install_all.cmd --help` or `-h`.
 
 **Native Windows path `avtr1-win`:** `scripts\1st_install_all.cmd avtr1-win` or `scripts\install_avtr1_win.cmd` uses the bundled sources under `server\avtr-1-win` and the existing shared Nora `venv`, and validates the native **sm86** bundle. Models, engines and the plugin DLL are included in the Nora repository via Git LFS. The existing `avtr1` WSL path remains unchanged. `--dry-run` and `--help` are supported.
 
@@ -129,7 +129,7 @@ The downloaded files are under `D:\Apps\nora\models\avtr-1\main\...` (approx. 87
 
 ## 4. Models and sources from the Nora repository (no HF token required)
 
-The AVTR-1 sources (`server\avtr-1`), WSL models/engines (`models\avtr-1`) and native runtime (`server\avtr-1-win`) are distributed with the Nora repository via Git LFS. A HuggingFace account, `HF_TOKEN` or a manual download are **not** required. After a fresh clone, this is sufficient:
+The AVTR-1 sources (`server\avtr-1`), WSL models/engines (`models\avtr-1`) and native runtime (`server\avtr-1-win`) are distributed with the Nora repository via Git LFS. A HuggingFace account, HuggingFace access, `HF_TOKEN` and a manual download are **not** required. After a fresh clone, this is sufficient:
 
 ```powershell
 git lfs install
