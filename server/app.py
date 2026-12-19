@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 325
+BUILD = 326
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2053,17 +2053,38 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
             pass
 
 
-def _video_extra_persona(engine: str) -> str:
-    """Profile-specific answer-length guidance for video mode (V1)."""
-    if engine in ("avtr1", "avtr1-win"):
-        return (
-            "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
-            "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
-            "zwei kurzen Sätzen und insgesamt unter 250 Zeichen.")
-    return (
+_DEFAULT_VIDEO_PERSONAS = {
+    "avtr1": (
+        "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
+        "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
+        "zwei kurzen Sätzen und insgesamt unter 250 Zeichen."),
+    "sadtalker": (
         "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
         "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
-        "Sätzen und insgesamt unter 200 Zeichen.")
+        "Sätzen und insgesamt unter 200 Zeichen."),
+}
+
+
+def _video_extra_persona(engine: str, profile: dict | None = None) -> str:
+    """Per-engine-profile answer guidance appended only to video prompts."""
+    if profile is None:
+        name, active = video_engine()
+        if engine in (name, str(active.get("type") or name).lower()):
+            profile = active
+        else:
+            profiles = ((CFG.get("video") or {}).get("engine") or {}).get("profiles") or {}
+            for profile_name, candidate in profiles.items():
+                if not isinstance(candidate, dict):
+                    continue
+                if engine in (profile_name, str(candidate.get("type") or profile_name).lower()):
+                    profile = candidate
+                    break
+    if isinstance(profile, dict):
+        value = profile.get("answer_prompt")
+        if isinstance(value, str):
+            # An explicit empty string disables the extra guidance.
+            return value.strip()
+    return _DEFAULT_VIDEO_PERSONAS["avtr1" if engine in ("avtr1", "avtr1-win") else "sadtalker"]
 
 
 async def video_worker(job_id: str, text: str) -> None:
@@ -2096,7 +2117,7 @@ async def video_worker(job_id: str, text: str) -> None:
         _eng_name, _eng_prof = video_engine()
         engine = str(_eng_prof.get("type") or _eng_name).lower()
         t_llm = time.perf_counter()
-        reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine),
+        reply = await run_turn(text, collect, sink, extra_persona=_video_extra_persona(engine, _eng_prof),
                                image=vision_image, tts=False)
         job["timings"]["llm_ms"] = round((time.perf_counter() - t_llm) * 1000)
         if job.get("cancelled"):

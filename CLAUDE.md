@@ -33,6 +33,11 @@ operation and configuration and `licenses/README.md` for licensing.
   reference while LLM/TTS run. Jobs expose `timings` (`llm_ms`, `tts_ms`,
   `lock_wait_ms`, bridge pipeline/avatar/render timings, `gpu_phase_ms`,
   `total_ms`).
+- **Video answer guidance (Build 326):** each video engine profile owns its
+  extra prompt guidance in `video.engine.profiles.<profile>.answer_prompt`
+  (`avtr1`, `avtr1-win`, `sadtalker`); an empty string disables it. The server
+  appends it only to video turns; defaults remain in code if a profile omits
+  the field. Nora's general persona and `llm.max_tokens` are separate.
 - **Queue and cancellation:** LLM streaming, TTS and audio stretching run before
   the video GPU lock; only rendering/enhancement is inside it. A newly accepted
   `/api/video` marks older queued/thinking/rendering jobs `cancelled`; workers
@@ -190,8 +195,8 @@ operation and configuration and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- Current build: **Build 325** in `server\app.py` (`BUILD`) and cache-busters
-  in `web\index.html` (`?v=325`); bump both together.
+- Current build: **Build 326** in `server\app.py` (`BUILD`) and cache-busters
+  in `web\index.html` (`?v=326`); bump both together.
 - After code/documentation changes: `git tag build-<number>`, `git push origin
   master`, `git push origin build-<number>`.
 - `config/nora.json` can contain local changes; check before committing.

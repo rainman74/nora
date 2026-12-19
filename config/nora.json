@@ -312,7 +312,8 @@
           "expression_scale": 1.0,
           "batch_size": 2,
           "still": true,
-          "prewarm": false
+          "prewarm": false,
+          "answer_prompt": "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen Sätzen und insgesamt unter 200 Zeichen."
         },
         "avtr1": {
           "type": "avtr1",
@@ -320,14 +321,16 @@
           "wsl_distro": "Ubuntu",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true
+          "prewarm": true,
+          "answer_prompt": "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens zwei kurzen Sätzen und insgesamt unter 250 Zeichen."
         },
         "avtr1-win": {
           "type": "avtr1-win",
           "url": "http://127.0.0.1:8799",
           "background": "plain_white",
           "timeout_s": 300,
-          "prewarm": true
+          "prewarm": true,
+          "answer_prompt": "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens zwei kurzen Sätzen und insgesamt unter 250 Zeichen."
         }
       }
     }
