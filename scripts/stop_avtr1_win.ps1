@@ -1,6 +1,23 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $rootPrefix = $root.TrimEnd('\') + '\'
+$installPrefixes = @($rootPrefix)
+Get-ChildItem -LiteralPath $root -Force -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.LinkType -eq 'Junction' -and $_.Target } |
+    ForEach-Object {
+        foreach ($target in @($_.Target)) {
+            if (-not $target) { continue }
+            $prefix = ([string]$target).TrimEnd('\') + '\'
+            if ($installPrefixes -notcontains $prefix) { $installPrefixes += $prefix }
+        }
+    }
+function Test-NoraExecutable([string]$exe) {
+    if (-not $exe) { return $false }
+    foreach ($prefix in $installPrefixes) {
+        if ($exe.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
 $cfgPath = Join-Path $root 'config\nora.json'
 $url = 'http://127.0.0.1:8799'
 try {
@@ -16,7 +33,7 @@ function Stop-NativeBridgePid([int]$processId) {
     if (-not $proc) { return $false }
     $exe = [string]$proc.ExecutablePath
     $cmd = [string]$proc.CommandLine
-    if (-not $exe.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    if (-not (Test-NoraExecutable $exe)) { return $false }
     if ($cmd -notmatch 'avtr1_bridge[\\/]server\.py') { return $false }
     Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
     return $true

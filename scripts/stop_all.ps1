@@ -1,5 +1,22 @@
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $rootPrefix = $root.TrimEnd('\') + '\'
+$installPrefixes = @($rootPrefix)
+Get-ChildItem -LiteralPath $root -Force -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.LinkType -eq 'Junction' -and $_.Target } |
+    ForEach-Object {
+        foreach ($target in @($_.Target)) {
+            if (-not $target) { continue }
+            $prefix = ([string]$target).TrimEnd('\') + '\'
+            if ($installPrefixes -notcontains $prefix) { $installPrefixes += $prefix }
+        }
+    }
+function Test-NoraExecutable([string]$exe) {
+    if (-not $exe) { return $false }
+    foreach ($prefix in $installPrefixes) {
+        if ($exe.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
 $patterns = @(
     (Join-Path $root 'server\app.py'),
     (Join-Path $root 'server\lipsync_worker.py'),
@@ -10,14 +27,14 @@ $patterns = @(
 $procs = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" | Where-Object {
     $exe = [string]$_.ExecutablePath
     $cmd = [string]$_.CommandLine
-    $exe -and $exe.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -and
+    $exe -and (Test-NoraExecutable $exe) -and
         $cmd -and ($patterns | Where-Object { $cmd.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
 }
 foreach ($p in $procs) {
     Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
 }
 Get-CimInstance Win32_Process -Filter "Name='whisper-server.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) } |
+    Where-Object { $_.ExecutablePath -and (Test-NoraExecutable ([string]$_.ExecutablePath)) } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 foreach ($port in 8765, 8443, 8790, 8792, 8796) {
     $conn = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
@@ -25,7 +42,7 @@ foreach ($port in 8765, 8443, 8790, 8792, 8796) {
         $pid2 = ($conn | Select-Object -First 1).OwningProcess
         $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$pid2" -ErrorAction SilentlyContinue
         $exe = [string]$proc.ExecutablePath
-        if ($exe -and $exe.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        if ($exe -and (Test-NoraExecutable $exe)) {
             Stop-Process -Id $pid2 -Force -ErrorAction SilentlyContinue
         } else {
             Write-Warning "[Nora] Port $port gehoert nicht zur Nora-Installation ($exe) - nicht beendet."
