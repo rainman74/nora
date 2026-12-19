@@ -35,7 +35,7 @@ Neither requires a HuggingFace token or a GitHub clone: source code, models and 
 
 ---
 
-## 2. Previously validated state (P0)
+## 2. Previously validated baseline
 
 | Step | Status | Result |
 |---|---|---|
@@ -50,7 +50,7 @@ Neither requires a HuggingFace token or a GitHub clone: source code, models and 
 | Model download | ✅ complete | From the Nora repository via Git LFS: 2.7 GB, all artifacts under `D:\Apps\nora\models\avtr-1\main` |
 | TRT engine build | ✅ | 7 AVTR-1/renderer/HuBERT engines under `...\main\renderer_runtime_artifacts_cc` and `...\speech2motion_runtime_artifacts_cc`; total model folder size is now 3.8 GB |
 | Offline test | ✅ | `--speech fe10956e358c.wav` (7.70 s), avatar `maria`, background `plain_white`: 195 frames / 7.8 s MP4 generated |
-| P0 measurement (cold) | ✅ | Total run **85.25 s** including pipeline load; late chunks approx. **167 ms**; measured GPU peak **5,628 MiB** |
+| Cold measurement | ✅ | Total run **85.25 s** including pipeline load; late chunks approx. **167 ms**; measured GPU peak **5,628 MiB** |
 | Custom avatar `avatar_base.png` | ✅ | **Important:** do not copy the square original directly – the AVTR loader resizes it bluntly to 1280×720 and distorts the face. The correct input is a 16:9 portrait at **1280×720**, with the 1024×1024 original scaled proportionally to 720×720 and the sides filled with a softly fading background. This produces a clean video with `nora.png`: 195 frames / 7.8 s, **6.13 s**, approx. **152 ms/chunk** |
 | Warm run in the same process | ✅ | Pipeline load **10.33 s**; jobs `maria` 7.20 s, `maria` 6.63 s, `nora` 6.13 s; GPU peak **5,765 MiB**; no model reload per job |
 | Direct 900×636 browser reference | ✅ | With `Pipeline.from_artifacts(out_size=(636, 900))` directly, without cropping: 195 frames / 7.8 s, 7.06 s render, ~174 ms/chunk, peak 5,464 MiB; 900×636 output undistorted. File: `videos\avtr1_p0_ref900_direct.mp4` |
@@ -140,9 +140,9 @@ git lfs pull
 
 ---
 
-## 5. P1–P3: Bridge, Nora profile, start/stop (validated)
+## 5. Bridge, Nora profile, start/stop (validated)
 
-### 5.1 P1 – AVTR-1 bridge
+### 5.1 AVTR-1 bridge
 
 - Code: `server\avtr1_bridge\server.py` (runs in the WSL Pixi env under `/mnt/d/Apps/nora/server/avtr-1`).
 - Endpoints: `GET /health`, `GET /avatars`, `POST /generate`, `GET /progress?id=...`.
@@ -150,7 +150,7 @@ git lfs pull
 - Reference per job: `POST /generate` accepts `wav`, `reference`, `out`, `background`, `job_id` (both Windows and WSL paths are accepted). Opaque RGBA references are reduced to RGB (background preserved); real transparency uses matting.
 - Tested from Windows: `/health` = 200, `/generate` with 900×636 reference → 195 frames, 6.85 s render, 18.49 s including pipeline/avatar load, exactly 900×636.
 
-### 5.2 P2 – Nora profile
+### 5.2 Nora profile
 
 - `config\nora.json` contains `video.engine.profiles.avtr1` (`type: avtr1`, `url: http://127.0.0.1:8798`, `wsl_distro: Ubuntu`, `background: plain_white`, `timeout_s: 300`).
 - For the test, `video.engine.profile` is set to **`avtr1`**; SadTalker remains available as a profile. The existing Video button starts the configured profile; nothing was changed in the video-mode/Wav2Lip lifecycle.
@@ -158,7 +158,7 @@ git lfs pull
 - Progress: bridge `/progress` is mapped to Nora's 20–80% band; status/errors remain in the existing `VIDEO_JOBS` schema.
 - Tested end-to-end via `POST /api/video` with a 900×636 browser reference: job `63f39dadf114` → `status: done`, 900×636, 19.2 s including the first pipeline load; an earlier warm job finished in 11.6 s.
 
-### 5.3 P3 – Start/stop/docs
+### 5.3 Start/stop/docs
 
 - `scripts\start_wsl.cmd` → PowerShell `start_wsl.ps1` → WSL `server/avtr1_bridge/start_bridge.sh`: starts the bridge and waits for `/health`; tested: 26 s until ready (imports). `scripts\start_all.cmd` automatically calls `start_wsl.cmd` when the AVTR-1 installation is present; `stop_all.ps1` calls `stop_wsl.ps1`.
 - `scripts\stop_wsl.cmd` → `stop_wsl.ps1` → `stop_bridge.sh`: stops the bridge and Pixi child process; port 8798 is then free. `scripts\stop_all.ps1` also calls `stop_wsl.ps1`.

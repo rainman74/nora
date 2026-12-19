@@ -103,7 +103,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   WSL 3.93 s / 151.4 ms. Frame PSNR vs FP32 37.0 dB. The original
   `decoder_b5_fp32.engine` remains next to it as fallback; revert the mapping
   in `artifact_configs/v1.py` to use it.
-- **Video-mode GPU ownership (V3):** activating Video mode calls
+- **Video-mode GPU ownership:** activating Video mode calls
   `/api/video/mode {enabled:true}` and hard-stops all Nora lipsync workers,
   including ones still loading; Video jobs never restart them. Toggling Video
   off (or reloading in Live mode) calls the endpoint with `enabled:false` and
@@ -245,7 +245,7 @@ operation and configuration, and `licenses/README.md` for licensing.
 - `sitecustomize.py` installs numpy/torchvision compatibility aliases and adds
   `venv\cuda` to PATH/DLL search paths. Piper is started with `--cuda`.
 
-## QuickWins (Build 295/296)
+## Video, buffering and timing details (Builds 295/296)
 
 - **AVTR video path:** AVTR-1 uses its own answer-length guidance (~1.5 s per
   audio second, up to two short sentences/250 chars); SadTalker keeps its
@@ -255,7 +255,7 @@ operation and configuration, and `licenses/README.md` for licensing.
   final MP4 retention keeps the newest 20 or 7 days, whichever keeps more.
   `VIDEO_JOBS` and AVTR bridge `_PROGRESS` entries expire after one hour and are
   capped; active jobs stay. `VIDEO_TASKS` holds a strong task reference until
-  completion (V6).
+  completion.
 - **Video response timing (Build 311):** the per-job `stop_lipsync_worker()` is
   skipped while `LIPSYNC_ON` is false (normal Video mode; the mode endpoint
   already stopped all workers). This removes a ~3 s `psutil.process_iter` scan
@@ -274,10 +274,9 @@ operation and configuration, and `licenses/README.md` for licensing.
 - **Progress key:** `progress.wav2lip` is the only supported spelling in
   config/API/frontend; there is no `wad2lip` alias.
 - **Tests:** `tests\test_quickwins_helpers.py` covers prompts, latency summary,
-  buffer limit, retention/cleanup and `.env` path; finding-number test names
-  were replaced with descriptive names.
+  buffer limit, retention/cleanup and `.env` path; the tests use descriptive names.
 
-## L-2 (Build 298)
+## Lip-sync mel-spectrogram cache (Build 298)
 
 - `server\lipsync_worker.py` caches the padded mel spectrogram and total frame
   count per sentence in `MEL_CACHE` (LRU-like bounded dict, max 4 entries),
