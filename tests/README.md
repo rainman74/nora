@@ -57,6 +57,17 @@ These launch **Playwright with installed Microsoft Edge** and expect a running N
 
 An older browser test was intentionally not copied: it depended on the removed `monitorMic` analyser hook and the removed synthetic gaze layer.
 
+## Path guard for normal and junction installs
+
+`test_nora_path_guard.ps1` checks the shared `scripts\nora_path_guard.ps1`
+helper directly with a normal real-directory tree and with a junction whose
+target is a different ProgramData path. It verifies that own executables are
+accepted in both layouts while foreign executables are rejected:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test_nora_path_guard.ps1
+```
+
 ## Performance-Smoke-Test (live, GPU)
 
 Run with the Nora server and native AVTR bridge running; no user turn should be
