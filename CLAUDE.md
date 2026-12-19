@@ -195,8 +195,8 @@ operation and configuration and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- Current build: **Build 327** in `server\app.py` (`BUILD`) and cache-busters
-  in `web\index.html` (`?v=327`); bump both together.
+- Current build: **Build 328** in `server\app.py` (`BUILD`) and cache-busters
+  in `web\index.html` (`?v=328`); bump both together.
 - After code/documentation changes: `git tag build-<number>`, `git push origin
   master`, `git push origin build-<number>`.
 - `config/nora.json` can contain local changes; check before committing.

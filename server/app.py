@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 327
+BUILD = 328
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2054,14 +2054,8 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
 
 
 _DEFAULT_VIDEO_PERSONAS = {
-    "avtr1": (
-        "Diese Antwort wird als Video gerendert. Die Videoaufbereitung dauert etwa "
-        "anderthalb Sekunden pro Sekunde Sprachausgabe. Antworte deshalb in höchstens "
-        "zwei kurzen Sätzen und insgesamt unter 250 Zeichen."),
-    "sadtalker": (
-        "Diese Antwort wird als Video gerendert, das dauert pro Sekunde Sprachausgabe "
-        "rund siebzehn Sekunden Rechenzeit. Antworte deshalb in höchstens zwei kurzen "
-        "Sätzen und insgesamt unter 200 Zeichen."),
+    "avtr1": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen.",
+    "sadtalker": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen.",
 }
 
 

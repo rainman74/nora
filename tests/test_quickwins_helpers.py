@@ -14,16 +14,17 @@ if TEST_DIR.exists():
     shutil.rmtree(TEST_DIR)
 TEST_DIR.mkdir(parents=True)
 
-# AVTR-1 gets its own video prompt; SadTalker stays unchanged.
+# Every video profile has its own configurable system prompt.
 avtr_prompt = app._video_extra_persona("avtr1-win")
-assert "anderthalb" in avtr_prompt and "250 Zeichen" in avtr_prompt and "siebzehn" not in avtr_prompt
-assert app._video_extra_persona("avtr1") == avtr_prompt
 sadtalker_prompt = app._video_extra_persona("sadtalker")
-assert "siebzehn" in sadtalker_prompt and "200 Zeichen" in sadtalker_prompt
+profiles = app.CFG["video"]["engine"]["profiles"]
+assert avtr_prompt and sadtalker_prompt
+assert avtr_prompt == profiles["avtr1-win"]["system_prompt"].strip()
+assert avtr_prompt == app._video_extra_persona("avtr1") == profiles["avtr1"]["system_prompt"].strip()
+assert sadtalker_prompt == profiles["sadtalker"]["system_prompt"].strip()
 print("V1 profile-specific video prompts okay")
 
 # The video prompts live directly in each engine profile and override per profile.
-profiles = app.CFG["video"]["engine"]["profiles"]
 profile_names = ("avtr1", "avtr1-win", "sadtalker")
 saved_system_prompts = {name: profiles[name].get("system_prompt") for name in profile_names}
 try:
@@ -37,7 +38,7 @@ try:
     profiles["sadtalker"]["system_prompt"] = ""
     assert app._video_extra_persona("sadtalker") == ""
     profiles["avtr1"].pop("system_prompt", None)
-    assert "anderthalb" in app._video_extra_persona("avtr1")
+    assert app._video_extra_persona("avtr1") == app._DEFAULT_VIDEO_PERSONAS["avtr1"]
 finally:
     for name, value in saved_system_prompts.items():
         if value is None:
