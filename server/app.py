@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 328
+BUILD = 329
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2054,8 +2054,8 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
 
 
 _DEFAULT_VIDEO_PERSONAS = {
-    "avtr1": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen.",
-    "sadtalker": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen.",
+    "avtr1": "",
+    "sadtalker": "",
 }
 
 

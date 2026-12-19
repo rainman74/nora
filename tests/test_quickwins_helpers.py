@@ -38,7 +38,8 @@ try:
     profiles["sadtalker"]["system_prompt"] = ""
     assert app._video_extra_persona("sadtalker") == ""
     profiles["avtr1"].pop("system_prompt", None)
-    assert app._video_extra_persona("avtr1") == app._DEFAULT_VIDEO_PERSONAS["avtr1"]
+    assert app._video_extra_persona("avtr1") == ""
+    assert app._video_extra_persona("sadtalker") == ""
 finally:
     for name, value in saved_system_prompts.items():
         if value is None:
