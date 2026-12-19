@@ -1,7 +1,7 @@
 # CLAUDE.md — Nora
 
-Nora is a local voice avatar for Windows, for NVIDIA graphics cards with at least
-8 GB VRAM. This file is the current technical fact sheet. See `README.md` for
+Nora is an ultra fast near realtime local voice avatar for Windows, for NVIDIA
+graphics cards with at least 8 GB VRAM. This file is the current technical fact sheet. See `README.md` for
 operation and configuration and `licenses/README.md` for licensing.
 
 ## Architecture and current state
