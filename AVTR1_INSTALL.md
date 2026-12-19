@@ -204,6 +204,19 @@ At `D:\Apps\nora-test\avtr1_install_harness`, a complete Nora test tree was crea
   - Run 2: `TensorRT engines already present - skipping build`; exit code 0. The real pipeline-load validation of the script is a fake call in the fake environment; on the real installation it was already practically confirmed by the successful offline render (195 frames).
 - The test root is separate from the real Nora installation; the running server under `D:\Apps\nora` was not used/restarted for these tests.
 
+### 5.6 AVTR-1 output frame rate
+
+Nora configures the output frame rate per AVTR-1 profile with
+`video.engine.profiles.avtr1.fps` and
+`video.engine.profiles.avtr1-win.fps`; both shipped profiles are set to
+**17 fps**. The AVTR-1 motion engine is fixed at **25 fps** (640 samples per
+motion frame at 16 kHz = 40 ms; HuBERT is downsampled from 50 Hz to 25 Hz).
+The bridge therefore maps the 25 fps motion stream onto the configured output
+rate by dropping or repeating frames, preserving the video duration and audio
+synchronization. This is output cadence only: it does not make the neural
+rendering faster and is not an engine-level FPS setting. Allowed values are
+1–60; omitting `fps` defaults to 25. Restart Nora after changing it.
+
 
 ---
 

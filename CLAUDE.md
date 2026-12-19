@@ -26,8 +26,12 @@ operation and configuration and `licenses/README.md` for licensing.
   fallback. Output frame rate is configurable per AVTR profile via
   `video.engine.profiles.<profile>.fps` (`avtr1` and `avtr1-win` are currently
   set to **17 fps**; valid range 1–60, missing/omitted defaults to 25). The
-  25 fps motion stream is resampled to the target fps without changing
-  duration or audio synchronization. Current warm measurement at 17 fps
+  AVTR-1 motion engine itself is fixed at **25 fps** (`frame_len=640` samples
+  at 16 kHz = 40 ms; HuBERT 50 Hz downsampled to 25 Hz). The bridge maps that
+  fixed 25 fps motion grid to the configured output rate by dropping or
+  repeating frames; duration and audio synchronization stay intact. This is
+  output cadence only, not engine-level fps and not a speed-up of neural
+  inference. Current warm measurement at 17 fps
   (900×636, 5-s WAV): 85 frames, about 139–142 ms per render chunk, 3.7 s
   render; AVTR + q5 Whisper use about 6.6 GB of the 10 GB GPU.
 - **Background loading/prewarm:** the page calls `/api/video/prewarm` with its

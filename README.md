@@ -461,10 +461,13 @@ For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at t
 
 The output frame rate of both AVTR-1 profiles is set by `fps`:
 `video.engine.profiles.avtr1.fps` and `video.engine.profiles.avtr1-win.fps` are
-currently **17 fps**. The bridge resamples its 25 fps motion stream to the
-configured rate so the video duration and audio synchronization stay intact.
-Allowed values are 1–60; omitting `fps` defaults to 25. Restart Nora after a
-configuration change.
+currently **17 fps**. AVTR-1's motion engine itself produces its motion at a
+fixed **25 fps**; the bridge maps that 25 fps motion stream onto the configured
+output rate by dropping or repeating frames, so the video duration and audio
+synchronization stay intact. This setting changes the output cadence only; it
+does not speed up the neural rendering itself, which still computes the fixed
+25 fps motion grid. Allowed values are 1–60; omitting `fps` defaults to 25.
+Restart Nora after a configuration change.
 
 Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. Both `avtr1` and `avtr1-win` have `prewarm: true`; the page requests `/api/video/prewarm` once for the current viewport and the selected bridge loads the AVTR pipeline before the first question.
 
