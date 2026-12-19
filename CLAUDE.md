@@ -81,6 +81,11 @@ operation and configuration and `licenses/README.md` for licensing.
   a physical PC microphone, excluding phone and virtual devices such as NVIDIA
   Broadcast, OBS and virtual cables. Windows can otherwise select a silent
   virtual microphone as default.
+- **Android voice gate (Build 325):** because Android input processing is
+  disabled for normal media audio mode, the raw microphone is quieter than
+  the desktop-processed signal. Normal listening uses voice gate 0.022 on
+  Android instead of the desktop 0.045, so the first utterance is captured;
+  the 200 ms voiced-duration guard and desktop/echo paths are unchanged.
 - **Piper:** persistent `piper_worker.py` with `kerstin-medium` active (other
   profiles exist). TTS numbers cover German money, thousands, negatives,
   fractions, multipliers, years, `m²` and phone-number groups.
@@ -185,8 +190,8 @@ operation and configuration and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- Current build: **Build 324** in `server\app.py` (`BUILD`) and cache-busters
-  in `web\index.html` (`?v=324`); bump both together.
+- Current build: **Build 325** in `server\app.py` (`BUILD`) and cache-busters
+  in `web\index.html` (`?v=325`); bump both together.
 - After code/documentation changes: `git tag build-<number>`, `git push origin
   master`, `git push origin build-<number>`.
 - `config/nora.json` can contain local changes; check before committing.

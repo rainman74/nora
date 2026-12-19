@@ -1536,7 +1536,11 @@
     }
     // while Nora speaks the microphone also hears her; echo cancellation takes
     // most of it, so interruption needs a clearly louder voice than normal
-    const voiceGate = STATE.speaking ? 0.04 : 0.045;
+    // Android runs the microphone with echo cancellation, noise suppression
+    // and AGC disabled (to keep Chrome out of call-audio mode). Its raw input
+    // is therefore noticeably quieter than the processed desktop signal; the
+    // desktop gate dropped normal first Android utterances as silence.
+    const voiceGate = IS_ANDROID ? 0.022 : (STATE.speaking ? 0.04 : 0.045);
     if (rms > voiceGate) {
       if (!STATE.speechStarted) {
         STATE.speechStarted = now;
