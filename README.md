@@ -71,14 +71,14 @@ supplemented from `tensorrt_libs`; see `CLAUDE.md` for details.
 
 The small dot in the top-left bar shows Nora's connection/activity state:
 
-| Color | Meaning |
+| Dot | Meaning |
 |---|---|
-| **Green** | Nora is connected and ready (live/idle state, including after a finished answer). |
-| **Orange** | Nora is busy: thinking, generating an answer, or rendering a video. |
-| **Red** | An error occurred, for example a connection problem or a failed video render. |
-| **Gray** | Initial state before the connection is established. |
+| 🟢 | Nora is connected and ready (live/idle state, including after a finished answer). |
+| 🟠 | Nora is busy: thinking, generating an answer, or rendering a video. |
+| 🔴 | An error occurred, for example a connection problem or a failed video render. |
+| ⚪ | Initial state before the connection is established. |
 
-The dot is a status indicator only; it does not mean that the microphone itself is recording. In particular, the orange phase covers the whole wait while a video is being prepared.
+The dot is a status indicator only; it does not mean that the microphone itself is recording. In particular, the 🟠 phase covers the whole wait while a video is being prepared.
 
 ## Loading models
 
