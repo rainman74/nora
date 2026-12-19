@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 329
+BUILD = 330
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2006,12 +2006,19 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
     out_path = outdir / out_name
     job["bridge_job_id"] = bridge_job_id
     job["bridge_url"] = url
+    try:
+        fps = int(profile.get("fps", 25))
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("video fps must be an integer") from exc
+    if not 1 <= fps <= 60:
+        raise RuntimeError("video fps must be between 1 and 60")
     payload = {
         "job_id": bridge_job_id,
         "wav": str(wav_path),
         "out": str(out_path),
         "reference": str(reference_path),
         "background": str(profile.get("background") or "plain_white"),
+        "fps": fps,
     }
     progress_task = asyncio.create_task(
         _poll_avtr1_progress(job, url, bridge_job_id))
@@ -2041,6 +2048,8 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
                 timings[target_key] = round(float(data[source_key]) * 1000)
         if data.get("avg_chunk_ms") is not None:
             timings["bridge_avg_chunk_ms"] = round(float(data["avg_chunk_ms"]), 1)
+        if data.get("fps") is not None:
+            job["fps"] = int(data["fps"])
         candidate = Path(data.get("video") or out_path)
         if not candidate.is_file():
             raise RuntimeError("AVTR-1 bridge did not create a video")

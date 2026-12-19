@@ -459,6 +459,13 @@ transition.
 
 For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore avoids scaling or encoding again: native uses Windows ffmpeg for the faststart copy, while the WSL bridge performs the no-reencode faststart remux inside Linux. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
 
+The output frame rate of both AVTR-1 profiles is set by `fps`:
+`video.engine.profiles.avtr1.fps` and `video.engine.profiles.avtr1-win.fps` are
+currently **17 fps**. The bridge resamples its 25 fps motion stream to the
+configured rate so the video duration and audio synchronization stay intact.
+Allowed values are 1–60; omitting `fps` defaults to 25. Restart Nora after a
+configuration change.
+
 Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. Both `avtr1` and `avtr1-win` have `prewarm: true`; the page requests `/api/video/prewarm` once for the current viewport and the selected bridge loads the AVTR pipeline before the first question.
 
 LLM streaming and TTS happen before the GPU render queue (`VIDEO_LOCK`); only the actual render/enhancement is serialized. A new video question marks older queued/waiting jobs as cancelled before the GPU phase. An already running bridge render is not aborted mid-render.
@@ -576,6 +583,7 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to Nora's own `.env` with the required API keys (`GROQ_API_KEY`, `DEEPSEEK_API_KEY`); relative paths resolve from `scripts\`; `max_tokens` (currently 220) limits only the answer length |
 | `llm.history` | Conversation memory: `store_turns` (kept turns, 300), `recent_turns` (maximum complete question/answer pairs sent, 300), `max_context_tokens` (conservative total prompt budget including system, current question and output reserve; 1000000). Older turns are dropped in complete pairs when the token budget is reached; images are not kept in history |
 | `video.engine.profiles.*.system_prompt` | Optional extra system-prompt guidance appended only for video turns of that engine profile (each profile has its own value; `avtr1`, `avtr1-win`, `sadtalker` are shipped with their tuned length guidance). An empty string disables the extra guidance; a missing field also falls back to no extra guidance (empty string). This is prompt guidance, not a hard character limit |
+| `video.engine.profiles.avtr1.fps`, `video.engine.profiles.avtr1-win.fps` | Output frame rate of AVTR-1 videos (currently `17` for both profiles; allowed 1–60, omitted defaults to 25). Resampled from the fixed 25 fps motion stream without changing duration/audio sync. Restart Nora after changing it. |
 | `lipsync.profile`, `lipsync.profiles` | Model profiles: `architecture`, `model` (ONNX), `a_alpha` (256 only; patched into an ONNX copy if needed), optional `checkpoint` |
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
