@@ -45,7 +45,7 @@ available on both installer entry points. `start_all.cmd` starts the bridge
 selected by `video.engine.profile`; the native bridge defaults to the
 RTX-30 `sm86` bundle; `AMPERE_PLUS` remains an optional RTX-40/50 bundle.
 
-**Legacy fallback only – AVTR-1 WSL2 runtime (`avtr1`):** this is not part of the normal first installation. If the old WSL fallback is ever needed, it requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **no HuggingFace token, HuggingFace access or GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge when the active `video.engine.profile` is `avtr1` (or when the selected native runtime is absent). The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
+**Optional WSL2 fallback – AVTR-1 (`avtr1`):** this is not part of the normal first installation. It requires **WSL2 with Ubuntu 24.04.x LTS** (validated on Ubuntu 24.04.3 LTS) and NVIDIA GPU passthrough into WSL. Installation of WSL2/Ubuntu itself is not described here. Sources, models and engines come from the Nora repository via Git LFS (`git lfs pull`); **no HuggingFace token, HuggingFace access or GitHub clone is needed**. Optionally run `scripts\1st_install_all.cmd avtr1`; it performs the normal first installation and then prepares the Linux pixi environment from the bundled sources/models (existing parts are skipped). `start_all.cmd` starts the WSL bridge when the active `video.engine.profile` is `avtr1` (or when the selected native runtime is absent). The full validated instructions are in the [AVTR-1 installation guide](AVTR1_INSTALL.md).
 
 `venv\` and `python\` are local runtime environments and are not in Git. The
 idempotent installer **`scripts\install_env.cmd`** (PowerShell core:
@@ -108,9 +108,9 @@ directly usable after a complete LFS pull:
 `models\codeformer`, `models\gfpgan`, `models\gpen`, `models\hdtr`,
 `models\restoreformer`, `models\torch`, `models\trt`, `models\voices`,
 `models\wav2lip`, `server\whisper\` (`whisper-server.exe` plus 18 DLLs,
-whisper.cpp 1.9.6 build, Windows x64/CUDA), the complete required Whisper
-bundle (`models\whisper\whisper-large-v3-turbo` main model,
-`models\whisper\ggml-large-v3-turbo-q5_0.bin` fallback and
+whisper.cpp 1.9.6 build, Windows x64/CUDA), the Whisper bundle
+(`models\whisper\ggml-large-v3-turbo-q5_0.bin` local fallback,
+`models\whisper\whisper-large-v3-turbo` full model and
 `models\whisper\ggml-silero-v6.2.0.bin` VAD), and the AVTR-1 runtime
 (`models\avtr-1`, `server\avtr-1`, `server\avtr-1-win` with its Windows
 plugin/DLLs and sm86 + optional AMPERE_PLUS engines).
@@ -162,7 +162,7 @@ The local Whisper server is only needed when Groq does not respond (e.g. HTTP
 
 | Required | Source |
 |---|---|
-| `models\whisper\ggml-large-v3-turbo-q5_0.bin` (default), `models\whisper\whisper-large-v3-turbo` (full model, optional) and `models\whisper\ggml-silero-v6.2.0.bin` (VAD) | **from the repository via Git LFS**; all other Whisper variants were removed. The q5_0 model is selected by default for the local fallback; the full model remains available via `whisper_models`. If the selected model fails to start/load, `whisper_fallback_model` is tried. |
+| `models\whisper\ggml-large-v3-turbo-q5_0.bin` (default), `models\whisper\whisper-large-v3-turbo` (full model) and `models\whisper\ggml-silero-v6.2.0.bin` (VAD) | **from the repository via Git LFS**. The q5_0 model is selected for the local fallback; the full model remains available via `whisper_models`. If the selected model fails to start/load, `whisper_fallback_model` is tried. |
 | `server\whisper\` with `whisper-server.exe` and the DLLs | **from the repository via Git LFS**: `whisper-server.exe` and 18 DLLs (whisper.cpp 1.9.6 build, Windows x64/CUDA). |
 | `ffmpeg.exe` in `PATH` | as for the video feature; used for audio preparation. |
 | `venv\` and `python\` | `scripts\install_env.cmd`; without this runtime neither Nora nor the Whisper server starts. |
@@ -243,9 +243,8 @@ Models in detail: `models\wav2lip\` (`wav2lip96.onnx`, `wav2lip256.onnx`),
 62 MB, exported from it; `landmarks.json` cache of the 68-point landmarks of
 the base and wide-open portrait),
 `models\sadtalker\` (only needed for the optional SadTalker engine),
-`models\whisper\` (`whisper-large-v3-turbo` main, `ggml-large-v3-turbo-q5_0.bin`
-fallback and `ggml-silero-v6.2.0.bin` VAD are bundled; other Whisper variants
-were removed),
+`models\whisper\` (`ggml-large-v3-turbo-q5_0.bin` local fallback,
+`whisper-large-v3-turbo` full model and `ggml-silero-v6.2.0.bin` VAD),
 `models\torch\hub\checkpoints\` (`s3fd-619a316812.pth`, `2DFAN4-11f355bf06.pth.tar`
 for `face_alignment`) and `models\trt\cache\` (TensorRT engines).
 `TORCH_HOME` is set to `models\torch` in `scripts\nora_paths.py`, so the model
@@ -331,7 +330,7 @@ frames and rejects too-short or low-energy clips before Groq/Whisper. Known
 silence hallucinations such as "Vielen Dank.", "Hohoho." or "Bis zum nächsten
 Mal." are dropped when the clip has under 400 ms voiced evidence; Groq
 segments with low confidence are filtered as well. Replies are always logged
-as `Nora:` (never `Nora (Video):`). If a video was playing, the microphone
+as `Nora:`. If a video was playing, the microphone
 automatically re-enables on ended/pause/error or a duration watchdog, and the
 video echo guard self-heals when a video has already ended.
 
@@ -436,12 +435,12 @@ transition.
 
 ## Video mode
 
-`video.engine.profile` selects the renderer (default `sadtalker`):
+`video.engine.profile` selects the renderer (default `avtr1-win`):
 
 | Profile | Input | Note |
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
-| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; legacy/fallback bridge 8798; native viewport resolution; started by `start_all.cmd` when selected or when the native runtime is absent |
+| `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; optional fallback bridge 8798; native viewport resolution; started by `start_all.cmd` when selected or when the native runtime is absent |
 | `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts automatically via `start_all.cmd` |
 
 For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore avoids scaling or encoding again: native uses Windows ffmpeg for the faststart copy, while the WSL bridge performs the no-reencode faststart remux inside Linux. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
