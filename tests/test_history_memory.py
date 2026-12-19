@@ -5,7 +5,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 import app
 
-assert app.HISTORY_MAX_TOKENS == 64000, app.HISTORY_MAX_TOKENS
+configured_max = int(
+    ((app.CFG.get("llm") or {}).get("history") or {}).get("max_context_tokens") or 64000
+)
+assert app.HISTORY_MAX_TOKENS == configured_max, (app.HISTORY_MAX_TOKENS, configured_max)
 assert app.HISTORY_RECENT_TURNS > 12, app.HISTORY_RECENT_TURNS
 assert app.HISTORY_STORE_TURNS >= app.HISTORY_RECENT_TURNS
 
@@ -15,7 +18,7 @@ try:
     app.CHAT_HISTORY = []
     app.HISTORY_STORE_TURNS = 200
     app.HISTORY_RECENT_TURNS = 20
-    app.HISTORY_MAX_TOKENS = 64000
+    app.HISTORY_MAX_TOKENS = configured_max
     for i in range(35):
         app._remember_turn(f"Frage {i}", f"Antwort {i}")
     assert len(app.CHAT_HISTORY) == 70, len(app.CHAT_HISTORY)
@@ -29,7 +32,7 @@ try:
     app.CHAT_HISTORY = []
     app.HISTORY_STORE_TURNS = 10
     app.HISTORY_RECENT_TURNS = 50
-    app.HISTORY_MAX_TOKENS = 64000
+    app.HISTORY_MAX_TOKENS = configured_max
     for i in range(15):
         app._remember_turn(f"q{i}", f"a{i}")
     assert len(app.CHAT_HISTORY) == 20, len(app.CHAT_HISTORY)
