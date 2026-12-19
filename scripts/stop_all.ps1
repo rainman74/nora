@@ -42,4 +42,8 @@ $nativeStop = Join-Path $PSScriptRoot 'stop_avtr1_win.ps1'
 if (Test-Path $nativeStop) {
     try { & $nativeStop } catch { Write-Warning "[Nora] AVTR-1 native stop: $_" }
 }
+$optimizedStop = Join-Path $PSScriptRoot 'stop_avtr1_optimized.ps1'
+if (Test-Path $optimizedStop) {
+    try { & $optimizedStop } catch { Write-Warning "[Nora] AVTR-1 optimized stop: $_" }
+}
 Write-Host '[Nora] stopped.'

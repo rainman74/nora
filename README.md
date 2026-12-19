@@ -15,10 +15,10 @@ Nora's realtime AVTR-1 video generation is based on
 
 ```bat
 scripts\start_all.cmd   # starts server, Piper and the AVTR-1 bridge selected by the config
-scripts\stop_all.cmd    # stops everything, including both AVTR-1 bridges
+scripts\stop_all.cmd    # stops everything, including all AVTR-1 bridges
 ```
 
-`start_all.cmd` reads `video.engine.profile`: `avtr1-win` starts the native bridge (port 8799), `avtr1` starts the WSL bridge (port 8798). If the selected native runtime is absent, it falls back to WSL. Both AVTR profiles have `prewarm: true`; the browser warms the selected bridge at page load. `stop_all.cmd` stops workers, server and both bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
+`start_all.cmd` reads `video.engine.profile`: `avtr1-optimized` starts its separate native bridge (port 8800), `avtr1-win` starts the native bridge (port 8799), `avtr1` starts the WSL bridge (port 8798). If the selected native runtime is absent, it falls back to WSL. All three AVTR-1 profiles have `prewarm: true`; the browser warms the selected bridge at page load. `stop_all.cmd` stops workers, server and all bridges. The per-bridge scripts are internal helpers called by these two commands and are not needed for normal operation.
 
 First installation:
 
@@ -160,7 +160,7 @@ The following parts must additionally be present for video:
 |---|---|
 | `venv\`, `python\` and certificates | `scripts\install_env.cmd` (idempotent) |
 | `models\sadtalker` | **not in the repository** by default; `scripts\install_models.cmd` downloads the missing SadTalker tree from `scripts\model_sources.json`. Only needed if SadTalker is used. |
-| AVTR-1 (`avtr1` WSL and active `avtr1-win` native) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven active engines plus the FP32 fallback decoder, plugin DLL). A HuggingFace account, token or access is not required; no clone is needed. |
+| AVTR-1 (`avtr1` WSL, `avtr1-win` native and `avtr1-optimized`) | **from the repository via Git LFS**: `server\avtr-1`, `models\avtr-1` and `server\avtr-1-win` (Windows source, models, seven active engines plus the FP32 fallback decoder, plugin DLL). A HuggingFace account, token or access is not required; no clone is needed. |
 | `ffmpeg.exe` in `PATH` | FFmpeg is used for video encoding and Whisper audio preparation. A build with CUDA/NVENC support is recommended; without it the final encode falls back to `libx264`. |
 | Enhancer/TRT models (`gpen`, `gfpgan`, `codeformer`, `restoreformer`, `hdtr`, `trt`, `torch`) | **from the repository via Git LFS**; `models\trt` can alternatively be rebuilt with `scripts\install_models.cmd --trt-only`. |
 | `models\voices` for TTS | **from the repository via Git LFS** (`models\voices\*.onnx` and `.onnx.json`). |
@@ -449,17 +449,20 @@ transition.
 
 ## Video mode
 
-`video.engine.profile` selects the renderer (default `avtr1-win`):
+`video.engine.profile` selects the renderer (default `avtr1-optimized`):
 
 | Profile | Input | Note |
 |---|---|---|
 | `sadtalker` | portrait + audio | persistent service 8792, 3D head movement; ~17 s per audio second |
 | `avtr1` | current browser canvas reference + audio | WSL2 Ubuntu 24.04.x LTS; optional fallback bridge 8798; native viewport resolution; started by `start_all.cmd` when selected or when the native runtime is absent |
 | `avtr1-win` | current browser canvas reference + audio | native Windows AVTR-1 bridge 8799; shared Nora venv; sm86 and optional AMPERE_PLUS engine bundles; native viewport resolution; starts automatically via `start_all.cmd` |
+| `avtr1-optimized` | current browser canvas reference + audio | isolated native bridge 8800 with its own code, cache and lifecycle scripts; same read-only AVTR-1 models/engines; outputs 17 fps (`fps` configurable); leaves `avtr1` and `avtr1-win` untouched |
 
-For `avtr1`/`avtr1-win`, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore avoids scaling or encoding again: native uses Windows ffmpeg for the faststart copy, while the WSL bridge performs the no-reencode faststart remux inside Linux. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
+For the AVTR-1 profiles, the bridge already returns browser-ready H.264/AAC at the requested viewport size. With enhancer `none`, Nora therefore avoids scaling or encoding again: native uses Windows ffmpeg for the faststart copy, while the WSL bridge performs the no-reencode faststart remux inside Linux. AVTR-1 also uses its own answer-length guidance; SadTalker keeps the longer render-time guidance. Other renderers keep their normal final-encode path.
 
-Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. Both `avtr1` and `avtr1-win` have `prewarm: true`; the page requests `/api/video/prewarm` once for the current viewport and the selected bridge loads the AVTR pipeline before the first question.
+`avtr1-optimized` is a separate native profile based on the same AVTR-1 artifacts. Its motion engine still renders the fixed 25 fps motion grid; its own bridge maps the motion frames onto the configured output rate (currently **17 fps**) so duration and audio synchronization stay intact. This is output cadence only and does not make the neural renderer itself faster. `avtr1` and `avtr1-win` remain separate, unchanged profiles that continue to output 25 fps.
+
+Video mode owns the GPU while it is active and is **on by default** (like audio being on). The lipsync worker is off at startup and while Video mode is active; toggling Video off enables and starts exactly one wav2lip worker. Toggling Video on again hard-stops all of them; video jobs never restart a worker. All three AVTR-1 profiles have `prewarm: true`; the page requests `/api/video/prewarm` once for the current viewport and the selected bridge loads the AVTR pipeline before the first question.
 
 LLM streaming and TTS happen before the GPU render queue (`VIDEO_LOCK`); only the actual render/enhancement is serialized. A new video question marks older queued/waiting jobs as cancelled before the GPU phase. An already running bridge render is not aborted mid-render.
 
@@ -510,7 +513,7 @@ for calls without a client reference.
 During rendering the lip-sync worker is stopped and restarted
 afterwards (GPU). Video jobs are in `videos\`.
 
-**AVTR-1 (`avtr1-win` native, active; `avtr1` WSL, fallback):** Both use the
+**AVTR-1 (`avtr1-optimized` native, active; `avtr1-win` native; `avtr1` WSL fallback):** All use the
 **current browser canvas reference for every job** and render at that
 reference's native resolution (for example 900×636 or 640×240), so they stay
 aligned with PC and phone viewports. Opaque RGBA references have their alpha
@@ -522,7 +525,14 @@ runs in the shared Nora venv via the Windows bridge on port 8799
 (`AMPERE_PLUS` is optional for RTX 40/50). The WSL profile `avtr1` remains
 unchanged on port 8798 with its Pixi environment and source under
 `server\avtr-1`; it is not started when the native installation exists.
-`scripts\start_all.cmd` starts exactly one AVTR-1 bridge selected by `video.engine.profile` (native `avtr1-win` by default; WSL `avtr1` when selected), and `scripts\stop_all.cmd` stops it. Like SadTalker the active engine is
+The separate `avtr1-optimized` profile uses its own bridge code on port 8800
+(`server\avtr1_optimized_bridge\server.py`), its own cache and lifecycle scripts,
+the same read-only AVTR-1 artifacts, and 17 fps output. The native `avtr1-win`
+profile (port 8799) and WSL profile `avtr1` (port 8798) remain unchanged at
+25 fps. `scripts\start_all.cmd` starts exactly one AVTR-1 bridge selected by
+`video.engine.profile` (`avtr1-optimized` by default; `avtr1-win` native and
+`avtr1` WSL when selected), and `scripts\stop_all.cmd` stops all bridges.
+Like SadTalker the active engine is
 activated with the Video button; while video mode is active Wav2Lip/HDTR stays
 off and the second click turns video mode off again.
 
@@ -575,12 +585,13 @@ With the eye toggle on, Nora captures a fresh webcam frame and attaches it to th
 | `lipsync.profiles.wav2lip.lip_match` / `wav2lip-hq.lip_match` | 0–1: matches the **lip color/texture** of the Wav2Lip patch to the base (Lab mean/spread of the lips, target = base with `ui.avatar_blur`); teeth, skin and mouth movement stay unchanged. Default 0, active 1.0; needs HDTR landmarks; overridable per enhancer |
 | `llm.*` (incl. `persona`, `secrets_file`) | deepseek-flash, thinking off, system prompt, path to Nora's own `.env` with the required API keys (`GROQ_API_KEY`, `DEEPSEEK_API_KEY`); relative paths resolve from `scripts\`; `max_tokens` (currently 220) limits only the answer length |
 | `llm.history` | Conversation memory: `store_turns` (kept turns, 300), `recent_turns` (maximum complete question/answer pairs sent, 300), `max_context_tokens` (conservative total prompt budget including system, current question and output reserve; 1000000). Older turns are dropped in complete pairs when the token budget is reached; images are not kept in history |
-| `video.engine.profiles.*.system_prompt` | Optional extra system-prompt guidance appended only for video turns of that engine profile (each profile has its own value; `avtr1`, `avtr1-win`, `sadtalker` are shipped with their tuned length guidance). An empty string disables the extra guidance; a missing field also falls back to no extra guidance (empty string). This is prompt guidance, not a hard character limit |
+| `video.engine.profiles.*.system_prompt` | Optional extra system-prompt guidance appended only for video turns of that engine profile (each profile has its own value; `avtr1`, `avtr1-win`, `avtr1-optimized`, `sadtalker` are shipped with their tuned length guidance). An empty string disables the extra guidance; a missing field also falls back to no extra guidance (empty string). This is prompt guidance, not a hard character limit |
 | `lipsync.profile`, `lipsync.profiles` | Model profiles: `architecture`, `model` (ONNX), `a_alpha` (256 only; patched into an ONNX copy if needed), optional `checkpoint` |
 | `lipsync.enhancer.profile`, `…profiles` | Enhancer profile: `type`, `model`, `blend`, optional `align: true` (FFHQ alignment) and `trt_fp16: false` (FP32 TensorRT); for PyTorch `gfpgan` additionally `weight`; for `codeformer-rt` `fidelity`; `hybrid` has `stage1`/`stage2` |
 | `lipsync.every_frame`, `open_scale`, `teeth` | Enhancer cadence, mouth opening (1 = model, <1 dampen, >1 open), teeth brightening |
 | `lipsync.smooth_temporal`, `interpolation_weight`, `sharpness`, `hf_detail`, `exposure_match` | Temporal smoothing (0 = off; 0.2–0.3 for jitter; `interpolation_weight` = alias with precedence), sharpening after the enhancer (0..2, sigma 3), high-frequency portrait details (default 0.85, only without enhancer), brightness matching (0..1, 96 px only) |
-| `video.engine.profile`, `…profiles` | Renderer (`avtr1-win` active, `avtr1` WSL, `sadtalker`); `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`. SadTalker is configured via its checkpoint/reference/size/preprocess/pose_style/expression_scale/batch_size/still/prewarm keys. |
+| `video.engine.profile`, `…profiles` | Renderer (`avtr1-optimized` active, `avtr1-win` native, `avtr1` WSL, `sadtalker`); `avtr1-optimized`: separate bridge on port 8800, `fps: 17`, `background`, `timeout_s`, `prewarm`; `avtr1-win`: `type: avtr1-win`, `url: http://127.0.0.1:8799`, `background`, `timeout_s`, `prewarm`; `sadtalker`: `checkpoint`, `reference`, `size`, `preprocess`, `pose_style`, `expression_scale`, `batch_size`, `still`, `prewarm`. SadTalker is configured via its checkpoint/reference/size/preprocess/pose_style/expression_scale/batch_size/still/prewarm keys. |
+| `video.engine.profiles.avtr1-optimized.fps` | Output frame rate of the isolated optimized AVTR-1 profile (currently `17`; allowed 1–60, default 17). Uses the same fixed 25 fps AVTR-1 motion engine and maps output frames without changing duration/audio sync. `avtr1` and `avtr1-win` have no FPS override and stay at 25 fps. |
 | `video.enhancer.profile`, `…profiles` | Video post-processing (like `lipsync.enhancer`, without `every_frame`) |
 | `ui.captions`, `ui.object_fit` | Subtitles; `cover`/`contain` for display |
 | `ui.video_freeze` | `true` freezes the canvas while waiting for a video; `false` keeps the avatar moving (currently `false`; ini change requires a server restart) |

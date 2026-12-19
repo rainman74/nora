@@ -32,6 +32,7 @@ Run with the Nora venv; no running server is required:
 | `test_history_memory.py` | separate history retention/prompt-window limits, >12-turn context, complete-pair trimming under the 64000-token budget |
 | `test_quickwins_helpers.py` | video prompt selection, latency p50/p95 summary, microphone buffer cap, video temp/MP4/job cleanup, Nora-owned `.env` path |
 | `test_whisper_models.py` | bundled Whisper bundle: q5_0 selected (12 threads, CUDA active), full model still present, Silero VAD present; candidate selection deduplicated |
+| `test_avtr1_optimized_profile.py` | `avtr1-optimized` is a separate 17-fps profile on port 8800 with its own bridge/lifecycle scripts; `avtr1` and `avtr1-win` contain no `fps` override and keep their original ports/types |
 
 ## Browser tests
 

@@ -300,7 +300,7 @@
       }
     },
     "engine": {
-      "profile": "avtr1-win",
+      "profile": "avtr1-optimized",
       "profiles": {
         "sadtalker": {
           "type": "sadtalker",
@@ -330,6 +330,15 @@
           "background": "plain_white",
           "timeout_s": 300,
           "prewarm": true,
+          "system_prompt": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen."
+        },
+        "avtr1-optimized": {
+          "type": "avtr1-optimized",
+          "url": "http://127.0.0.1:8800",
+          "background": "plain_white",
+          "timeout_s": 300,
+          "prewarm": true,
+          "fps": 17,
           "system_prompt": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen."
         }
       }

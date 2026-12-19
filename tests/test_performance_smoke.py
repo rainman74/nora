@@ -14,6 +14,7 @@ import base64
 import json
 import os
 import queue
+import shutil
 import socket
 import statistics
 import subprocess
@@ -196,7 +197,14 @@ def run_avtr(tmp: Path, wav: Path) -> dict:
     ref = ROOT / "tests" / "assets" / "avtr1_ref_900x636.png"
     if not ref.is_file():
         fail(f"AVTR reference missing: {ref}")
-    base = "http://127.0.0.1:8799"
+    _profile_name, profile = app.video_engine()
+    base = str(profile.get("url") or "http://127.0.0.1:8799").rstrip("/")
+    configured_fps = profile.get("fps")
+    if configured_fps is not None:
+        configured_fps = int(configured_fps)
+    ffprobe = shutil.which("ffprobe") if configured_fps is not None else None
+    if configured_fps is not None and not ffprobe:
+        fail("ffprobe not found in PATH")
     with httpx.Client(timeout=120.0) as client:
         health = client.get(base + "/health")
         health.raise_for_status()
@@ -209,18 +217,36 @@ def run_avtr(tmp: Path, wav: Path) -> dict:
         for number in (1, 2):
             out = tmp / f"avtr_warm_{number}.mp4"
             t0 = time.monotonic()
-            resp = client.post(base + "/generate", json={
+            request = {
                 "wav": str(wav), "out": str(out), "reference": str(ref),
-                "background": "plain_white", "job_id": f"performance_smoke_{number}"})
+                "background": "plain_white", "job_id": f"performance_smoke_{number}"}
+            if configured_fps is not None:
+                request["fps"] = configured_fps
+            resp = client.post(base + "/generate", json=request)
             wall = time.monotonic() - t0
             resp.raise_for_status()
             body = resp.json()
             if not out.is_file() or out.stat().st_size < 100_000:
                 fail(f"AVTR output missing/too small: {out}")
+            if configured_fps is not None:
+                if body.get("fps") != configured_fps:
+                    fail(f"AVTR ignored configured fps: {body}")
+                probe = subprocess.run(
+                    [ffprobe, "-v", "error", "-select_streams", "v:0",
+                     "-show_entries", "stream=r_frame_rate:format=duration",
+                     "-of", "json", str(out)],
+                    capture_output=True, text=True, check=True)
+                info = json.loads(probe.stdout)
+                if info["streams"][0].get("r_frame_rate") != f"{configured_fps}/1":
+                    fail(f"AVTR file fps mismatch: {info['streams'][0]}")
+                duration = float(info.get("format", {}).get("duration") or 0)
+                if abs(duration - 5.0) > 0.15:
+                    fail(f"AVTR output duration {duration}s does not match 5s audio")
             if body.get("avg_chunk_ms", 999) >= 220 or body.get("seconds", 999) >= 7:
                 fail(f"AVTR too slow: {body}")
             runs.append({"wall_s": round(wall, 3), "render_s": body.get("seconds"),
                          "avg_chunk_ms": body.get("avg_chunk_ms"), "frames": body.get("frames"),
+                         "fps": body.get("fps"),
                          "file_bytes": out.stat().st_size})
         return {"warm": warm.json(), "runs": runs}
 
