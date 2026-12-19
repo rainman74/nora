@@ -5,6 +5,8 @@
 **AVTR-1 revisions:** native source/models `server\avtr-1-win` (commit `c34c37c`), WSL fallback `server\avtr-1` (commit `eb1e5a8`) and `models\avtr-1` (Linux engines) are now part of the Nora repository (Git LFS).  
 **WSL fallback:** the WSL2 profile `avtr1` on port 8798 remains available and is selected via `video.engine.profile` (or started when the native AVTR-1 installation is missing). `start_all.cmd` always starts only one bridge.
 
+**AVTR-1 project (upstream):** <https://github.com/rainman74/avtr-1-win>
+
 The earlier WSL2 guide is retained as historical reference and for the fallback. The current installation commands are:
 
 ```bat
