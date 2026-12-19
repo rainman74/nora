@@ -8,6 +8,8 @@ blocks (Piper, whisper.cpp, ffmpeg) and writes only inside the project directory
 
 The main documents are this **README** (operation, configuration, layout) and
 [`CLAUDE.md`](CLAUDE.md) (current technical status, facts and open topics).
+Nora's realtime AVTR-1 video generation is based on
+[avtr-1-win](https://github.com/rainman74/avtr-1-win).
 
 ## Starting
 
