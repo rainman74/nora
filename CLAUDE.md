@@ -9,11 +9,9 @@ operation and configuration and `licenses/README.md` for licensing.
 - **Live:** browser microphone → WebSocket (Opus/WebM) → STT → DeepSeek
   streaming → Piper TTS → WebAudio → Wav2Lip mouth frames from the GPU worker.
 - **Video mode:** the answer is rendered through `POST /api/video`. The active
-  engine is **`avtr1-optimized`**: isolated native AVTR-1 bridge on port 8800,
-  shared Nora venv, same read-only AVTR-1 artifacts, sm86 engine bundle
-  (optional `AMPERE_PLUS` for RTX 40/50), output fps 17. The unchanged native
-  `avtr1-win` profile (port 8799, 25 fps) and optional `avtr1` WSL fallback
-  (port 8798, 25 fps) remain available. AVTR-1 receives the current browser reference per job and renders at
+  engine is **`avtr1-win`**: native Windows AVTR-1 bridge on port 8799, shared
+  Nora venv, sm86 engine bundle (optional `AMPERE_PLUS` for RTX 40/50). The
+  optional `avtr1` WSL fallback on port 8798 remains available. AVTR-1 receives the current browser reference per job and renders at
   the reference's native viewport size. Wav2Lip/HDTR is not used in Video mode.
   SadTalker remains available with its configured enhancer/encoder. Video jobs
   and intermediates are under `videos/`.
@@ -22,18 +20,12 @@ operation and configuration and `licenses/README.md` for licensing.
   and stays off until Video is toggled off. Toggling Video off starts exactly
   one Wav2Lip worker; toggling it on stops all lip-sync workers and video jobs
   never restart them.
-- **AVTR-1 rendering:** `avtr1-win`/`avtr1-optimized` use the mixed-precision
+- **AVTR-1 rendering:** `avtr1-win` uses the mixed-precision
   `decoder_b5_fp16_pinned.engine` (16 InstanceNormalization layers pinned to
   FP32, remaining decoder layers FP16); the all-FP32 decoder remains as a
-  fallback. `avtr1-optimized` has its own bridge source
-  `server/avtr1_optimized_bridge/server.py`, port 8800, cache
-  `server/avtr-1-win/.cache/bridge-optimized`, and start/stop scripts; it
-  sends `fps` per generate request (currently 17) and maps the fixed 25 fps
-  motion grid to that output rate. `avtr1` and `avtr1-win` are unchanged:
-  separate profiles/bridges, no `fps` setting, fixed 25 fps. No model or
-  TensorRT engine file was changed and no new engine is needed. Native warm
-  measurements at 17 fps (900×636, 5-s WAV): 85 frames, about 138–141 ms per
-  render chunk; AVTR + q5 Whisper use about 6.6 GB of the 10 GB GPU.
+  fallback. Native warm measurements with the current build: about 142–160 ms
+  per render chunk (900×636, 5-s WAV, 125 frames); AVTR + q5 Whisper use about
+  6.6 GB of the 10 GB GPU.
 - **Background loading/prewarm:** the page calls `/api/video/prewarm` with its
   exact viewport. The server calls the native bridge `/warm`, which loads both
   pipeline and reference avatar ahead of the first video job. A debounced
@@ -43,7 +35,7 @@ operation and configuration and `licenses/README.md` for licensing.
   `total_ms`).
 - **Video answer guidance (Build 326):** each video engine profile owns its
   extra prompt guidance in `video.engine.profiles.<profile>.system_prompt`
-  (`avtr1`, `avtr1-win`, `avtr1-optimized`, `sadtalker`); an empty string disables it. The server
+  (`avtr1`, `avtr1-win`, `sadtalker`); an empty string disables it. The server
   appends it only to video turns; a missing field falls back to an empty
   string (no extra guidance). Nora's general persona and `llm.max_tokens` are separate.
 - **Queue and cancellation:** LLM streaming, TTS and audio stretching run before
@@ -203,8 +195,8 @@ operation and configuration and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- Current build: **Build 331** in `server\app.py` (`BUILD`) and cache-busters
-  in `web\index.html` (`?v=331`); bump both together.
+- Current build: **Build 329** in `server\app.py` (`BUILD`) and cache-busters
+  in `web\index.html` (`?v=329`); bump both together.
 - After code/documentation changes: `git tag build-<number>`, `git push origin
   master`, `git push origin build-<number>`.
 - `config/nora.json` can contain local changes; check before committing.

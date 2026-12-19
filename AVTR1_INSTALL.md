@@ -1,7 +1,7 @@
 # AVTR-1 on Windows – Installation and Validation Guide
 
-**Status:** 19 Dec 2026, **Build 331**  
-**Active path:** **`avtr1-optimized`** – isolated native Windows bridge on port 8800 with its own bridge source, cache and lifecycle scripts; uses the same read-only AVTR-1 models/engines, shared Nora `venv`, standard `sm86` bundle (`AMPERE_PLUS` optional for RTX 40/50) and outputs 17 fps. **`avtr1-win`** (port 8799, fixed 25 fps) and **`avtr1`** WSL (port 8798, fixed 25 fps) remain available unchanged.
+**Status:** 18 Dec 2026, **Build 319**, build commit `56ae6c1`  
+**Active path:** **`avtr1-win`** – native Windows bridge on port 8799, shared Nora `venv`, standard bundle `sm86` (RTX 30; `AMPERE_PLUS` optional for RTX 40/50).  
 **AVTR-1 revisions:** native source/models `server\avtr-1-win` (commit `c34c37c`), WSL fallback `server\avtr-1` (commit `eb1e5a8`) and `models\avtr-1` (Linux engines) are now part of the Nora repository (Git LFS).  
 **WSL fallback:** the WSL2 profile `avtr1` on port 8798 remains available and is selected via `video.engine.profile` (or started when the native AVTR-1 installation is missing). `start_all.cmd` always starts only one bridge.
 
@@ -209,7 +209,7 @@ At `D:\Apps\nora-test\avtr1_install_harness`, a complete Nora test tree was crea
 
 ## 6. Current status and open items (18 Dec 2026)
 
-- **Native integration:** the active profile is `avtr1-optimized` (port 8800, 17 fps output, own bridge/cache/scripts). The existing `avtr1-win` (port 8799) and `avtr1` (WSL, 8798) profiles remain unchanged at 25 fps. `start_all.cmd` selects the bridge according to `video.engine.profile` and always starts only one.
+- **Native integration implemented:** profile `avtr1-win` (port 8799) is active; `avtr1` (WSL, 8798) remains as fallback. `start_all.cmd` selects the bridge according to `video.engine.profile` and always starts only one.
 - **Models/sources in the Nora repository:** `models\avtr-1`, `server\avtr-1`, `server\avtr-1-win`, `models\whisper\whisper-large-v3-turbo` and `models\whisper\ggml-silero-v6.2.0.bin` are distributed via Git LFS. Runtime caches (`.cache`, `.pixi`, `.tools`, `.wsl-home`, `.git`) remain local.
 - **RTX 3080 measurement (Build 293, FP32 decoder):** 1280×720, 60.2 s, 1505 frames in the shared venv with sm86: 92.1 s test / 95.6 s wall (292 ms/chunk), 0 CUDA-720. AMPERE_PLUS: 128.0 s test / 131.3 s wall (404 ms/chunk) – do not use on RTX 30. 900×636 native warm: 10.6 s (266 ms/chunk); WSL reference ~6.1–7.1 s (~152–174 ms/chunk). 640×240 was confirmed natively but is barely faster than 900×636 because most of the work is resolution-independent.
 - **Mixed-precision decoder (Build 314, native default):** the decoder is now FP16 with 16 InstanceNormalization layers pinned to FP32 (`decoder_b5_fp16_pinned.engine`) instead of all FP32. The earlier all-FP16 decoder produced CUDA error 720; the pinned variant runs with 0 errors. Measurement with identical 5-s WAV/900×740: native 4.12 s render / 158.2 ms per chunk (previously FP32 7.00 s / 273.2 ms), WSL 3.93 s / 151.4 ms. Image comparison against FP32: 37.0 dB PSNR. The original `decoder_b5_fp32.engine` remains in the bundle as fallback; to revert, change the `decoder` mapping in `server\avtr-1-win\src\avtr1_renderer\artifact_configs\v1.py`.

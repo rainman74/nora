@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 331
+BUILD = 329
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -1991,8 +1991,7 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
                        profile: dict, reference_path: Path | None,
                        job: dict, *, out_name: str = "avtr1.mp4",
                        job_suffix: str = "avtr1",
-                       default_url: str = "http://127.0.0.1:8798",
-                       optimized: bool = False) -> Path:
+                       default_url: str = "http://127.0.0.1:8798") -> Path:
     """Render one Nora video job through the AVTR-1 bridge in WSL2.
 
     The bridge receives the current browser canvas reference, so every device
@@ -2014,14 +2013,6 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
         "reference": str(reference_path),
         "background": str(profile.get("background") or "plain_white"),
     }
-    if optimized:
-        try:
-            fps = int(profile.get("fps", 17))
-        except (TypeError, ValueError) as exc:
-            raise RuntimeError("avtr1-optimized fps must be an integer") from exc
-        if not 1 <= fps <= 60:
-            raise RuntimeError("avtr1-optimized fps must be between 1 and 60")
-        payload["fps"] = fps
     progress_task = asyncio.create_task(
         _poll_avtr1_progress(job, url, bridge_job_id))
     try:
@@ -2050,8 +2041,6 @@ async def render_avtr1(job_id: str, wav_path: Path, outdir: Path,
                 timings[target_key] = round(float(data[source_key]) * 1000)
         if data.get("avg_chunk_ms") is not None:
             timings["bridge_avg_chunk_ms"] = round(float(data["avg_chunk_ms"]), 1)
-        if optimized and data.get("fps") is not None:
-            job["fps"] = int(data["fps"])
         candidate = Path(data.get("video") or out_path)
         if not candidate.is_file():
             raise RuntimeError("AVTR-1 bridge did not create a video")
@@ -2089,7 +2078,7 @@ def _video_extra_persona(engine: str, profile: dict | None = None) -> str:
         if isinstance(value, str):
             # An explicit empty string disables the extra guidance.
             return value.strip()
-    return _DEFAULT_VIDEO_PERSONAS["avtr1" if engine in ("avtr1", "avtr1-win", "avtr1-optimized") else "sadtalker"]
+    return _DEFAULT_VIDEO_PERSONAS["avtr1" if engine in ("avtr1", "avtr1-win") else "sadtalker"]
 
 
 async def video_worker(job_id: str, text: str) -> None:
@@ -2180,11 +2169,6 @@ async def video_worker(job_id: str, text: str) -> None:
                     job_id, wav_path, outdir, _eng_prof, reference_path, job,
                     out_name="avtr1-win.mp4", job_suffix="avtr1_win",
                     default_url="http://127.0.0.1:8799")
-            elif engine == "avtr1-optimized":
-                candidate = await render_avtr1(
-                    job_id, wav_path, outdir, _eng_prof, reference_path, job,
-                    out_name="avtr1-optimized.mp4", job_suffix="avtr1_optimized",
-                    default_url="http://127.0.0.1:8800", optimized=True)
             else:
                 # SadTalker has no HTTP progress callback; its tqdm bars go to
                 # logs/sadtalker.out. Read only the part written after this job
@@ -2239,7 +2223,7 @@ async def video_worker(job_id: str, text: str) -> None:
             enh_name, enh_prof = video_enhancer()
             enhancer = str(enh_prof.get("type") or enh_name)
             enh_l = enhancer.lower()
-            if engine in ("avtr1", "avtr1-win", "avtr1-optimized") and enh_l == "none":
+            if engine in ("avtr1", "avtr1-win") and enh_l == "none":
                 # AVTR-1 already delivers H.264/AAC at the requested native size.
                 # Do not scale/transcode again: only add faststart for the browser.
                 if not await _remux_faststart(candidate, target):
@@ -2485,7 +2469,7 @@ async def api_video_prewarm(payload: dict) -> JSONResponse:
     """Warm the active AVTR-1 pipeline and avatar with the browser reference."""
     name, prof = video_engine()
     engine = str(prof.get("type") or name).lower()
-    if engine not in ("avtr1", "avtr1-win", "avtr1-optimized"):
+    if engine not in ("avtr1", "avtr1-win"):
         return JSONResponse({"ok": True, "skipped": "not AVTR-1"})
     if not bool(prof.get("prewarm", False)):
         return JSONResponse({"ok": True, "skipped": "prewarm false"})
@@ -2510,10 +2494,7 @@ async def api_video_prewarm(payload: dict) -> JSONResponse:
             return JSONResponse({"ok": False, "error": "invalid viewport"}, status_code=400)
     width -= width % 2
     height -= height % 2
-    if engine == "avtr1-optimized":
-        default_url = "http://127.0.0.1:8800"
-    else:
-        default_url = "http://127.0.0.1:8799" if engine == "avtr1-win" else "http://127.0.0.1:8798"
+    default_url = "http://127.0.0.1:8799" if engine == "avtr1-win" else "http://127.0.0.1:8798"
     url = str(prof.get("url") or default_url).rstrip("/")
     try:
         warm_payload = {"width": width, "height": height}
