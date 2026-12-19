@@ -67,6 +67,19 @@ message to install **NVIDIA CUDA Toolkit 13.x and NVIDIA cuDNN SDK 9.x for CUDA
 is, first clarify which driver/SDK version is meant. The TensorRT builder is
 supplemented from `tensorrt_libs`; see `CLAUDE.md` for details.
 
+## Status indicator (dot next to the avatar name)
+
+The small dot in the top-left bar shows Nora's connection/activity state:
+
+| Color | Meaning |
+|---|---|
+| **Green** | Nora is connected and ready (live/idle state, including after a finished answer). |
+| **Orange** | Nora is busy: thinking, generating an answer, or rendering a video. |
+| **Red** | An error occurred, for example a connection problem or a failed video render. |
+| **Gray** | Initial state before the connection is established. |
+
+The dot is a status indicator only; it does not mean that the microphone itself is recording. In particular, the orange phase covers the whole wait while a video is being prepared.
+
 ## Loading models
 
 **`scripts\install_models.cmd`** (PowerShell core: `scripts\install_models.ps1`)
