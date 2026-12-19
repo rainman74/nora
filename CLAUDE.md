@@ -23,17 +23,9 @@ operation and configuration and `licenses/README.md` for licensing.
 - **AVTR-1 rendering:** `avtr1-win` uses the mixed-precision
   `decoder_b5_fp16_pinned.engine` (16 InstanceNormalization layers pinned to
   FP32, remaining decoder layers FP16); the all-FP32 decoder remains as a
-  fallback. Output frame rate is configurable per AVTR profile via
-  `video.engine.profiles.<profile>.fps` (`avtr1` and `avtr1-win` are currently
-  set to **17 fps**; valid range 1–60, missing/omitted defaults to 25). The
-  AVTR-1 motion engine itself is fixed at **25 fps** (`frame_len=640` samples
-  at 16 kHz = 40 ms; HuBERT 50 Hz downsampled to 25 Hz). The bridge maps that
-  fixed 25 fps motion grid to the configured output rate by dropping or
-  repeating frames; duration and audio synchronization stay intact. This is
-  output cadence only, not engine-level fps and not a speed-up of neural
-  inference. Current warm measurement at 17 fps
-  (900×636, 5-s WAV): 85 frames, about 139–142 ms per render chunk, 3.7 s
-  render; AVTR + q5 Whisper use about 6.6 GB of the 10 GB GPU.
+  fallback. Native warm measurements with the current build: about 142–160 ms
+  per render chunk (900×636, 5-s WAV, 125 frames); AVTR + q5 Whisper use about
+  6.6 GB of the 10 GB GPU.
 - **Background loading/prewarm:** the page calls `/api/video/prewarm` with its
   exact viewport. The server calls the native bridge `/warm`, which loads both
   pipeline and reference avatar ahead of the first video job. A debounced
@@ -203,8 +195,8 @@ operation and configuration and `licenses/README.md` for licensing.
 ## Git and builds
 
 - Remote: `origin` = `https://github.com/rainman74/nora.git`, branch `master`.
-- Current build: **Build 330** in `server\app.py` (`BUILD`) and cache-busters
-  in `web\index.html` (`?v=330`); bump both together.
+- Current build: **Build 329** in `server\app.py` (`BUILD`) and cache-busters
+  in `web\index.html` (`?v=329`); bump both together.
 - After code/documentation changes: `git tag build-<number>`, `git push origin
   master`, `git push origin build-<number>`.
 - `config/nora.json` can contain local changes; check before committing.

@@ -66,8 +66,7 @@ from avtr1_renderer.pipeline import Pipeline  # noqa: E402
 from avtr1_renderer.types import Chunk, RenderOptions  # noqa: E402
 
 SAMPLE_RATE = 16_000
-SOURCE_FPS = 25
-DEFAULT_FPS = 25
+FPS = 25
 CACHE_DIR = Path(os.environ.get(
     "AVTR1_BRIDGE_CACHE",
     str(ROOT / "server" / ("avtr-1-win" if os.name == "nt" else "avtr-1") / ".cache" / "bridge"),
@@ -90,7 +89,6 @@ class GenerateRequest(BaseModel):
     reference: str
     background: str = "plain_white"
     job_id: Optional[str] = None
-    fps: Optional[int] = None
 
 
 class WarmRequest(BaseModel):
@@ -276,18 +274,6 @@ def _slice_chunks(audio: np.ndarray, window: int, step: int) -> list[np.ndarray]
     return result
 
 
-def _output_frame_counts(source_frames: int, target_fps: int) -> list[int]:
-    """Resample 25 fps motion frames to target_fps without changing duration."""
-    if source_frames <= 0:
-        return []
-    n_out = max(1, int(round(source_frames * target_fps / SOURCE_FPS)))
-    counts = [0] * source_frames
-    for k in range(n_out):
-        src = min(source_frames - 1, int((k + 0.5) * SOURCE_FPS / target_fps))
-        counts[src] += 1
-    return counts
-
-
 def _render(req: GenerateRequest) -> dict:
     job_id = req.job_id or uuid.uuid4().hex
     t_total = time.perf_counter()
@@ -328,15 +314,9 @@ def _render(req: GenerateRequest) -> dict:
             step = _step(pipeline)
             speech_chunks = _slice_chunks(speech, window, step)
             listen_chunks = _slice_chunks(listen, window, step)
-            out_fps = int(req.fps or DEFAULT_FPS)
-            if not 1 <= out_fps <= 60:
-                raise RuntimeError("AVTR-1 fps must be between 1 and 60")
-            source_frames_total = len(speech_chunks) * int(pipeline._motion_generator.chunk_size)
-            emit_counts = _output_frame_counts(source_frames_total, out_fps)
-            expected_frames = sum(emit_counts)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             writer = imageio_ffmpeg.write_frames(
-                str(out_path), size=(out_w, out_h), fps=out_fps, codec="libx264",
+                str(out_path), size=(out_w, out_h), fps=FPS, codec="libx264",
                 pix_fmt_in="yuv420p", pix_fmt_out="yuv420p", quality=8,
                 macro_block_size=1, audio_path=str(wav_path), audio_codec="aac")
             writer.send(None)
@@ -344,7 +324,6 @@ def _render(req: GenerateRequest) -> dict:
                 pixel_format="yuv_i420", bg_id=req.background, stream_frames=True)
             state = None
             produced = 0
-            source_index = 0
             chunk_times = []
             render_t0 = time.perf_counter()
             try:
@@ -354,23 +333,12 @@ def _render(req: GenerateRequest) -> dict:
                     state, frames_iter = pipeline.process_chunk(
                         avatar, Chunk(audio_speech=sp, audio_listen=ls), state, options)
                     for frame in frames_iter:
-                        if source_index >= source_frames_total:
-                            raise RuntimeError("AVTR-1 produced more source frames than expected")
-                        frame_bytes = frame.data.tobytes()
-                        for _ in range(emit_counts[source_index]):
-                            writer.send(frame_bytes)
-                            produced += 1
-                        source_index += 1
+                        writer.send(frame.data.tobytes())
+                        produced += 1
                     chunk_times.append((time.perf_counter() - c0) * 1000)
                     _raise_if_cancelled(job_id)
                     _set_progress(job_id, int(10 + 88 * (i + 1) / len(speech_chunks)),
                                   "rendering")
-                if source_index != source_frames_total:
-                    raise RuntimeError(
-                        f"AVTR-1 source frame mismatch: expected {source_frames_total}, got {source_index}")
-                if produced != expected_frames:
-                    raise RuntimeError(
-                        f"AVTR-1 output frame mismatch: expected {expected_frames}, got {produced}")
             finally:
                 writer.close()
             render_s = time.perf_counter() - render_t0
@@ -394,8 +362,6 @@ def _render(req: GenerateRequest) -> dict:
             "seconds": round(render_s, 2),
             "total_s": round(time.perf_counter() - t_total, 2),
             "frames": produced,
-            "source_frames": source_index,
-            "fps": out_fps,
             "width": out_w,
             "height": out_h,
             "avg_chunk_ms": round(sum(chunk_times) / len(chunk_times), 1) if chunk_times else 0,

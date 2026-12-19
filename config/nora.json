@@ -322,7 +322,6 @@
           "background": "plain_white",
           "timeout_s": 300,
           "prewarm": true,
-          "fps": 17,
           "system_prompt": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen."
         },
         "avtr1-win": {
@@ -331,7 +330,6 @@
           "background": "plain_white",
           "timeout_s": 300,
           "prewarm": true,
-          "fps": 17,
           "system_prompt": "Antworte in höchstens zwei kurzen Sätzen und bleib unter 250 Zeichen."
         }
       }
