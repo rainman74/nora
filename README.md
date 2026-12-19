@@ -188,7 +188,7 @@ whether the fallback is active.
 Nora's own files are under the **PolyForm Noncommercial License 1.0.0**
 (`LICENSE`); commercial use only by agreement (`COMMERCIAL-LICENSE.md`). All
 third-party licenses and provenance notices are in `licenses/README.md`. The
-license texts of the 133 Python distributions are in `licenses/python/`, the
+license texts of the bundled Python distributions are in `licenses/python/`, the
 upstream texts and model cards in `licenses/upstream/`. The check
 `venv\Scripts\python.exe scripts\check_licenses.py` maps every Git-tracked file
 to a license or project group. **Caution:** the GPEN license notice is stored,
