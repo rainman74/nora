@@ -534,18 +534,6 @@ when empty, Nora detects the IPv4 address of the default route. The certificate
 script only creates new certificates when they are missing; after changing the
 LAN IP, regenerate them explicitly or remove the old certificate files first.
 
-For web hosting/NAS without Nora: **`web\nora-setup.zip`** contains the
-standalone setup page (`nora-setup/index.html`) and the CA certificate
-(`nora-setup/nora-ca.crt`). Unpack it into the web root; it is then available
-at `https://<webhost>/nora-setup/` (certificate download via the relative
-`nora-ca.crt`). Through the Nora server the zip is also available at
-`/web/nora-setup.zip`.
-External access: FRITZ!Box port forward TCP 8443 → port 8443 on the PC
-(<LAN-IP>), URL `https://<hostname>:8443/`. **Security:** Nora
-has no login; port forwarding exposes the app (including LLM keys and video
-rendering) to anyone who can reach it — WireGuard VPN in the FRITZ!Box is safer
-for single-user access.
-
 ## Vision
 
 With the eye toggle on, Nora captures a fresh webcam frame and attaches it to the turn: for speech it refreshes the frame at the **end of the utterance** (so an object raised while speaking is included; the speech-onset frame is only a fallback), and for text it captures when the message is sent. There is no keyword list deciding whether the image is sent: the prompt tells the LLM to use the attached image only when the question refers to it, and never to invent details. With Vision off, no frame is captured or sent.
