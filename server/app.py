@@ -417,7 +417,7 @@ def sample_rate() -> int:
 
 
 RATE = sample_rate()
-BUILD = 326
+BUILD = 327
 CHUNK_BYTES = max(1600, int(RATE * 0.08) * 2)  # ~80 ms of mono 16-bit PCM
 
 VISION = CFG.get("vision") or {}
@@ -2080,7 +2080,7 @@ def _video_extra_persona(engine: str, profile: dict | None = None) -> str:
                     profile = candidate
                     break
     if isinstance(profile, dict):
-        value = profile.get("answer_prompt")
+        value = profile.get("system_prompt")
         if isinstance(value, str):
             # An explicit empty string disables the extra guidance.
             return value.strip()

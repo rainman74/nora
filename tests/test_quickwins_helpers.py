@@ -25,26 +25,26 @@ print("V1 profile-specific video prompts okay")
 # The video prompts live directly in each engine profile and override per profile.
 profiles = app.CFG["video"]["engine"]["profiles"]
 profile_names = ("avtr1", "avtr1-win", "sadtalker")
-saved_answer_prompts = {name: profiles[name].get("answer_prompt") for name in profile_names}
+saved_system_prompts = {name: profiles[name].get("system_prompt") for name in profile_names}
 try:
-    profiles["avtr1"]["answer_prompt"] = "custom avtr prompt"
-    profiles["avtr1-win"]["answer_prompt"] = "custom native prompt"
-    profiles["sadtalker"]["answer_prompt"] = "custom sadtalker prompt"
+    profiles["avtr1"]["system_prompt"] = "custom avtr prompt"
+    profiles["avtr1-win"]["system_prompt"] = "custom native prompt"
+    profiles["sadtalker"]["system_prompt"] = "custom sadtalker prompt"
     assert app._video_extra_persona("avtr1") == "custom avtr prompt"
     assert app._video_extra_persona("avtr1-win") == "custom native prompt"
     assert app._video_extra_persona("sadtalker") == "custom sadtalker prompt"
-    assert app._video_extra_persona("avtr1-win", {"answer_prompt": "direct profile prompt"}) == "direct profile prompt"
-    profiles["sadtalker"]["answer_prompt"] = ""
+    assert app._video_extra_persona("avtr1-win", {"system_prompt": "direct profile prompt"}) == "direct profile prompt"
+    profiles["sadtalker"]["system_prompt"] = ""
     assert app._video_extra_persona("sadtalker") == ""
-    profiles["avtr1"].pop("answer_prompt", None)
+    profiles["avtr1"].pop("system_prompt", None)
     assert "anderthalb" in app._video_extra_persona("avtr1")
 finally:
-    for name, value in saved_answer_prompts.items():
+    for name, value in saved_system_prompts.items():
         if value is None:
-            profiles[name].pop("answer_prompt", None)
+            profiles[name].pop("system_prompt", None)
         else:
-            profiles[name]["answer_prompt"] = value
-print("per-profile video answer prompts okay")
+            profiles[name]["system_prompt"] = value
+print("per-profile video system prompts okay")
 
 # N5: hard 60-second 16-bit mono microphone buffer limit.
 assert app.AUDIO_BUFFER_MAX_SECONDS == 60
